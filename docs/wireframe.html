@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <title>Undersigned MS2 wireframe</title>
 <!-- Wireframe for MS2: the rule page the app skeleton serves now. Rendered to docs/wireframe.png with
-     headless Chrome at 1500x600. Same style as the MS1 mock (docs/mock.html).
-     Numbers are from the running app on EPA-HQ-OW-2022-0801 (88 FR 84878), 18 Oct 2026:
+     headless Chrome at 1500x640. Same style as the MS1 mock (docs/mock.html).
+     Numbers are from the running app on EPA-HQ-OW-2022-0801 (88 FR 84878), 18 Oct 2026, and the quotes from its
+     passages.parquet (letters -1131 and -0849 among the 40 citing passages):
      GET /rules/{docket}/sections and GET /rules/{docket}/passages?section_ref=... -->
 <style>
   :root {
@@ -13,9 +14,17 @@
     --accent: #1f4e79; --accent-soft: #e6eef6; --api: #2e7d4f; --api-soft: #e5f2ea; --ghost: #e3e6ea;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { width: 1500px; height: 600px; background: #fff; color: var(--ink);
+  body { width: 1500px; height: 640px; background: #fff; color: var(--ink);
          font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 15px; line-height: 1.35;
-         padding: 22px 24px; display: flex; gap: 22px; }
+         padding: 22px 24px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .row3 { flex: 1; display: flex; gap: 30px; min-height: 0; }
+  .go { position: relative; flex: none; width: 0; }
+  .go span { position: absolute; left: -15px; width: 30px; top: 50%; transform: translateY(-50%); text-align: center;
+             font-size: 13px; font-weight: 600; color: var(--accent); line-height: 1.1; }
+  .go span i { display: block; font-style: normal; font-size: 26px; }
+  .legend { flex: none; display: flex; justify-content: space-between; white-space: nowrap; gap: 20px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 9px; }
+  .legend b { color: var(--ink); font-weight: 600; }
+  .legend .api { color: var(--api); background: var(--api-soft); border-radius: 10px; padding: 1px 8px; font-family: Menlo, monospace; font-size: 11.5px; }
   .screen { flex: 1; display: flex; flex-direction: column; min-width: 0; }
   .cap { font-size: 14px; font-weight: 600; color: var(--muted); letter-spacing: .02em; margin-bottom: 8px;
          display: flex; justify-content: space-between; }
@@ -57,10 +66,11 @@
 </style>
 </head>
 <body>
+<div class="row3">
 
 <!-- 1. Rule page: every section of the rule, with how many comment passages cite it -->
 <section class="screen" style="flex:1.18">
-  <div class="cap"><span><b>1</b>Rule sections</span><span class="api">GET /rules/{docket}/sections</span></div>
+  <div class="cap"><span><b>1</b>Pick a section</span><span class="api">GET /rules/{docket}/sections</span></div>
   <div class="frame">
     <div class="bar"><span class="logo">UNDERSIGNED</span><span>Rules / EPA-HQ-OW-2022-0801</span></div>
     <div class="body">
@@ -70,7 +80,6 @@
       </div>
       <table>
         <tr><th>Section</th><th class="n">FR page</th><th class="n">Rule<br>passages</th><th class="n">Citing<br>passages</th><th class="n">Citing<br>letters</th></tr>
-        <tr class="d1"><td class="t">XI. References</td><td class="n">85045</td><td class="n">41</td><td class="n">0</td><td class="n">0</td></tr>
         <tr class="d1"><td class="t">PART 141, National Primary Drinking Water Regulations</td><td class="n">85053</td><td class="n">268</td><td class="n">156</td><td class="n">5</td></tr>
         <tr class="d2"><td class="t">&sect; 141.2 Definitions</td><td class="n">85053</td><td class="n">7</td><td class="n">13</td><td class="n">4</td></tr>
         <tr class="d2"><td class="t">&sect; 141.80 General requirements and action level</td><td class="n">85054</td><td class="n">10</td><td class="n">9</td><td class="n">4</td></tr>
@@ -79,16 +88,18 @@
         <tr class="d2"><td class="t">&sect; 141.85 Public education and supplemental monitoring</td><td class="n">85068</td><td class="n">41</td><td class="n">30</td><td class="n">5</td></tr>
         <tr class="d2"><td class="t">&sect; 141.86 Monitoring for lead and copper in tap water</td><td class="n">85073</td><td class="n">38</td><td class="n">29</td><td class="n">4</td></tr>
       </table>
-      <div class="foot">Every section of the rule in reading order; 8 shown here. Counts come from the API.</div>
+      <div class="foot">Every section of the rule in reading order, preamble first; part of the list shown.</div>
     </div>
   </div>
 </section>
 
+<div class="go"><span><i>&rarr;</i>click</span></div>
+
 <!-- 2. Section panel: the passages from comment letters that cite the selected section -->
 <section class="screen">
-  <div class="cap"><span><b>2</b>Who cites &sect; 141.84</span><span class="api">GET /rules/{docket}/passages</span></div>
+  <div class="cap"><span><b>2</b>See who cites it</span><span class="api">GET /rules/{docket}/passages</span></div>
   <div class="frame">
-    <div class="bar"><span class="logo">UNDERSIGNED</span><span>EPA-HQ-OW-2022-0801 / &sect; 141.84</span></div>
+    <div class="bar"><span class="logo">UNDERSIGNED</span><span>Rules / EPA-HQ-OW-2022-0801 / &sect; 141.84 panel</span></div>
     <div class="body">
       <div>
         <div class="path">Part 141, National Primary Drinking Water Regulations</div>
@@ -96,47 +107,57 @@
       </div>
       <dl class="facts">
         <dt>Rule</dt><dd><a>88 FR 84878</a>, page 85062</dd>
+        <dt>Rule passages</dt><dd>45</dd>
         <dt>Citing passages</dt><dd><b>40</b></dd>
         <dt>Citing letters</dt><dd><b>5</b></dd>
       </dl>
       <div class="label">Comment passages that cite this section</div>
       <div class="cite">
-        <div class="who"><a>EPA-HQ-OW-2022-0801-0775</a> <span>cites &sect; 141.84</span></div>
-        <div class="quote">&ldquo;Wisconsin agrees with ASDWA that states should have the discretion to allow small systems to conduct a desktop CCT study&hellip;&rdquo;</div>
+        <div class="who"><a>EPA-HQ-OW-2022-0801-1131</a> <span>cites &sect;141.84(d)(4)</span></div>
+        <div class="quote">&ldquo;The 10-year replacement timeline for all LSLs and GRRs as per the proposed &sect;141.84(d)(4) is not feasible due to financial concerns&hellip;&rdquo;</div>
       </div>
       <div class="cite">
-        <div class="who"><a>EPA-HQ-OW-2022-0801-0775</a> <span>cites &sect; 141.84(b)(3)</span></div>
-        <div class="quote">&ldquo;It is more efficient to allow water systems to focus their time and resources on higher priority inventory and replacement activities&hellip;&rdquo;</div>
+        <div class="who"><a>EPA-HQ-OW-2022-0801-0849</a> <span>cites &sect; 141.84(d)(3)(i)</span></div>
+        <div class="quote">&ldquo;EPA should broaden &sect; 141.84(d)(3)(i)-(ii) by revising references to &lsquo;property owner consent&rsquo; to &lsquo;property owner or tenant consent, as applicable.&rsquo;&rdquo;</div>
       </div>
-      <div class="foot">Showing 20 of 40. The letter ID opens the full letter.</div>
+      <div class="foot">2 of 40 drawn here; the app lists 20 at a time. Click a letter ID to open it.</div>
     </div>
   </div>
 </section>
 
+<div class="go"><span><i>&rarr;</i>click</span></div>
+
 <!-- 3. The letter itself, on regulations.gov -->
 <section class="screen" style="flex:.82">
-  <div class="cap"><span><b>3</b>The full letter</span><span class="api">regulations.gov</span></div>
+  <div class="cap"><span><b>3</b>Read the letter</span><span class="api">regulations.gov</span></div>
   <div class="frame">
-    <div class="bar"><span>regulations.gov / comment / EPA-HQ-OW-2022-0801-0775</span></div>
+    <div class="bar"><span>regulations.gov / comment / &hellip;-1131</span></div>
     <div class="body">
-      <h1>Comment EPA-HQ-OW-2022-0801-0775</h1>
+      <h1>Comment EPA-HQ-OW-2022-0801-1131</h1>
       <div class="sub">Opens in a new tab. We link to the public record and do not copy it.</div>
       <div class="box">
         <div class="label">Letter text and attachments</div>
         <div class="ghost" style="width:92%"></div>
         <div class="ghost" style="width:85%"></div>
         <div class="ghost" style="width:95%"></div>
-        <div style="font-size:13px"><span class="hl">&hellip; allow small systems to conduct a desktop CCT study &hellip;</span></div>
+        <div style="font-size:13px"><span class="hl">&hellip; The 10-year replacement timeline &hellip; is not feasible due to financial concerns &hellip;</span></div>
         <div class="ghost" style="width:88%"></div>
         <div class="ghost" style="width:80%"></div>
         <div class="ghost" style="width:90%"></div>
         <div class="ghost" style="width:70%"></div>
         <div class="ghost" style="width:84%"></div>
       </div>
-      <div class="foot">The quote in screen 2 is the passage, word for word, from this letter.</div>
+      <div class="foot">The quote in screen 2 is copied word for word from this letter.</div>
     </div>
   </div>
 </section>
 
+</div>
+<div class="legend">
+  <span><span class="api">GET /…</span> API call behind the screen</span>
+  <span><b>Rule passages</b> rule text chunks in the search index</span>
+  <span><b>Citing passages</b> comment passages citing the section</span>
+  <span>Lead and copper rule, numbers from the running app, 18 Oct</span>
+</div>
 </body>
 </html>
