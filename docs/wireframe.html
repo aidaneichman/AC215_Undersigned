@@ -4,160 +4,241 @@
 <meta charset="utf-8">
 <title>Undersigned MS2 wireframe</title>
 <!-- Wireframe for MS2: the rule page the app skeleton serves now. Rendered to docs/wireframe.png with
-     headless Chrome at 1500x640. Same style as the MS1 mock (docs/mock.html).
+     headless Chrome at 1600x860. Colors and fonts match the MS2 slides.
      Numbers are from the running app on EPA-HQ-OW-2022-0801 (88 FR 84878), 18 Oct 2026, and the quotes from its
-     passages.parquet (letters -1131 and -0849 among the 40 citing passages):
-     GET /rules/{docket}/sections and GET /rules/{docket}/passages?section_ref=... -->
+     passages.parquet (letters -1131, -0849 and -0972 are among the 40 passages citing § 141.84). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
   :root {
-    --ink: #1c2430; --muted: #5d6673; --faint: #8a929c; --line: #d5d9de; --panel: #f6f7f8;
-    --accent: #1f4e79; --accent-soft: #e6eef6; --api: #2e7d4f; --api-soft: #e5f2ea; --ghost: #e3e6ea;
+    --navy: #1c2b39; --ink: #26323e; --muted: #5f6b77; --faint: #8d96a0; --line: #e4dfd5; --rule: #d6cfc2;
+    --cream: #f6f3ec; --paper: #fffdf8; --blue: #2e6a97; --blue-soft: #e7eff6; --rust: #b04a15;
+    --green: #2e7d4f; --green-soft: #e3f1e8; --mark: #fdeeb5; --ghost: #ece7dd;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { width: 1500px; height: 640px; background: #fff; color: var(--ink);
-         font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 15px; line-height: 1.35;
-         padding: 22px 24px 16px; display: flex; flex-direction: column; gap: 12px; }
-  .row3 { flex: 1; display: flex; gap: 30px; min-height: 0; }
-  .go { position: relative; flex: none; width: 0; }
-  .go span { position: absolute; left: -15px; width: 30px; top: 50%; transform: translateY(-50%); text-align: center;
-             font-size: 13px; font-weight: 600; color: var(--accent); line-height: 1.1; }
-  .go span i { display: block; font-style: normal; font-size: 26px; }
-  .legend { flex: none; display: flex; justify-content: space-between; white-space: nowrap; gap: 20px; font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 9px; }
-  .legend b { color: var(--ink); font-weight: 600; }
-  .legend .api { color: var(--api); background: var(--api-soft); border-radius: 10px; padding: 1px 8px; font-family: Menlo, monospace; font-size: 11.5px; }
-  .screen { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-  .cap { font-size: 14px; font-weight: 600; color: var(--muted); letter-spacing: .02em; margin-bottom: 8px;
-         display: flex; justify-content: space-between; }
-  .cap b { color: var(--ink); margin-right: 6px; }
-  .cap .api { font-weight: 400; font-size: 12px; color: var(--api); background: var(--api-soft);
-              border-radius: 10px; padding: 1px 8px; font-family: Menlo, monospace; }
-  .frame { flex: 1; border: 1px solid #b9bfc6; border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; }
-  .bar { height: 34px; background: var(--panel); border-bottom: 1px solid var(--line); display: flex;
-         align-items: center; padding: 0 14px; gap: 10px; font-size: 13px; color: var(--muted); flex: none; }
-  .bar .logo { font-weight: 700; color: var(--accent); letter-spacing: .04em; }
-  .body { padding: 14px 16px; flex: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-  h1 { font-size: 17px; font-weight: 600; }
+  body { width: 1600px; height: 860px; background: var(--cream); color: var(--ink);
+         font-family: "Public Sans", Arial, sans-serif; font-size: 15px; line-height: 1.4;
+         padding: 30px 36px 24px; display: flex; flex-direction: column; gap: 20px; position: relative; overflow: hidden; }
+
+  header { display: flex; align-items: baseline; justify-content: space-between; }
+  header h1 { font-family: "Libre Baskerville", Georgia, serif; font-size: 26px; font-weight: 700; color: var(--navy); }
+  header h1 span { color: var(--rust); }
+  header p { font-size: 14px; color: var(--muted); }
+
+  .row3 { flex: 1; display: flex; gap: 46px; min-height: 0; }
+  .screen { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .step { display: flex; align-items: center; gap: 10px; }
+  .step .n { width: 28px; height: 28px; border-radius: 50%; background: var(--navy); color: var(--cream);
+             font-weight: 700; font-size: 14px; display: grid; place-items: center; flex: none; }
+  .step .t { font-size: 17px; font-weight: 700; color: var(--navy); white-space: nowrap; }
+  .step .api { margin-left: auto; font-family: "JetBrains Mono", Menlo, monospace; font-size: 11.5px;
+               color: var(--green); background: var(--green-soft); border-radius: 12px; padding: 3px 10px; white-space: nowrap; }
+
+  .win { flex: 1; background: var(--paper); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column;
+         box-shadow: 0 1px 2px rgba(28,43,57,.08), 0 10px 30px rgba(28,43,57,.10); border: 1px solid #e2dccf; }
+  .chrome { height: 34px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 14px;
+            background: #efebe2; border-bottom: 1px solid var(--line); }
+  .dots { display: flex; gap: 6px; }
+  .dots i { width: 10px; height: 10px; border-radius: 50%; background: #d3ccbf; }
+  .url { flex: 1; background: var(--paper); border-radius: 6px; height: 22px; font-size: 12px; color: var(--muted);
+         display: flex; align-items: center; padding: 0 10px; white-space: nowrap; overflow: hidden; }
+  .appbar { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 18px; border-bottom: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+  .brand { font-weight: 700; letter-spacing: .08em; color: var(--navy); font-size: 13px; }
+  .body { flex: 1; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+
+  h2 { font-family: "Libre Baskerville", Georgia, serif; font-size: 18px; font-weight: 700; color: var(--navy); line-height: 1.3; }
   .sub { font-size: 13px; color: var(--muted); }
-  .label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .kicker { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; }
+
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--muted); text-transform: uppercase;
-       letter-spacing: .03em; padding: 0 5px 5px; border-bottom: 1px solid var(--faint); vertical-align: bottom; }
-  td { padding: 5px 5px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
-  td.t { white-space: normal; width: 62%; }
-  tr.d1 td.t { font-weight: 600; }
-  tr.d2 td.t { padding-left: 18px; }
-  tr.sel td { background: var(--accent-soft); font-weight: 600; }
-  tr.sel td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
-  .foot { font-size: 12px; color: var(--faint); margin-top: auto; }
-  .path { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
-  .facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 16px; font-size: 13.5px; }
-  .facts dt { color: var(--muted); }
-  .facts dd { font-variant-numeric: tabular-nums; }
-  a { color: var(--accent); }
-  .cite { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 3px; }
-  .cite .who { font-size: 13px; }
-  .cite .who span { color: var(--muted); }
-  .quote { font-size: 13px; border-left: 3px solid var(--line); padding-left: 9px; font-style: italic; }
-  .ghost { background: var(--ghost); border-radius: 3px; height: 10px; }
-  .box { border: 1px dashed #b9bfc6; border-radius: 4px; padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; }
-  .hl { background: #fff3c4; padding: 0 2px; }
-  .arrow { position: absolute; font-size: 22px; color: var(--accent); }
+  th { text-align: right; font-size: 10.5px; font-weight: 600; color: var(--muted); text-transform: uppercase;
+       letter-spacing: .05em; padding: 0 6px 7px; border-bottom: 1.5px solid var(--rule); vertical-align: bottom; line-height: 1.25; }
+  th:first-child { text-align: left; }
+  td { padding: 7px 6px; border-bottom: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; }
+  td:first-child { text-align: left; }
+  tr.part td { font-weight: 700; color: var(--navy); }
+  tr.sec td:first-child { padding-left: 20px; }
+  tr.sel td { background: var(--blue-soft); color: var(--navy); font-weight: 700; }
+  tr.sel td:first-child { box-shadow: inset 4px 0 0 var(--blue); }
+  .foot { margin-top: auto; font-size: 12px; color: var(--faint); }
+
+  .path { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .fact { background: var(--cream); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; justify-content: flex-end; }
+  .fact b { display: block; font-family: "Libre Baskerville", Georgia, serif; font-size: 20px; color: var(--navy); line-height: 1.2; }
+  .fact.key b { color: var(--blue); }
+  .fact span { font-size: 11.5px; color: var(--muted); }
+  .fact a { color: var(--blue); font-weight: 600; font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
+
+  .cite { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 5px; background: #fff; }
+  .cite .who { font-size: 12.5px; color: var(--muted); }
+  .cite .who a { color: var(--blue); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  .cite q { font-size: 13.5px; font-style: italic; color: var(--ink); quotes: "\201C" "\201D" "\2018" "\2019"; }
+  .cite.sel { border: 2px solid var(--blue); background: var(--blue-soft); box-shadow: 0 4px 14px rgba(46,106,151,.18); }
+  .cite.sel .who a { color: var(--navy); }
+
+  .letter { flex: 1; border: 1px dashed var(--rule); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 9px; background: #fff; }
+  .ghost { background: var(--ghost); border-radius: 4px; height: 9px; flex: none; }
+  .hl { background: var(--mark); border-left: 4px solid var(--blue); border-radius: 4px; padding: 7px 10px; font-size: 13.5px; font-style: italic; color: var(--ink); }
+
+  .cursor { position: absolute; width: 22px; height: 22px; z-index: 3; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
+  svg.links { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; overflow: visible; }
+
+  .legend { flex: none; display: flex; justify-content: space-between; gap: 18px; white-space: nowrap; font-size: 12.5px; color: var(--muted); }
+  .legend b { color: var(--navy); font-weight: 600; }
+  .legend .api { font-family: "JetBrains Mono", Menlo, monospace; font-size: 11px; color: var(--green); background: var(--green-soft); border-radius: 10px; padding: 2px 8px; }
+  .legend .sw { display: inline-block; width: 22px; height: 14px; border-radius: 3px; background: var(--blue-soft); border: 1.5px solid var(--blue); border-left-width: 4px; vertical-align: -2px; margin-right: 6px; }
 </style>
 </head>
 <body>
+
+<header>
+  <h1>Undersigned <span>&middot;</span> MS2 wireframe</h1>
+  <p>From a section of a federal rule to the comment letters that argue about it, in two clicks</p>
+</header>
+
 <div class="row3">
 
 <!-- 1. Rule page: every section of the rule, with how many comment passages cite it -->
-<section class="screen" style="flex:1.18">
-  <div class="cap"><span><b>1</b>Pick a section</span><span class="api">GET /rules/{docket}/sections</span></div>
-  <div class="frame">
-    <div class="bar"><span class="logo">UNDERSIGNED</span><span>Rules / EPA-HQ-OW-2022-0801</span></div>
+<section class="screen" style="flex:1.2">
+  <div class="step"><span class="n">1</span><span class="t">Pick a section</span><span class="api">GET /rules/{docket}/sections</span></div>
+  <div class="win">
+    <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="url">localhost:3000/?docket=EPA-HQ-OW-2022-0801</div></div>
+    <div class="appbar"><span class="brand">UNDERSIGNED</span><span>Rules / EPA-HQ-OW-2022-0801</span></div>
     <div class="body">
       <div>
-        <h1>Sections of the rule</h1>
+        <h2>Sections of the rule</h2>
         <div class="sub">Sections from 88 FR 84878. Select one to see its details.</div>
       </div>
       <table>
-        <tr><th>Section</th><th class="n">FR page</th><th class="n">Rule<br>passages</th><th class="n">Citing<br>passages</th><th class="n">Citing<br>letters</th></tr>
-        <tr class="d1"><td class="t">PART 141, National Primary Drinking Water Regulations</td><td class="n">85053</td><td class="n">268</td><td class="n">156</td><td class="n">5</td></tr>
-        <tr class="d2"><td class="t">&sect; 141.2 Definitions</td><td class="n">85053</td><td class="n">7</td><td class="n">13</td><td class="n">4</td></tr>
-        <tr class="d2"><td class="t">&sect; 141.80 General requirements and action level</td><td class="n">85054</td><td class="n">10</td><td class="n">9</td><td class="n">4</td></tr>
-        <tr class="d2"><td class="t">&sect; 141.81 Applicability of corrosion control treatment</td><td class="n">85056</td><td class="n">25</td><td class="n">19</td><td class="n">4</td></tr>
-        <tr class="d2 sel"><td class="t">&sect; 141.84 Service line inventory and replacement</td><td class="n">85062</td><td class="n">45</td><td class="n">40</td><td class="n">5</td></tr>
-        <tr class="d2"><td class="t">&sect; 141.85 Public education and supplemental monitoring</td><td class="n">85068</td><td class="n">41</td><td class="n">30</td><td class="n">5</td></tr>
-        <tr class="d2"><td class="t">&sect; 141.86 Monitoring for lead and copper in tap water</td><td class="n">85073</td><td class="n">38</td><td class="n">29</td><td class="n">4</td></tr>
+        <tr><th>Section</th><th>FR<br>page</th><th>Rule<br>passages</th><th>Citing<br>passages</th><th>Citing<br>letters</th></tr>
+        <tr class="part"><td>Part 141, National Primary Drinking Water Regulations</td><td>85053</td><td>268</td><td>156</td><td>5</td></tr>
+        <tr class="sec"><td>&sect; 141.2 Definitions</td><td>85053</td><td>7</td><td>13</td><td>4</td></tr>
+        <tr class="sec"><td>&sect; 141.80 General requirements and action level</td><td>85054</td><td>10</td><td>9</td><td>4</td></tr>
+        <tr class="sec"><td>&sect; 141.81 Applicability of corrosion control treatment</td><td>85056</td><td>25</td><td>19</td><td>4</td></tr>
+        <tr class="sec sel" id="row"><td>&sect; 141.84 Service line inventory and replacement</td><td>85062</td><td>45</td><td>40</td><td>5</td></tr>
+        <tr class="sec"><td>&sect; 141.85 Public education and supplemental monitoring</td><td>85068</td><td>41</td><td>30</td><td>5</td></tr>
+        <tr class="sec"><td>&sect; 141.86 Monitoring for lead and copper in tap water</td><td>85073</td><td>38</td><td>29</td><td>4</td></tr>
+        <tr class="sec"><td>&sect; 141.90 Reporting requirements</td><td>85079</td><td>31</td><td>20</td><td>3</td></tr>
+        <tr class="sec"><td>&sect; 141.92 Monitoring for lead in schools and child care facilities</td><td>85083</td><td>13</td><td>20</td><td>5</td></tr>
       </table>
-      <div class="foot">Every section of the rule in reading order, preamble first; part of the list shown.</div>
+      <div class="foot">Every section of the rule in reading order, preamble first. Part of the list shown.</div>
     </div>
   </div>
 </section>
-
-<div class="go"><span><i>&rarr;</i>click</span></div>
 
 <!-- 2. Section panel: the passages from comment letters that cite the selected section -->
-<section class="screen">
-  <div class="cap"><span><b>2</b>See who cites it</span><span class="api">GET /rules/{docket}/passages</span></div>
-  <div class="frame">
-    <div class="bar"><span class="logo">UNDERSIGNED</span><span>Rules / EPA-HQ-OW-2022-0801 / &sect; 141.84 panel</span></div>
+<section class="screen" style="flex:1">
+  <div class="step"><span class="n">2</span><span class="t">See who cites it</span><span class="api">GET /rules/{docket}/passages</span></div>
+  <div class="win" id="panel">
+    <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="url">localhost:3000/?docket=EPA-HQ-OW-2022-0801</div></div>
+    <div class="appbar"><span class="brand">UNDERSIGNED</span><span>Section panel</span></div>
     <div class="body">
       <div>
-        <div class="path">Part 141, National Primary Drinking Water Regulations</div>
-        <h1>&sect; 141.84 Service line inventory and replacement requirements</h1>
+        <div class="path">Part 141 &rsaquo;</div>
+        <h2>&sect; 141.84 Service line inventory and replacement requirements</h2>
       </div>
-      <dl class="facts">
-        <dt>Rule</dt><dd><a>88 FR 84878</a>, page 85062</dd>
-        <dt>Rule passages</dt><dd>45</dd>
-        <dt>Citing passages</dt><dd><b>40</b></dd>
-        <dt>Citing letters</dt><dd><b>5</b></dd>
-      </dl>
-      <div class="label">Comment passages that cite this section</div>
+      <div class="facts">
+        <div class="fact"><a>88 FR 84878</a><span>page 85062</span></div>
+        <div class="fact"><b>45</b><span>rule passages</span></div>
+        <div class="fact key"><b>40</b><span>citing passages</span></div>
+        <div class="fact key"><b>5</b><span>citing letters</span></div>
+      </div>
+      <div class="kicker">Comment passages that cite this section</div>
+      <div class="cite sel" id="quote">
+        <div class="who"><a id="qlink">EPA-HQ-OW-2022-0801-1131</a> cites &sect;141.84(d)(4)</div>
+        <q>The 10-year replacement timeline for all LSLs and GRRs as per the proposed &sect;141.84(d)(4) is not feasible due to financial concerns&hellip;</q>
+      </div>
       <div class="cite">
-        <div class="who"><a>EPA-HQ-OW-2022-0801-1131</a> <span>cites &sect;141.84(d)(4)</span></div>
-        <div class="quote">&ldquo;The 10-year replacement timeline for all LSLs and GRRs as per the proposed &sect;141.84(d)(4) is not feasible due to financial concerns&hellip;&rdquo;</div>
+        <div class="who"><a>EPA-HQ-OW-2022-0801-0849</a> cites &sect; 141.84(d)(3)(i)</div>
+        <q>EPA should broaden &sect; 141.84(d)(3)(i)-(ii) by revising references to &lsquo;property owner consent&rsquo; to &lsquo;property owner or tenant consent, as applicable.&rsquo;</q>
       </div>
       <div class="cite">
-        <div class="who"><a>EPA-HQ-OW-2022-0801-0849</a> <span>cites &sect; 141.84(d)(3)(i)</span></div>
-        <div class="quote">&ldquo;EPA should broaden &sect; 141.84(d)(3)(i)-(ii) by revising references to &lsquo;property owner consent&rsquo; to &lsquo;property owner or tenant consent, as applicable.&rsquo;&rdquo;</div>
+        <div class="who"><a>EPA-HQ-OW-2022-0801-0972</a> cites &sect;141.84</div>
+        <q>The regulatory language refers to paragraphs (b)(2)(i) through (iii) of &sect;141.84 as not being applicable to the validation pool, but additional clarification is needed.</q>
       </div>
-      <div class="foot">2 of 40 drawn here; the app lists 20 at a time. Click a letter ID to open it.</div>
+      <div class="foot">3 of 40 drawn here. The app lists 20 at a time.</div>
     </div>
   </div>
 </section>
-
-<div class="go"><span><i>&rarr;</i>click</span></div>
 
 <!-- 3. The letter itself, on regulations.gov -->
-<section class="screen" style="flex:.82">
-  <div class="cap"><span><b>3</b>Read the letter</span><span class="api">regulations.gov</span></div>
-  <div class="frame">
-    <div class="bar"><span>regulations.gov / comment / &hellip;-1131</span></div>
+<section class="screen" style="flex:.8">
+  <div class="step"><span class="n">3</span><span class="t">Read the letter</span><span class="api">regulations.gov</span></div>
+  <div class="win" id="letterwin">
+    <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="url">regulations.gov/comment/…-0801-1131</div></div>
     <div class="body">
-      <h1>Comment EPA-HQ-OW-2022-0801-1131</h1>
-      <div class="sub">Opens in a new tab. We link to the public record and do not copy it.</div>
-      <div class="box">
-        <div class="label">Letter text and attachments</div>
+      <div>
+        <div class="kicker">Public comment &middot; opens in a new tab</div>
+        <h2>EPA-HQ-OW-2022-0801-1131</h2>
+      </div>
+      <div class="letter">
+        <div class="ghost" style="width:94%"></div>
+        <div class="ghost" style="width:86%"></div>
+        <div class="ghost" style="width:97%"></div>
+        <div class="ghost" style="width:62%"></div>
+        <div class="hl" id="mark">&hellip; The 10-year replacement timeline &hellip; is not feasible due to financial concerns &hellip;</div>
+        <div class="ghost" style="width:90%"></div>
+        <div class="ghost" style="width:82%"></div>
+        <div class="ghost" style="width:95%"></div>
+        <div class="ghost" style="width:71%"></div>
+        <div class="ghost" style="width:88%"></div>
+        <div class="ghost" style="width:54%"></div>
         <div class="ghost" style="width:92%"></div>
         <div class="ghost" style="width:85%"></div>
-        <div class="ghost" style="width:95%"></div>
-        <div style="font-size:13px"><span class="hl">&hellip; The 10-year replacement timeline &hellip; is not feasible due to financial concerns &hellip;</span></div>
-        <div class="ghost" style="width:88%"></div>
-        <div class="ghost" style="width:80%"></div>
+        <div class="ghost" style="width:96%"></div>
+        <div class="ghost" style="width:78%"></div>
         <div class="ghost" style="width:90%"></div>
-        <div class="ghost" style="width:70%"></div>
-        <div class="ghost" style="width:84%"></div>
+        <div class="ghost" style="width:66%"></div>
+        <div class="ghost" style="width:93%"></div>
+        <div class="ghost" style="width:81%"></div>
+        <div class="ghost" style="width:58%"></div>
       </div>
-      <div class="foot">The quote in screen 2 is copied word for word from this letter.</div>
+      <div class="foot">The quote is copied word for word from this letter. We link to the record and do not copy it.</div>
     </div>
   </div>
 </section>
 
 </div>
+
 <div class="legend">
-  <span><span class="api">GET /…</span> API call behind the screen</span>
+  <span><span class="api">GET /&hellip;</span> API call behind the screen</span>
+  <span><span class="sw"></span>what the user clicked</span>
   <span><b>Rule passages</b> rule text chunks in the search index</span>
   <span><b>Citing passages</b> comment passages citing the section</span>
-  <span>Lead and copper rule, numbers from the running app, 18 Oct</span>
+  <span>Lead and copper rule, numbers from the running app, 18 Oct 2026</span>
 </div>
+
+<svg class="links" id="links"><defs>
+  <marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="#2e6a97"/></marker></defs></svg>
+
+<script>
+  // Arrows from what was clicked to what it opens, and a pointer on each click target.
+  const box = (id) => document.getElementById(id).getBoundingClientRect();
+  const svg = document.getElementById('links');
+  function arrow(x1, y1, x2, y2) {
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    const dx = (x2 - x1) * 0.5;
+    p.setAttribute('d', `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`);
+    p.setAttribute('fill', 'none'); p.setAttribute('stroke', '#2e6a97'); p.setAttribute('stroke-width', '2.5');
+    p.setAttribute('marker-end', 'url(#head)');
+    svg.appendChild(p);
+  }
+  function cursor(x, y) {
+    const c = document.createElement('div'); c.className = 'cursor';
+    c.style.left = x + 'px'; c.style.top = y + 'px';
+    c.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 2 L5 20 L9.5 15.5 L12.5 22 L15.5 20.6 L12.6 14.2 L19 14.2 Z" fill="#1c2b39" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+    document.body.appendChild(c);
+  }
+  document.fonts.ready.then(() => {
+    const r = box('row'), pn = box('panel'), q = box('quote'), m = box('mark'), lw = box('letterwin');
+    arrow(r.right + 4, r.top + r.height / 2, pn.left - 4, r.top + r.height / 2);
+    arrow(q.right + 4, q.top + q.height / 2, lw.left - 4, m.top + m.height / 2);
+    cursor(r.left + 250, r.top + r.height / 2 - 2);
+    const ql = box('qlink'); cursor(ql.right - 3, ql.bottom - 7);
+    document.body.dataset.ready = '1';
+  });
+</script>
 </body>
 </html>
