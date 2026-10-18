@@ -185,7 +185,7 @@
 <section class="screen" style="flex:.8">
   <div class="step"><span class="n">3</span><span class="t">Read the letter</span><span class="ext">external link</span></div>
   <div class="win" id="letterwin">
-    <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="url">https://www.regulations.gov/comment/EPA-HQ-OW-2022-0801-1131</div></div>
+    <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="url">regulations.gov/comment/…-0801-1131</div></div>
     <div class="govbar"><span class="brand">REGULATIONS.GOV</span><span>Comment</span></div>
     <div class="body">
       <div>
@@ -269,12 +269,12 @@
     document.body.appendChild(c);
   }
   document.fonts.ready.then(() => {
-    const r = box('row'), pn = box('panel'), link = box('qlink'), gov = box('letterwin');
+    const r = box('row'), pn = box('panel'), q = box('quote'), gov = box('letterwin');
     const t = box('ptitle');
     elbow(r.right + 6, r.top + r.height / 2, pn.left - 8, t.top + t.height / 2);
     // The only click that leaves our app: the letter id, to the plain regulations.gov page.
-    const y = link.top + link.height / 2;
-    arrow(link.right + 6, y, gov.left - 8, gov.top + 80);
+    const y = q.top + q.height / 2;
+    arrow(q.right + 6, y, gov.left - 8, y);
     document.body.dataset.ready = '1';
   });
 </script>
