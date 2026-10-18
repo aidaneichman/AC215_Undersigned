@@ -8,7 +8,7 @@ The project started as campaign detection in MS1. Testing that plan on full dock
 
 MS2 docket: EPA-HQ-OW-2022-0801 (Lead and Copper Rule Improvements, 88 FR 84878). Development docket from MS1: EPA-HQ-OW-2018-0149 (2019 "waters of the United States" rule, 518,473 comments). Transfer docket: EPA-HQ-OAR-2017-0355 (Clean Power Plan repeal).
 
-Milestone 1 proposal: `main.tex` / `milestone1.tex`. MS1 application mock: `docs/mock.png`.
+Milestone 1 proposal: `main.tex` / `milestone1.tex`. MS1 application mock: `docs/mock.png`. MS2 wireframe: `docs/wireframe.png`.
 
 ## Architecture
 
@@ -30,7 +30,7 @@ passage-stage/     Cut letters into passages and link the rule sections they cit
 rule-passages/     Chunk Federal Register rule text into ChromaDB
 api-service/       FastAPI service the frontend calls
 frontend/          React rule page served by nginx; calls the API through /api
-docs/              Setup, data and evidence; architecture diagrams; MS1 mock-up and figures
+docs/              Setup, data and evidence; architecture diagrams; MS1 mock-up, MS2 wireframe and figures
 docker-compose.yml One service per container plus ChromaDB
 .dvc/              DVC config; remote is the GCS bucket
 schema.md          Every file and field the pipeline reads and writes, raw through labels, and why
@@ -388,7 +388,7 @@ Everything is indexed in [`docs/evidence/README.md`](docs/evidence/README.md).
 | One retrieval, query to context | [`retrieval-trace-lcr.md`](docs/evidence/retrieval-trace-lcr.md): one organization's letter from raw record to ranked rule passages, with the request, the response and the log line |
 | RAG pipeline runs (chunking, embedding, loading) | [`docs/evidence/rule-passages/`](docs/evidence/rule-passages/README.md) |
 | App skeleton: UI calling the backend | [`ui-calling-backend.png`](docs/evidence/ui-calling-backend.png), [`docs/evidence/frontend/`](docs/evidence/frontend/README.md) |
-| Mock-up | MS1 mock [`docs/mock.png`](docs/mock.png). The rule page replaces its campaign view, and the architecture diagram above shows the design |
+| Mock-up / wireframe | MS2 wireframe [`docs/wireframe.png`](docs/wireframe.png) (source [`wireframe.html`](docs/wireframe.html)), screenshot of the running page [`rule-page-section-open.png`](docs/evidence/rule-page-section-open.png), MS1 mock [`docs/mock.png`](docs/mock.png). What changed: [From the MS1 mock to the MS2 wireframe](#from-the-ms1-mock-to-the-ms2-wireframe) |
 | Data versions | [Data versions](#data-versions) above |
 
 ## Changes since Milestone 1
@@ -405,6 +405,19 @@ After MS1 we ran the plan on full dockets: eight tests on seven dockets from fiv
 | New containers | | `passage-stage`, `api-service`, `frontend` | |
 
 Dropped after testing: five role-playing agents forecasting which sections draw comment did no better than one model call and cost 4.7 times as much. The FCC case study is not in MS2.
+
+### From the MS1 mock to the MS2 wireframe
+
+![MS2 wireframe](docs/wireframe.png)
+
+The wireframe is the page the app skeleton serves now, with numbers from the running app on the lead and copper rule.
+
+| MS1 mock | MS2 wireframe | Why |
+|---|---|---|
+| 1. Docket overview: comment totals, weekly chart | 1. The rule's sections, each with how many comment passages and letters cite it | The analyst starts from the rule |
+| 2. Campaigns table, by sponsor | Not on the page. Grouping still runs in `campaign-builder` | Grouping became a step before linking |
+| 3. Campaign evidence: sponsor, signer checks | 2. One section: the passages that cite it, quoted word for word | One letter argues about many sections, so the passage is the unit |
+| | 3. The full letter on regulations.gov | We link to the public record and do not copy it |
 
 ## Targets, uncertainty, scope and risks (MS2)
 

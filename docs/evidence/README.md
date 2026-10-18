@@ -26,8 +26,9 @@ The one-command run repeated from a fresh clone on a GCP VM (`undersigned-ms2`) 
 | `pipeline-ps-vm.txt` | `docker compose ps -a` on the VM: four `Exited (0)`, three `Up` |
 | `api-retrieve-vm.png` | `POST /retrieve` executed from a laptop browser through an SSH tunnel to the VM, with the rule passages returned |
 | `ui-calling-backend.png` | The rule page at `localhost:3000` showing the sections of 88 FR 84878 with one section open, and the browser's Network tab with the page's call to `/api/rules/EPA-HQ-OW-2022-0801/sections` answered 200. Taken on a laptop run of the same sample; the request as nginx and the API logged it is in [`frontend/`](frontend/README.md) |
+| `rule-page-section-open.png` | The same page on 18 Oct after passage-stage linking: § 141.84 open, 40 citing passages from 5 letters, with the first quotes. Taken on a laptop run with #74 and #83 merged in. [`docs/wireframe.png`](../wireframe.png) is drawn from this run |
 
-Known limits of this run: exact match groups 2 of the 20 campaign letters in the sample, because those campaigns are personalized (ticket #5). The rule-page screenshot's citing counts are "—": it predates the API reading passage-stage's links. The live API now fills those counts for this sample (see [`api-service/`](api-service/README.md)); preamble sections stay 0 because the linker only resolves regulatory citations.
+Known limits of this run: exact match groups 2 of the 20 campaign letters in the sample, because those campaigns are personalized (ticket #5). `ui-calling-backend.png` shows citing counts as "—" because it predates the API reading passage-stage's links. The live API now fills those counts for this sample (see [`api-service/`](api-service/README.md)); preamble sections stay 0 because the linker only resolves regulatory citations.
 
 ## data-collector
 
