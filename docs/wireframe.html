@@ -6,14 +6,15 @@
 <!-- Wireframe for MS2: the rule page the app skeleton serves now. Rendered to docs/wireframe.png with
      headless Chrome at 1600x920. Colors and fonts match the MS2 slides.
      Numbers are from the running app on EPA-HQ-OW-2022-0801 (88 FR 84878), 18 Oct 2026, and the quotes from its
-     passages.parquet (letters -1131, -0849 and -0972 are among the 40 passages citing § 141.84). -->
+     passages.parquet (letters -1131, -0849 and -0972 are among the 40 passages citing § 141.84).
+     Screen 3 is the plain regulations.gov comment page: the app only links out and does not highlight. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=Public+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
   :root {
     --navy: #1c2b39; --ink: #26323e; --muted: #5f6b77; --faint: #8d96a0; --line: #e4dfd5; --rule: #d6cfc2;
     --cream: #f6f3ec; --paper: #fffdf8; --blue: #2e6a97; --blue-soft: #e7eff6; --rust: #b04a15;
-    --green: #2e7d4f; --green-soft: #e3f1e8; --mark: #fdeeb5; --ghost: #ece7dd;
+    --green: #2e7d4f; --green-soft: #e3f1e8; --ghost: #ece7dd; --gov: #112e51;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { width: 1600px; height: 920px; background: var(--cream); color: var(--ink);
@@ -66,15 +67,14 @@
   tr.sel td:first-child { box-shadow: inset 4px 0 0 var(--blue); }
   .foot { margin-top: auto; font-size: 13px; color: var(--muted); }
 
-  .path { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
-  .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .fact { background: var(--cream); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; justify-content: flex-end; }
-  .fact b { display: block; font-family: "Libre Baskerville", Georgia, serif; font-size: 20px; color: var(--navy); line-height: 1.2; }
-  .fact.key b { color: var(--blue); }
-  .fact span { font-size: 12.5px; color: var(--muted); }
-  .frl { color: var(--blue); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
-  .fact b.fr { font-size: 15px; color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
-  .fact a { color: var(--blue); font-weight: 600; font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
+  /* Same layout as the app's details panel: a stacked heading path, then a two-column list of facts. */
+  .path { margin: 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+  .path li + li { margin-top: 2px; }
+  .path .here { font-family: "Libre Baskerville", Georgia, serif; font-size: 17px; font-weight: 700; color: var(--navy); line-height: 1.3; }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; font-size: 13.5px; }
+  .facts dt { color: var(--muted); }
+  .facts dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .facts a { color: var(--blue); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 
   .cite { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 7px; background: #fff; }
   .cite .who { font-size: 12.5px; color: var(--muted); }
@@ -83,9 +83,11 @@
   .cite.sel { border: 2px solid var(--blue); background: var(--blue-soft); box-shadow: 0 4px 14px rgba(46,106,151,.18); }
   .cite.sel .who a { color: var(--navy); }
 
-  .letter { flex: 1; overflow: hidden; border: 1px dashed var(--rule); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 9px; background: #fff; }
+  .govbar { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 18px;
+            background: var(--gov); color: #c9d4de; font-size: 13px; }
+  .govbar .brand { color: #fff; letter-spacing: .04em; }
+  .letter { flex: 1; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 9px; background: #fff; }
   .ghost { background: var(--ghost); border-radius: 4px; height: 9px; flex: none; }
-  .hl { background: var(--mark); border-left: 4px solid var(--blue); border-radius: 4px; padding: 7px 10px; font-size: 13.5px; font-style: italic; color: var(--ink); }
 
   .cursor { position: absolute; width: 22px; height: 22px; z-index: 3; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
   svg.links { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; overflow: visible; }
@@ -145,18 +147,22 @@
   <div class="step"><span class="n">2</span><span class="t">See who cites it</span><span class="api">GET &hellip;/passages?section_ref=&hellip;</span></div>
   <div class="win" id="panel">
     <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="url">localhost:3000/?docket=EPA-HQ-OW-2022-0801</div></div>
-    <div class="appbar"><span class="brand">UNDERSIGNED</span><span>Section panel</span></div>
+    <div class="appbar"><span class="brand">UNDERSIGNED</span><span>Rules / EPA-HQ-OW-2022-0801</span></div>
     <div class="body">
-      <div>
-        <div class="path">Part 141 &rsaquo;</div>
-        <h2 id="ptitle">&sect; 141.84 Service line inventory and replacement requirements</h2>
-        <div class="sub" style="margin-top:4px"><a class="frl">88 FR 84878</a>, page 85062</div>
-      </div>
-      <div class="facts">
-        <div class="fact"><b>45</b><span>rule passages</span></div>
-        <div class="fact key"><b>40</b><span>citing passages</span></div>
-        <div class="fact key"><b>5</b><span>citing letters</span></div>
-      </div>
+      <ol class="path">
+        <li>PART 141--NATIONAL PRIMARY DRINKING WATER REGULATIONS</li>
+        <li class="here" id="ptitle">&sect; 141.84 Service line inventory and replacement requirements</li>
+      </ol>
+      <dl class="facts">
+        <dt>Rule</dt>
+        <dd><a>88 FR 84878</a>, page 85062</dd>
+        <dt>Rule passages</dt>
+        <dd>45</dd>
+        <dt>Citing passages</dt>
+        <dd>40</dd>
+        <dt>Citing letters</dt>
+        <dd>5</dd>
+      </dl>
       <div class="kicker">Comment passages that cite this section</div>
       <div class="cite sel" id="quote">
         <div class="who"><a id="qlink">EPA-HQ-OW-2022-0801-1131</a> cites &sect;141.84(d)(4)</div>
@@ -170,27 +176,28 @@
         <div class="who"><a>EPA-HQ-OW-2022-0801-0972</a> cites &sect;141.84</div>
         <q>The regulatory language refers to paragraphs (b)(2)(i) through (iii) of &sect;141.84 as not being applicable to the validation pool, but additional clarification is needed.</q>
       </div>
-      <div class="foot">3 of 40 drawn here. The app lists 20 at a time.</div>
+      <div class="foot">Showing 3 of 40. The app lists 20 at a time.</div>
     </div>
   </div>
 </section>
 
-<!-- 3. The letter itself, on regulations.gov -->
+<!-- 3. The letter itself, on regulations.gov. We only open this URL; nothing is highlighted. -->
 <section class="screen" style="flex:.8">
   <div class="step"><span class="n">3</span><span class="t">Read the letter</span><span class="ext">external link</span></div>
   <div class="win" id="letterwin">
-    <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="url">regulations.gov/comment/…-0801-1131</div></div>
+    <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="url">https://www.regulations.gov/comment/EPA-HQ-OW-2022-0801-1131</div></div>
+    <div class="govbar"><span class="brand">REGULATIONS.GOV</span><span>Comment</span></div>
     <div class="body">
       <div>
         <div class="kicker">Public comment &middot; opens in a new tab</div>
         <h2>EPA-HQ-OW-2022-0801-1131</h2>
+        <div class="sub" style="margin-top:4px">Docket EPA-HQ-OW-2022-0801</div>
       </div>
-      <div class="letter">
+      <div class="letter" id="govpage">
         <div class="ghost" style="width:94%"></div>
         <div class="ghost" style="width:86%"></div>
         <div class="ghost" style="width:97%"></div>
         <div class="ghost" style="width:62%"></div>
-        <div class="hl" id="mark">&hellip; The 10-year replacement timeline &hellip; is not feasible due to financial concerns &hellip;</div>
         <div class="ghost" style="width:90%"></div>
         <div class="ghost" style="width:82%"></div>
         <div class="ghost" style="width:95%"></div>
@@ -207,7 +214,7 @@
         <div class="ghost" style="width:81%"></div>
         <div class="ghost" style="width:58%"></div>
       </div>
-      <div class="foot">Only the quote is copied into our app, word for word. The full letter stays on regulations.gov.</div>
+      <div class="foot">The app only opens this page. It does not highlight or copy the letter.</div>
     </div>
   </div>
 </section>
@@ -262,21 +269,12 @@
     document.body.appendChild(c);
   }
   document.fonts.ready.then(() => {
-    const r = box('row'), pn = box('panel'), q = box('quote');
-    const mk = document.getElementById('mark'), m0 = box('mark');
-    // Fill the gap above the highlight with placeholder lines (18px each), then nudge it level.
-    let gap = q.top + q.height / 2 - (m0.top + m0.height / 2);
-    const widths = [88, 95, 79, 91, 70, 93, 84];
-    for (let i = 0; gap >= 18; i++, gap -= 18) {
-      const g = document.createElement('div'); g.className = 'ghost'; g.style.width = widths[i % widths.length] + '%';
-      mk.before(g);
-    }
-    mk.style.marginTop = gap + 'px';
-    const m = box('mark'), y1 = r.top + r.height / 2, y2 = q.top + q.height / 2;
+    const r = box('row'), pn = box('panel'), link = box('qlink'), gov = box('letterwin');
     const t = box('ptitle');
-    elbow(r.right + 6, y1, pn.left - 8, t.top + t.height / 2);
-    arrow(q.right + 6, y2, m.left - 8, y2);
-    
+    elbow(r.right + 6, r.top + r.height / 2, pn.left - 8, t.top + t.height / 2);
+    // The only click that leaves our app: the letter id, to the plain regulations.gov page.
+    const y = link.top + link.height / 2;
+    arrow(link.right + 6, y, gov.left - 8, gov.top + 80);
     document.body.dataset.ready = '1';
   });
 </script>

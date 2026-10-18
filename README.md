@@ -417,7 +417,7 @@ The wireframe is the page the app skeleton serves now, with numbers from the run
 | 1. Docket overview: comment totals, weekly chart | 1. The rule's sections, each with how many comment passages and letters cite it | The analyst starts from the rule |
 | 2. Campaigns table, by sponsor | Not on the page. Grouping still runs in `campaign-builder` | Grouping became a step before linking |
 | 3. Campaign evidence: sponsor, signer checks | 2. One section: the passages that cite it, quoted word for word | One letter argues about many sections, so the passage is the unit |
-| | 3. The full letter on regulations.gov | We link to the public record and do not copy it |
+| | 3. The letter on regulations.gov, unhighlighted | We only open that page in a new tab |
 
 ## Targets, uncertainty, scope and risks (MS2)
 
