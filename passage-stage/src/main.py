@@ -113,6 +113,10 @@ def distinct_letters(letters: pd.DataFrame, assignments: pd.DataFrame) -> pd.Dat
     member, in letter_id order, is read only for the sentences not already read in its group: its
     sender's own words. An exact copy has none and is skipped. Under containment grouping the
     members are personalized, and their added sentences are what this keeps.
+
+    This ties the stage to the grouper: a wrong group changes which sentences get read, not only how
+    letters are counted. Containment admits a member only if it holds at least half of the group's
+    template, which bounds what a wrong group can drop.
     """
     group = dict(zip(assignments["letter_id"], assignments["campaign_id"], strict=True))
     seen: dict[str, set[str]] = {}  # campaign -> sentences already read in it
