@@ -1,12 +1,14 @@
-# Undersigned: Who Is Behind a Public Comment Campaign?
+# Undersigned: Who Argued About Which Part of a Federal Rule
 
 AC215 · Aidan Eichman, Aadil Jamari, Livia Jonnatan, Andrew Yuan, Rishi Jain
 
-When a federal agency proposes a rule, most of the public comments it receives are form letters sent by supporters of an advocacy group. Real campaigns and fraudulent ones (stolen names, reworded templates) look the same on arrival. Undersigned takes a rulemaking docket, finds its comment campaigns across exact copies, personalized letters and LLM-reworded letters, and shows an analyst each campaign's size, timing, sponsor, arguments and signer evidence, without labelling any individual comment as fake.
+When a federal agency proposes a rule, anyone can send a comment, and some rules get hundreds of thousands. The agency has to answer every significant argument, but no one outside it can see who argued about which part of the rule. Undersigned reads a rule's whole comment record, sets aside copies of the same form letter, cuts the letters into passages and links each passage to the section of the rule it argues about. An analyst opens a section and sees who commented on it and what they asked for. It never labels a comment or a person as fake.
 
-Development docket: EPA-HQ-OW-2018-0149 (2019 "waters of the United States" rule, 518,473 comments). Transfer docket: EPA-HQ-OAR-2017-0355 (Clean Power Plan repeal). Case studies: FCC 17-108 (net neutrality).
+The project started as campaign detection in MS1. Testing that plan on full dockets moved the hard part from grouping to linking: see [Changes since Milestone 1](#changes-since-milestone-1).
 
-Milestone 1 proposal: `main.tex` / `milestone1.tex`. Application mock: `docs/`.
+MS2 docket: EPA-HQ-OW-2022-0801 (Lead and Copper Rule Improvements, 88 FR 84878). Development docket from MS1: EPA-HQ-OW-2018-0149 (2019 "waters of the United States" rule, 518,473 comments). Transfer docket: EPA-HQ-OAR-2017-0355 (Clean Power Plan repeal).
+
+Milestone 1 proposal: `main.tex` / `milestone1.tex`. MS1 application mock: `docs/mock.png`. MS2 wireframe: `docs/wireframe.png`.
 
 ## Architecture
 
@@ -23,15 +25,17 @@ start. Both pages: [PDF](docs/architecture/undersigned-architecture.pdf) and
 ```
 data-collector/    Pull comments and attachments from Regulations.gov and FCC ECFS
 data-processor/    One canonical record per letter; PDF text, OCR, signer hashing
-campaign-builder/  MinHash, embeddings and grouping; campaign evidence
+campaign-builder/  Group copies of the same form letter; B-cubed scorer
+passage-stage/     Cut letters into passages and link the rule sections they cite
 rule-passages/     Chunk Federal Register rule text into ChromaDB
 api-service/       FastAPI service the frontend calls
 frontend/          React rule page served by nginx; calls the API through /api
-docs/              Setup, data and evidence; architecture diagrams; MS1 mock-up and figures
+docs/              Setup, data and evidence; architecture diagrams; MS1 mock-up, MS2 wireframe and figures
 docker-compose.yml One service per container plus ChromaDB
 .dvc/              DVC config; remote is the GCS bucket
 schema.md          Every file and field the pipeline reads and writes, raw through labels, and why
 docs/setup.md      Running it from a fresh clone: the demo, the full data, every .env setting, troubleshooting
+docs/decisions.md  Why each part is built the way it is, and what it was picked over
 ```
 
 Each container has its own `Dockerfile`, `pyproject.toml` (managed with `uv`) and `src/main.py`. The root `pyproject.toml` is the template new containers copy from.
@@ -96,19 +100,19 @@ Each container mounts its own `src/` and the shared `data/` directory, so code e
 
 ## Data versions
 
-Raw and processed data live in `data/`, tracked with DVC and stored in `gs://ac215-undersigned-data/dvc`. Each container reads a specific DVC-tracked snapshot; record the version here when it changes.
+Raw data lives in `data/raw/`, tracked with DVC and stored in `gs://ac215-undersigned-data/dvc`. `dvc pull` restores exactly the version that the `.dvc` pointers in a commit name. Derived files are rebuilt by the pipeline, not stored. Each stage writes a summary that records the version of what it read, so any output traces back to a raw snapshot.
 
 | Container        | Reads                              | Writes                               | Data version |
 | ---------------- | ---------------------------------- | ------------------------------------ | ------------ |
 | data-collector   | Regulations.gov / ECFS APIs        | `data/raw/<docket>/`                 | `data/raw/EPA-HQ-OW-2018-0149.dvc`; 11,444 details, 4,011 attachment files, 1 failed (403 on a .jpg) |
 | | | | `data/raw/EPA-HQ-OAR-2017-0355.dvc` (26,206 details, 9,699 attachment files, 0 failed) |
 | | | | `data/raw/EPA-HQ-OW-2022-0801.dvc` (1,589 details, 482 attachment files, 0 failed) |
-| data-processor   | `data/raw/<docket>/`               | `data/derived/letters/<docket>/`     | TBD          |
-| campaign-builder | `data/derived/letters/<docket>/`   | `data/derived/campaigns/<docket>/`   | TBD          |
-| passage-stage    | `data/derived/letters/`, `data/derived/campaigns/`, rule text | `data/derived/passages/<docket>/` | TBD |
-| rule-passages    | `data/raw/federal_register/<docket>/` | ChromaDB collection `rule_passages` | TBD       |
+| data-processor   | `data/raw/<docket>/`               | `data/derived/letters/<docket>/`     | `processing_report.json` records the sha256 of the raw `.dvc` pointer it read, of the tokenizer, and of the plan |
+| campaign-builder | `data/derived/letters/<docket>/`   | `data/derived/campaigns/<docket>/`   | `summary.json` records the sha256 of the letters file it grouped |
+| passage-stage    | `data/derived/letters/`, `data/derived/campaigns/`, rule text | `data/derived/passages/<docket>/` | `summary.json` records the sha256 of the letters file and the rule documents it linked against |
+| rule-passages    | `data/raw/federal_register/<docket>/` | ChromaDB collection `rule_passages` | `data/raw/federal_register.dvc`. Chunk ids are `<document_number>:<index>` and each chunk carries a hash of its text, so a rerun re-embeds only what changed |
 
-Hand labels (200 letter pairs, 100 personalization checks, 50 campaign-to-section mappings) live in `data/labels/` and are DVC-tracked too.
+The hand-check labels (30 passages, two readers) are in `docs/hand-check/` (#71).
 
 ## Containers
 
@@ -204,7 +208,7 @@ sha256 of the letters file it read.
   of one. `score_frames` takes the two parquet tables directly.
 
 ```bash
-cd campaign-builder && uv run pytest && uv run ruff check .        # 20 tests, offline
+cd campaign-builder && uv run pytest && uv run ruff check .        # 34 tests, offline
 uv run python src/exact_match.py --letters <letters.parquet> --out assignments.parquet --score
 ```
 
@@ -246,7 +250,7 @@ unresolved, so the API still starts.
 Only cited passages get links for now. Most passages cite nothing; linking those is the reader's job (MS3).
 
 ```bash
-cd passage-stage && uv run pytest && uv run ruff check .        # 33 tests, offline
+cd passage-stage && uv run pytest && uv run ruff check .        # 52 tests, offline
 docker compose run --rm passage-stage                            # after campaign-builder and rule-passages
 ```
 
@@ -280,7 +284,7 @@ docker compose run --rm rule-passages python src/main.py baseline               
 - Both retrievers take an optional `docket_id`, so a request can be "this letter, from this docket". All configured dockets share the collection, and indexing one never deletes another's chunks. A docket that yields no chunks stops the stage with an error instead of emptying the index.
 - `section_ref` is a path such as `III/D/1` (Roman numeral, letter, number) or `PART 328/§ 328.3`.
 
-**Tests:** `cd rule-passages && uv run pytest` (87 tests, offline, no model download). `uv run ruff check .` is clean. Example run and logs: [`docs/evidence/rule-passages/`](docs/evidence/rule-passages/README.md).
+**Tests:** `cd rule-passages && uv run pytest` (96 tests, offline, no model download). `uv run ruff check .` is clean. Example run and logs: [`docs/evidence/rule-passages/`](docs/evidence/rule-passages/README.md).
 
 ### api-service
 
@@ -351,7 +355,7 @@ The rule page: the sections of the rule a docket's comments answered, with a cou
 
 - **Which rule:** `?docket=EPA-HQ-OW-2022-0801` in the address picks one. Without it the page shows the first docket `GET /health` lists.
 - **The table:** every section in reading order, indented by depth, with its Federal Register page, its rule passages, and the citing passages and letters. Citing counts show "—" while the API sends `null` (not counted yet, not zero).
-- **Details:** clicking a section opens a panel with its full heading path (titles repeat, for example "1. What are the agencies proposing?" under every part of III of the 2019 rule), its citation linked to federalregister.gov, its page and its counts. The list of comment passages that cite it is still a placeholder; the API now serves them at `GET /rules/{docket_id}/passages`.
+- **Details:** clicking a section opens a panel with its full heading path (titles repeat, for example "1. What are the agencies proposing?" under every part of III of the 2019 rule), its citation linked to federalregister.gov, its page and its counts, then the comment passages that cite it, from `GET /rules/{docket_id}/passages`.
 
 The page only calls relative `/api/...` URLs. In the container, nginx forwards them to `api-service:8000` (`frontend/nginx.conf`), so the browser talks to one origin and the API needs no CORS. nginx looks the API up when a request arrives, not at startup, so the page loads while the API is still starting and shows the error instead of nginx refusing to start.
 
@@ -370,17 +374,50 @@ npm install
 npm run dev   # http://localhost:5173
 ```
 
-**Tests:** `cd frontend && npm test` (14 tests with Vitest and React Testing Library in a simulated browser; `fetch` is faked, so no API is needed). CI runs them and `npm run build` in the `frontend` job. Screenshot and request log: [`docs/evidence/frontend/`](docs/evidence/frontend/README.md).
+**Tests:** `cd frontend && npm test` (21 tests with Vitest and React Testing Library in a simulated browser; `fetch` is faked, so no API is needed). CI runs them and `npm run build` in the `frontend` job. Screenshot and request log: [`docs/evidence/frontend/`](docs/evidence/frontend/README.md).
 
 ## Evidence (MS2)
 
-- Running VM screenshot: `docs/evidence/vm.png` (TBD)
-- End-to-end run logs: `docs/evidence/run.log` (TBD)
-- Sample input → output: `docs/evidence/sample/` (TBD)
+Everything is indexed in [`docs/evidence/README.md`](docs/evidence/README.md).
 
-## Changes since the Milestone 1 mock
+| MS2 deliverable | Where |
+|---|---|
+| Screenshot of running instances | [`running-instances-gcp-console.png`](docs/evidence/running-instances-gcp-console.png), [`running-instances-gcp-ps.png`](docs/evidence/running-instances-gcp-ps.png) |
+| Setup documentation | [`docs/setup.md`](docs/setup.md) |
+| End-to-end logs, sample in and artifact out | [`pipeline-run.log`](docs/evidence/pipeline-run.log), [`pipeline-ps.txt`](docs/evidence/pipeline-ps.txt), [`pipeline-curl.txt`](docs/evidence/pipeline-curl.txt), and the same run on a VM (`*-vm.*`) |
+| One retrieval, query to context | [`retrieval-trace-lcr.md`](docs/evidence/retrieval-trace-lcr.md): one organization's letter from raw record to ranked rule passages, with the request, the response and the log line |
+| RAG pipeline runs (chunking, embedding, loading) | [`docs/evidence/rule-passages/`](docs/evidence/rule-passages/README.md) |
+| App skeleton: UI calling the backend | [`ui-calling-backend.png`](docs/evidence/ui-calling-backend.png), [`docs/evidence/frontend/`](docs/evidence/frontend/README.md) |
+| Mock-up / wireframe | MS2 wireframe [`docs/wireframe.png`](docs/wireframe.png) (source [`wireframe.html`](docs/wireframe.html)), screenshot of the running page [`rule-page-section-open.png`](docs/evidence/rule-page-section-open.png), MS1 mock [`docs/mock.png`](docs/mock.png). What changed: [From the MS1 mock to the MS2 wireframe](#from-the-ms1-mock-to-the-ms2-wireframe) |
+| Data versions | [Data versions](#data-versions) above |
 
-TBD
+## Changes since Milestone 1
+
+After MS1 we ran the plan on full dockets: eight tests on seven dockets from five agencies.
+
+| | MS1 | Now | Why |
+|---|---|---|---|
+| Core question | Who is behind a comment campaign? | Who argued about which part of the rule, and what did they ask for? | Same topic, data and user |
+| Grouping form letters | The main modelling problem (MinHash, tuned embeddings) | A simple step before linking: exact match, then shared phrases (#74) | A plain copy detector already catches 96 to 99% of campaign letters |
+| Linking a letter to the rule | A secondary feature | The core. Passages linked to rule sections | Search finds the right section 53% of the time and a large model 75%, so methods differ here |
+| Unit of analysis | A campaign | A passage of about 120 words | One letter argues about many sections |
+| App | Campaign view | Rule page: the rule's sections with citing counts; click one to read the passages | The analyst starts from the rule |
+| New containers | | `passage-stage`, `api-service`, `frontend` | |
+
+Dropped after testing: five role-playing agents forecasting which sections draw comment did no better than one model call and cost 4.7 times as much. The FCC case study is not in MS2.
+
+### From the MS1 mock to the MS2 wireframe
+
+![MS2 wireframe](docs/wireframe.png)
+
+The wireframe is the page the app skeleton serves now, with numbers from the running app on the lead and copper rule.
+
+| MS1 mock | MS2 wireframe | Why |
+|---|---|---|
+| 1. Docket overview: comment totals, weekly chart | 1. The rule's sections, each with how many comment passages and letters cite it | The analyst starts from the rule |
+| 2. Campaigns table, by sponsor | Not on the page. Grouping still runs in `campaign-builder` | Grouping became a step before linking |
+| 3. Campaign evidence: sponsor, signer checks | 2. One section: the passages that cite it, quoted word for word | One letter argues about many sections, so the passage is the unit |
+| | 3. The letter on regulations.gov, unhighlighted | We only open that page in a new tab |
 
 ## Targets, uncertainty, scope and risks (MS2)
 
@@ -446,7 +483,7 @@ which two readers agree.
 
 | Milestone | Due    | Scope                                                                 |
 | --------- | ------ | --------------------------------------------------------------------- |
-| MS2       | 20 Oct | Containers, DVC, FCC download, hand labels, baselines, vector DB, app skeleton |
-| MS3       | 12 Nov | Fine-tuning on Vertex AI with W&B, Vertex pipeline, campaign evidence, live API on Cloud Run |
-| MS4       | 1 Dec  | Frontend, CI, tests, FCC and transfer evaluations                     |
-| MS5       | 11 Dec | GKE, CI/CD, gated retraining, video, blog, public test sets           |
+| MS2       | 20 Oct | Containers, one command, DVC, rule passages in ChromaDB, passage stage, baselines, hand check, API and rule page |
+| MS3       | 12 Nov | The reader (small model, then large when unsure, with the quote check), a training run on Vertex AI tracked in W&B, the API on Cloud Run |
+| MS4       | 1 Dec  | Full rule page, CI and tests, reworded-letter stress test, transfer docket |
+| MS5       | 15 Dec | GKE, CI/CD, gated retraining, video, blog |
