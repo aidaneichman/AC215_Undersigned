@@ -112,7 +112,7 @@ Raw data lives in `data/raw/`, tracked with DVC and stored in `gs://ac215-unders
 | passage-stage    | `data/derived/letters/`, `data/derived/campaigns/`, rule text | `data/derived/passages/<docket>/` | `summary.json` records the sha256 of the letters file and the rule documents it linked against |
 | rule-passages    | `data/raw/federal_register/<docket>/` | ChromaDB collection `rule_passages` | `data/raw/federal_register.dvc`. Chunk ids are `<document_number>:<index>` and each chunk carries a hash of its text, so a rerun re-embeds only what changed |
 
-The hand-check labels (30 passages, two readers) are in `docs/hand-check/` (#71).
+The hand-check labels (30 passages, two readers) are in `docs/hand-check/` (#71). Both readers have confirmed 29; P132 has no agreed label (#85).
 
 ## Containers
 
@@ -235,7 +235,7 @@ read). It exits non-zero if the processor wrote no letters.
   of one. `score_frames` takes the two parquet tables directly.
 
 ```bash
-cd campaign-builder && uv run pytest && uv run ruff check .        # 34 tests, offline
+cd campaign-builder && uv run pytest && uv run ruff check .        # 56 tests, offline
 uv run python src/exact_match.py --letters <letters.parquet> --out assignments.parquet --score
 ```
 
@@ -279,7 +279,7 @@ unresolved, so the API still starts.
 Only cited passages get links for now. Most passages cite nothing; linking those is the reader's job (MS3).
 
 ```bash
-cd passage-stage && uv run pytest && uv run ruff check .        # 52 tests, offline
+cd passage-stage && uv run pytest && uv run ruff check .        # 53 tests, offline
 docker compose run --rm passage-stage                            # after campaign-builder and rule-passages
 ```
 
@@ -461,7 +461,7 @@ before the MS2 presentation.**
 | Linking: right section first, on held-out passages that cite one | At least 69%, aim 75% | Large model 75.4% (69.5 to 81.5). Small model 69.0% (62.3 to 75.5). Our reranker 65.9% (59.3 to 72.2). Hybrid search 53.0% (45.8 to 60.2). 232 passages, seven dockets, prototype runs |
 | Reading cost | At most $5 per 1,000 passages, keeping at least 94% of the large model's accuracy | Cascade 71.1% (64.8 to 77.4) at $4.82, against $19.58 for the large model alone. The cutoff was chosen on the same passages, so it is set again on held-out data |
 | Quotes shown to users | 100% verbatim in the source letter, checked by code | 683 of 683 in the reading prototype, after one retry |
-| Grouping: B-cubed F1 on letters EPA grouped | At least 0.90 | Not met in the repository. Exact match finds 2 of 20 campaign letters in the sample, because those campaigns are personalized. Shared-phrase grouping is #5 |
+| Grouping: B-cubed F1 on letters EPA grouped | At least 0.90 | Met on the sample. Containment grouping (the default) finds 18 of 20 campaign letters, in one group per campaign, F1 0.91 ([evidence](docs/evidence/campaign-builder/containment.md)). Exact match found 2 of 20, because those campaigns are personalized |
 | `/retrieve` latency | p90 at most 250 ms on a laptop. Cloud Run target set at MS3 | p90 119 ms, p50 67 ms, p99 192 ms over 200 real passages ([evidence](docs/evidence/api-service/retrieve-latency.json), `scripts/retrieve_latency.py`) |
 | Serving cost per request | No model call at request time | Met. The API reads a stored index. Model cost is paid once per docket in batch: about $17 for the lead and copper docket's 896 passages with the large model, about $4 with the cascade |
 | One-command run on the sample | Under 5 minutes from a fresh clone | About 1.5 minutes ([evidence](docs/evidence/README.md)) |

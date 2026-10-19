@@ -40,12 +40,14 @@ These were **settled by Claude, not by a person**, on 16 Oct 2026, using the cod
 own citations from the sealed key, and the proposed rule's text. The settled answers are in
 [`settle-9.csv`](settle-9.csv) (`final_scope`, `final_targets`), with the reason and caveat for each.
 
+On 19 Oct 2026 both readers reviewed the 9 (`livia_agrees`, `rishi_agrees`). Both confirmed 8 and both
+rejected P132, so **29 of the 30 labels are now human ground truth** and P132 has no agreed label.
+
 The full set of 30 is [`labels-30.csv`](labels-30.csv). Its `source` column says where each label came
-from: **21 are "both readers"**, the same answer from two people working blind, and **9 are "settled by
-Claude where the readers split"**. Only the 21 are human ground truth. Any score that grades a model,
-or a gate that promotes one, uses the 21, or all 30 only once both readers have confirmed the 9.
-The settled answers agree with the earlier model-made labels on 7 of the 9, so treating them as
-human would grade a model partly on a model's labels.
+from: **21 are "both readers"**, the same answer from two people working blind; **8 are "settled by
+Claude, confirmed by both readers"**; and **P132 is "readers rejected the settled label"**. Any score
+that grades a model, or a gate that promotes one, uses the 29 and leaves P132 out. Report the 21 blind
+agreements separately as the reader-agreement rate, since the 8 were confirmed after seeing a proposal.
 
 | Passage | Docket | Reader A (Livia) | Reader B (Rishi) | Settled | Sides with | Confidence |
 |---|---|---|---|---|---|---|
@@ -59,8 +61,9 @@ human would grade a model partly on a model's labels.
 | P164 | EPA | PROVISION_SPECIFIC 141.85 | PROVISION_SPECIFIC 141.93 | PROVISION_SPECIFIC 141.84;141.85 | neither | low |
 | P177 | EPA | PREAMBLE_ONLY | OTHER_LAW_ONLY | OTHER_LAW_ONLY | Rishi | medium |
 
-Livia and Rishi can still confirm or overrule any of them in the `livia_agrees` and `rishi_agrees`
-columns; a row both confirm can then count as human.
+Both readers' answers are in the `livia_agrees` and `rishi_agrees` columns of `settle-9.csv`: yes on
+every row except P132. Both had labeled P132 provision-specific in the blind pass; the settled label is cross-cutting because
+the passage's heading falls outside the window.
 
 ### Reasons
 
