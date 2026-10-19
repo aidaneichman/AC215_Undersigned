@@ -135,6 +135,10 @@ def _body_lines(text: str) -> list[Line]:
         while j < len(lines) and not lines[j].strip():
             j += 1
         continues = j < len(lines) and not lines[j].startswith((" ", "\t"))
+        # A heading after a sentence that ended is a new section, not the paragraph running on.
+        before = next((t for t, _ in reversed(out) if t.strip()), "")
+        if continues and _ends_sentence(before) and _looks_like_heading(lines[j]):
+            continues = False
         if continues and out and not out[-1][0].strip():
             out.pop()
         elif not continues and (not out or out[-1][0].strip()):
@@ -143,8 +147,25 @@ def _body_lines(text: str) -> list[Line]:
     return _drop_table_of_contents(out)
 
 
+def _ends_sentence(text: str) -> bool:
+    return text.rstrip().rstrip("”\"’')]").endswith((".", "?", "!", ":"))
+
+
+def _looks_like_heading(line: str) -> bool:
+    """The first line of a heading: a PART, Sec. or outline marker, not ending a sentence."""
+    text = line.strip()
+    if PART.match(text) or SECTION.match(text):
+        return True
+    return bool(MARKER.match(text)) and text.rstrip("”\"’'")[-1] not in ".:;,"
+
+
 def _drop_table_of_contents(lines: list[Line]) -> list[Line]:
-    """The table of contents is one unbroken run of lines after its title; drop it."""
+    """Drop the table of contents, which repeats every heading of the body.
+
+    Some documents title it "Table of Contents" and end it with a blank line. Others start it
+    right after "SUPPLEMENTARY INFORMATION:" with no title, and a page marker can split it. There
+    the list runs until its first entry appears again as the body's first heading.
+    """
     for i, (line, _) in enumerate(lines):
         if line.strip() == "Table of Contents":
             j = i + 1
@@ -153,6 +174,16 @@ def _drop_table_of_contents(lines: list[Line]) -> list[Line]:
             while j < len(lines) and lines[j][0].strip():
                 j += 1
             return lines[:i] + lines[j:]
+    for i, (line, _) in enumerate(lines):
+        if line.startswith("SUPPLEMENTARY INFORMATION:") and not line.split(":", 1)[1].strip():
+            first = next((k for k in range(i + 1, len(lines)) if lines[k][0].strip()), None)
+            if first is None or not _looks_like_heading(lines[first][0]):
+                return lines
+            entry = lines[first][0].strip()
+            later = range(first + 1, len(lines))
+            end = next((k for k in later if lines[k][0].strip() == entry), None)
+            # Keep a blank line so the label does not run into the first heading.
+            return lines if end is None else lines[: i + 1] + [("", lines[end][1])] + lines[end:]
     return lines
 
 

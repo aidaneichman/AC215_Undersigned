@@ -49,6 +49,67 @@ def test_table_of_contents_is_dropped(raw_excerpt):
     assert not any(t.startswith("B. Under what legal authority") for t in texts)
 
 
+# The layout of the lead and copper proposal (2023-26148): the contents list has no title, starts
+# right after the label, and a page marker splits it.
+UNTITLED_CONTENTS = """SUMMARY: EPA proposes changes to the lead and copper rule.
+
+SUPPLEMENTARY INFORMATION:
+
+I. Executive Summary
+II. Public Participation
+    A. Written Comments
+    B. Participation in a Virtual Public Hearing
+
+[[Page 84879]]
+
+    C. Previous Opportunities for Public Engagement
+
+I. Executive Summary
+
+    EPA is proposing to require the replacement of lead service lines.
+
+II. Public Participation
+
+A. Written Comments
+
+    Submit your comments by the deadline.
+"""
+
+
+def test_an_untitled_table_of_contents_is_dropped():
+    paragraphs = parse_paragraphs(UNTITLED_CONTENTS)
+    paths = ["/".join(h.ref for h in p.path) for p in paragraphs]
+    assert paths == ["SUMMARY", "I", "II/A"]
+    assert paragraphs[1].text.startswith("EPA is proposing")
+    assert paragraphs[1].path[0].title == "I. Executive Summary"
+
+
+def test_a_heading_right_after_a_page_marker_starts_a_new_section():
+    raw = (
+        "SUMMARY: A proposal.\n\n"
+        "V. Definitions\n\n"
+        "    EPA is seeking comment on all aspects of the \nproposed definitions.\n\n"
+        "[[Page 84967]]\n\n"
+        "VI. Rule Areas for Which EPA Is Not Proposing Revisions\n\n"
+        "    EPA is not proposing changes to these areas.\n"
+    )
+    paragraphs = parse_paragraphs(raw)
+    assert [p.path[-1].ref for p in paragraphs] == ["SUMMARY", "V", "VI"]
+    assert paragraphs[1].text.endswith("proposed definitions.")
+    assert paragraphs[2].page == 84967
+
+
+def test_a_marker_like_line_mid_sentence_still_continues_the_paragraph():
+    raw = (
+        "SUMMARY: A proposal.\n\n"
+        "    Systems must follow the steps in paragraph\n\n"
+        "[[Page 12]]\n\n"
+        "B. of this section and report\nthe results.\n"
+    )
+    (para,) = [p for p in parse_paragraphs(raw) if "Systems must" in p.text]
+    assert para.text.endswith("paragraph B. of this section and report the results.")
+
+
 def test_front_matter_before_the_summary_is_skipped(raw_excerpt):
     assert not any("Department of Defense" in p.text for p in parse_paragraphs(raw_excerpt))
 
