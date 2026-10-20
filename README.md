@@ -54,8 +54,8 @@ The demo needs Docker and one free API key, nothing else:
 1. Clone the repo:
 
    ```bash
-   git clone https://github.com/aidaneichman/ac215_Undersigned.git
-   cd ac215_Undersigned
+   git clone https://github.com/aidaneichman/AC215_Undersigned.git
+   cd AC215_Undersigned
    ```
 
 2. Create your environment file and fill in the keys:
