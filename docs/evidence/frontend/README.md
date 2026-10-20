@@ -4,8 +4,9 @@ The rule page calling the API, captured on 15 Oct 2026 on a laptop after `docker
 with the `.env.example` docket settings: the 40-record MS2 sample of EPA-HQ-OW-2022-0801 (lead and
 copper). The collector fetched 40 records and 11 attachments, the processor wrote 40 letters with 0
 failed, the campaign builder found one exact-match group of 2, and rule-passages embedded the proposal
-(88 FR 84878) as 1,111 passages. The pipeline evidence from 13 and 14 Oct says 879: those runs predate
-#67, which stopped the markup cleaner deleting text between a bare "<" and ">" in this rule. The same ChromaDB also held the development docket from earlier runs, so `/health` lists
+(88 FR 84878) as 1,111 passages. The 13 Oct laptop run says 879: it predates
+#67, which stopped the markup cleaner deleting text between a bare "<" and ">" in this rule. The 19 Oct VM
+run says 1,108, after the outline fix in #83. The same ChromaDB also held the development docket from earlier runs, so `/health` lists
 both dockets and the page was opened with `?docket=EPA-HQ-OW-2022-0801`.
 
 | File | What it shows |
