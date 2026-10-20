@@ -464,7 +464,7 @@ before the MS2 presentation.**
 | Grouping: B-cubed F1 on letters EPA grouped | At least 0.90 | Met on the sample. Containment grouping (the default) finds 18 of 20 campaign letters, in one group per campaign, F1 0.91 ([evidence](docs/evidence/campaign-builder/containment.md)). Exact match found 2 of 20, because those campaigns are personalized |
 | `/retrieve` latency | p90 at most 250 ms on a laptop. Cloud Run target set at MS3 | p90 119 ms, p50 67 ms, p99 192 ms over 200 real passages ([evidence](docs/evidence/api-service/retrieve-latency.json), `scripts/retrieve_latency.py`) |
 | Serving cost per request | No model call at request time | Met. The API reads a stored index. Model cost is paid once per docket in batch: about $17 for the lead and copper docket's 896 passages with the large model, about $4 with the cascade |
-| One-command run on the sample | Under 5 minutes from a fresh clone | About 1.5 minutes ([evidence](docs/evidence/README.md)) |
+| One-command run on the sample | Under 5 minutes from a fresh clone | Not met on the current code. About 13 minutes on the 19 Oct VM rerun, 4 of them building images; most of the rest is embedding the rule's 1,108 passages on the VM's CPU. The 13 Oct laptop run took about 1.5 minutes with 879 passages and before passage-stage ([evidence](docs/evidence/README.md)) |
 
 For reference, two of us labeled the same 30 passages without seeing each other's answers and gave the same
 label on 21 (95% interval 51% to 85%). A model scored against one reader cannot meaningfully beat the rate at
