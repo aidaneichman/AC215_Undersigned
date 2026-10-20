@@ -96,8 +96,9 @@ This adds the team's versioned data from Google Cloud Storage.
 ### Steps
 
 ```bash
-mkdir -p secrets && mv ~/Downloads/undersigned-key.json secrets/
-export GOOGLE_APPLICATION_CREDENTIALS=secrets/undersigned-key.json
+# The key lives outside the repository, in a secrets/ folder next to it (as in the course template)
+mkdir -p ../secrets && mv ~/Downloads/undersigned-key.json ../secrets/
+export GOOGLE_APPLICATION_CREDENTIALS=../secrets/undersigned-key.json
 export GRPC_ENABLE_FORK_SUPPORT=0 GRPC_VERBOSITY=ERROR    # silences a harmless gRPC crash message on Mac
 uv sync
 uv run dvc pull                      # everything; or one docket:
