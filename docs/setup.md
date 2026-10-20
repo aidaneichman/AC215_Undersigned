@@ -1,8 +1,8 @@
 # Setup: running Undersigned from a fresh clone
 
-Two ways to run it. **The demo** needs Docker and one free API key, nothing else, and finishes in about 16 minutes. **The full data** needs the team's cloud credentials and hours of API time. A course staff member or a new teammate should start with the demo.
+Two ways to run it. **The demo** needs Docker and one free API key, nothing else. It takes about a minute on a laptop once the images are built, and about 16 minutes on a small VM including the build. **The full data** needs the team's cloud credentials and hours of API time. A course staff member or a new teammate should start with the demo.
 
-## 1. The demo (any machine, about 16 minutes)
+## 1. The demo (about a minute on a laptop once images are built, about 16 minutes on a small VM including the build)
 
 ### What you need
 
@@ -50,7 +50,7 @@ The first build takes a few minutes (the data-processor image downloads a small 
 7. `api-service` logs `Read 209 passage links`, `Loaded 1108 rule passages` and `Application startup complete`, and stays up.
 8. `frontend` (nginx) starts and stays up.
 
-Whole run on a fresh VM: about 16 minutes, about 4 building the images and about 12 running the containers. Most of the 12 is rule-passages embedding the 1,108 passages on CPU.
+Whole run on a fresh VM: about 16 minutes, about 4 building the images and about 12 running the containers. Most of the 12 is rule-passages embedding the 1,108 passages on CPU. On a laptop with the images already built, the run takes about 70 seconds.
 
 In a second terminal:
 
@@ -128,7 +128,7 @@ For the full-data path a VM is simpler than a laptop, because it can authenticat
 gcloud compute ssh undersigned-ms2 --zone us-central1-a -- -L 3000:localhost:3000 -L 8000:localhost:8000
 ```
 
-On the VM, `uv run dvc pull`. Install Docker and clone as above; the `-L` flags make `localhost:3000` and `localhost:8000` on your laptop show the VM's stack without opening any firewall port. Stop the VM when done.
+On the VM, install Docker and uv, clone as above, then `uv run dvc pull` for the full data path. The `-L` flags make `localhost:3000` and `localhost:8000` on your laptop show the VM's stack without opening any firewall port. Stop the VM when done.
 
 ## 3. Every `.env` setting
 
@@ -179,4 +179,10 @@ Each container has its own tests, offline:
 cd data-collector && uv sync && uv run pytest && uv run ruff check . && cd ..
 ```
 
-Same for `data-processor`, `campaign-builder`, `rule-passages`, `api-service`. GitHub Actions runs all of them on every pull request (`.github/workflows/ci.yml`).
+Same for `data-processor`, `campaign-builder`, `passage-stage`, `rule-passages`, `api-service`. The frontend:
+
+```bash
+cd frontend && npm ci && npm test
+```
+
+GitHub Actions runs all of them on every pull request (`.github/workflows/ci.yml`).

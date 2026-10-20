@@ -4,8 +4,6 @@ Ticket U-04 (#4): convert the 50-record sample into canonical letters inside the
 
 | File | What it shows |
 | --- | --- |
-| `pytest.txt` | Processor test results |
-| `ruff.txt` | Linter results |
 | `run.log` | The container run on 50 real development-docket records: 50 letters produced, zero failed records |
 
 ## What the run does and does not show
@@ -39,10 +37,10 @@ docker compose run --rm --no-deps data-processor python src/main.py \
   --docket EPA-HQ-OW-2018-0149 \
   --data-root /app/data \
   --tokenizer /app/data/models/bge/tokenizer.json \
-  --max-records 50 --strict \
+  --max-records 50 --record-ids-file "" --strict \
   2>&1 | tee docs/evidence/data-processor/run.log
 ```
 
-`--no-deps` runs the processor against existing raw data without restarting the collector. `--strict` returns a nonzero exit code if any record fails.
+`--no-deps` runs the processor against existing raw data without restarting the collector. `--record-ids-file ""` turns off the demo id list set in `.env`, so `--max-records` applies. `--strict` returns a nonzero exit code if any record fails.
 
 Outputs are saved under `data/derived/letters/EPA-HQ-OW-2018-0149/`: `letters.parquet`, `records.parquet`, `signers.parquet`, and `processing_report.json`. Generated data is kept out of Git.

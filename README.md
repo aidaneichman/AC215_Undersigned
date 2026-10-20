@@ -14,8 +14,8 @@ Milestone 1 proposal: `main.tex` / `milestone1.tex`. MS1 application mock: `docs
 
 ![The design, and where each part stands](docs/architecture/design-and-status.png)
 
-Green runs in main from one command; amber is partly there; faded is not started. The second page,
-[`solution.png`](docs/architecture/solution.png), shows who uses the system, where each container runs,
+Green runs in main from one command; amber is partly there; faded is not started. The second page, the
+technical architecture ([`solution.png`](docs/architecture/solution.png)), shows who uses the system, where each container runs,
 its ports and mounts, and what persists, with a table of what each container is given at build and at
 start. Both pages: [PDF](docs/architecture/undersigned-architecture.pdf) and
 [HTML](docs/architecture/undersigned-architecture.html).
@@ -38,14 +38,14 @@ docs/setup.md      Running it from a fresh clone: the demo, the full data, every
 docs/decisions.md  Why each part is built the way it is, and what it was picked over
 ```
 
-Each container has its own `Dockerfile`, `pyproject.toml` (managed with `uv`) and `src/main.py`. The root `pyproject.toml` is the template new containers copy from.
+Each Python container (data-collector, data-processor, campaign-builder, passage-stage, rule-passages, api-service) has its own `Dockerfile`, `pyproject.toml` and `uv.lock` (managed with `uv`), and `src/main.py`. The frontend is a Node build pinned by `package-lock.json`: its `Dockerfile` runs `npm ci` and `npm run build`, and nginx serves the result. The root `pyproject.toml` is the template new containers copy from.
 
 ## Prerequisites
 
 - Docker and Docker Compose
 - [uv](https://docs.astral.sh/uv/) (for local development outside containers)
 - A `data.gov` API key, free at https://api.data.gov/signup/ (covers both Regulations.gov and FCC ECFS, 1,000 requests/hour per key)
-- Access to the `ac215-undersigned` GCP project and its service-account key
+- For the team data path only (`dvc pull`): access to the `ac215-undersigned` GCP project and its service-account key. The demo needs no GCP account or key
 
 ## Setup
 
@@ -66,7 +66,7 @@ The demo needs Docker and one free API key, nothing else:
 
    Paste your data.gov key on `API_DATA_GOV_KEY`.
 
-`.env.example` defaults to the 40-record demo sample, so the whole chain takes about a minute after the first build. Full instructions, the team path with the versioned data (`dvc pull`), every `.env` setting and a troubleshooting list are in [`docs/setup.md`](docs/setup.md).
+`.env.example` defaults to the 40-record demo sample, so the whole chain takes about a minute on a laptop once the images are built, and about 16 minutes on a small VM including the build. Full instructions, the team path with the versioned data (`dvc pull`), every `.env` setting and a troubleshooting list are in [`docs/setup.md`](docs/setup.md).
 
 ## Running the pipeline
 
@@ -78,7 +78,7 @@ docker compose up --build
 
 Stage order is enforced in `docker-compose.yml` with `depends_on` conditions: `data-collector` → `data-processor` → `campaign-builder` → `passage-stage`, with `rule-passages` (which needs ChromaDB) in parallel and finished before `passage-stage` starts; `api-service` starts once both chains have completed, then `frontend`. A batch stage that exits non-zero stops everything behind it.
 
-**A first run uses the fixed 40-record sample.** `.env.example` sets `DOCKET_IDS=EPA-HQ-OW-2022-0801` (Lead and Copper Rule Improvements) and `RECORD_IDS_FILE=/app/samples/ms2_ids.txt`, so the collector fetches exactly those 40 records and their attachments in about 40 API calls, and `rule-passages` indexes the proposal that docket's comments answered (88 FR 84878). The whole chain takes about a minute. The sample is described in [`data-collector/samples/`](data-collector/samples/README.md).
+**A first run uses the fixed 40-record sample.** `.env.example` sets `DOCKET_IDS=EPA-HQ-OW-2022-0801` (Lead and Copper Rule Improvements) and `RECORD_IDS_FILE=/app/samples/ms2_ids.txt`, so the collector fetches exactly those 40 records and their attachments in about 40 API calls, and `rule-passages` indexes the proposal that docket's comments answered (88 FR 84878). The whole chain takes about a minute on a laptop once the images are built, and about 16 minutes on a small VM including the build. The sample is described in [`data-collector/samples/`](data-collector/samples/README.md).
 
 To pull more, empty `RECORD_IDS_FILE`. Then `MAX_RECORDS=50` takes the first 50 records of the docket, and an empty `MAX_RECORDS` takes all of it. A whole docket can take hours: the development docket (EPA-HQ-OW-2018-0149) needs about 11 on one key. Use `SHARD` (for example `2/5`) to split a full pull across containers with their own keys. Anything already on disk is skipped, so reruns are quick, and a capped run does not stop a later uncapped one from finishing the index. A key that another job is using is rested for an hour by the collector, so give the pipeline its own key.
 
@@ -104,7 +104,7 @@ Raw data lives in `data/raw/`, tracked with DVC and stored in `gs://ac215-unders
 
 | Container        | Reads                              | Writes                               | Data version |
 | ---------------- | ---------------------------------- | ------------------------------------ | ------------ |
-| data-collector   | Regulations.gov / ECFS APIs        | `data/raw/<docket>/`                 | `data/raw/EPA-HQ-OW-2018-0149.dvc`; 11,444 details, 4,011 attachment files, 1 failed (403 on a .jpg) |
+| data-collector   | Regulations.gov / ECFS APIs        | `data/raw/<docket>/`                 | `data/raw/EPA-HQ-OW-2018-0149.dvc`; 11,444 details, 4,009 attachment files, 1 failed (403 on a .jpg) |
 | | | | `data/raw/EPA-HQ-OAR-2017-0355.dvc` (26,206 details, 9,699 attachment files, 0 failed) |
 | | | | `data/raw/EPA-HQ-OW-2022-0801.dvc` (1,589 details, 482 attachment files, 0 failed) |
 | data-processor   | `data/raw/<docket>/`               | `data/derived/letters/<docket>/`     | `processing_report.json` records the sha256 of the raw `.dvc` pointer it read, of the tokenizer, and of the plan |
@@ -148,7 +148,7 @@ Pulls one or more Regulations.gov dockets into `data/raw/<docket>/`. It is the o
 
 **Known limits.** The date filter the API uses for paging is read in Eastern time, which cost 538 records before it was found (#27); the count check now catches that class of error. Running the demo on a machine that holds the full lead-and-copper docket rewrites that folder's `manifest.json`; restore with `dvc checkout`, don't `dvc add`.
 
-**Tests:** `cd data-collector && uv run pytest && uv run ruff check .` (18 tests, offline). Scripts in `audit_attachments.py` checks a pull's completeness and finds scanned PDFs, `make_evidence_sample.py` builds the redacted evidence sample.
+**Tests:** `cd data-collector && uv run pytest && uv run ruff check .` (18 tests, offline). `scripts/audit_attachments.py` checks a pull's completeness and finds scanned PDFs. `scripts/make_evidence_sample.py` builds the redacted evidence sample.
 
 ### data-processor
 
@@ -297,7 +297,8 @@ Finds the rule sections a comment argues about. A comment goes in; ranked passag
 
 ```bash
 docker compose run --rm rule-passages python src/main.py outline                      # section references
-docker compose run --rm rule-passages python src/main.py query --file /app/data/samples/letter.txt     # add --docket to limit it to one docket
+docker compose run --rm rule-passages python src/main.py query --text "Requiring all lead service lines to be replaced within ten years is not achievable for small water systems"     # or --file; add --docket to limit it to one docket
+# eval and sweep need a hand-mapped labels file, which is not in the repo
 docker compose run --rm rule-passages python src/main.py eval --labels /app/data/labels/campaign_sections.jsonl
 docker compose run --rm rule-passages python src/main.py sweep --labels /app/data/labels/campaign_sections.jsonl --sizes 120,250
 docker compose run --rm rule-passages python src/main.py baseline                     # U-28 table, in data/derived/baseline/<docket>/
@@ -321,7 +322,7 @@ The HTTP service the frontend calls. It reads the ChromaDB collection `rule_pass
 
 **Endpoints** (also browsable at http://localhost:8000/docs):
 
-- `GET /health`: `{"status": "ok", "passages": 538, "dockets": ["EPA-HQ-OW-2018-0149"]}`.
+- `GET /health`: `{"status": "ok", "passages": 1108, "dockets": ["EPA-HQ-OW-2022-0801"]}` on the demo.
 - `POST /retrieve`: a letter in, the rule passages it argues about out.
 
   | Field | Default | Meaning |
@@ -333,6 +334,8 @@ The HTTP service the frontend calls. It reads the ChromaDB collection `rule_pass
 
   The response is `{"hits": [...]}`, each hit in the shape `Hit.to_dict()` defines in rule-passages (`retriever`, `rank`, `score`, `id`, `docket_id`, `document_number`, `citation`, `page`, `section_ref`, `heading`, `text`). With `"both"`, BM25 hits come first, then embedding hits, as two lists that are not sorted together because their scores are on different scales. `"merged"` returns one list combined by reciprocal rank fusion: each retriever is searched 50 deep and a passage scores the sum of `1 / (60 + rank)` over the lists it appears in, so passages both retrievers rank well come first. Its hits have `retriever: "merged"`, and their `score` is that fused score, which cannot be compared with BM25 or cosine scores. Procedural sections are never returned. Invalid input gets a 422 naming the field.
 - `GET /rules/{docket_id}/sections`: the sections of the rule that docket's comments answered, for the rule page. The response is `{"docket_id": ..., "unresolved_citations": ..., "sections": [...]}`, one entry per section in reading order. `unresolved_citations` is how many links have a null `section_ref` (a citation that is not a section of this rule), or `null` when there is no links file.
+
+  Examples below are from the development docket (EPA-HQ-OW-2018-0149).
 
   | Field | Example | Meaning |
   |---|---|---|
@@ -357,12 +360,12 @@ The HTTP service the frontend calls. It reads the ChromaDB collection `rule_pass
 ```bash
 docker compose up -d --build --no-deps api-service
 curl -s -X POST localhost:8000/retrieve -H 'Content-Type: application/json' \
-  -d '{"text": "The rule removes protection for ephemeral streams and intermittent tributaries", "k": 2}'
+  -d '{"text": "Requiring all lead service lines to be replaced within ten years is not achievable for small water systems", "k": 2}'
 # One merged list instead of two
 curl -s -X POST localhost:8000/retrieve -H 'Content-Type: application/json' \
-  -d '{"text": "The rule removes protection for ephemeral streams and intermittent tributaries", "k": 3, "method": "merged"}'
+  -d '{"text": "Requiring all lead service lines to be replaced within ten years is not achievable for small water systems", "k": 3, "method": "merged"}'
 # The rule's sections, for the rule page
-curl -s localhost:8000/rules/EPA-HQ-OW-2018-0149/sections
+curl -s localhost:8000/rules/EPA-HQ-OW-2022-0801/sections
 # Comment passages citing a section of the lead and copper rule (children included)
 curl -sG localhost:8000/rules/EPA-HQ-OW-2022-0801/passages \
   --data-urlencode 'section_ref=PART 141/§ 141.84'
@@ -413,7 +416,7 @@ Everything is indexed in [`docs/evidence/README.md`](docs/evidence/README.md).
 |---|---|
 | Screenshot of running instances | [`running-instances-gcp-console.png`](docs/evidence/running-instances-gcp-console.png), [`running-instances-gcp-ps.png`](docs/evidence/running-instances-gcp-ps.png) |
 | Setup documentation | [`docs/setup.md`](docs/setup.md) |
-| End-to-end logs, sample in and artifact out | [`pipeline-run.log`](docs/evidence/pipeline-run.log), [`pipeline-ps.txt`](docs/evidence/pipeline-ps.txt), [`pipeline-curl.txt`](docs/evidence/pipeline-curl.txt), and a later rerun on a GCP VM from commit `f0a5f10`, with containment grouping and passage-stage (`*-vm.*`) |
+| End-to-end logs, sample in and artifact out | Current run, GCP VM, commit `f0a5f10`, with containment grouping and passage-stage: [`pipeline-run-vm.log`](docs/evidence/pipeline-run-vm.log), [`pipeline-ps-vm.txt`](docs/evidence/pipeline-ps-vm.txt), [`running-instances-gcp-ps.png`](docs/evidence/running-instances-gcp-ps.png). Earlier run, laptop, 13 Oct: [`pipeline-run.log`](docs/evidence/pipeline-run.log), [`pipeline-ps.txt`](docs/evidence/pipeline-ps.txt), [`pipeline-curl.txt`](docs/evidence/pipeline-curl.txt) |
 | One retrieval, query to context | [`retrieval-trace-lcr.md`](docs/evidence/retrieval-trace-lcr.md): one organization's letter from raw record to ranked rule passages, with the request, the response and the log line |
 | RAG pipeline runs (chunking, embedding, loading) | [`docs/evidence/rule-passages/`](docs/evidence/rule-passages/README.md) |
 | App skeleton: UI calling the backend | [`ui-calling-backend.png`](docs/evidence/ui-calling-backend.png), [`docs/evidence/frontend/`](docs/evidence/frontend/README.md) |
@@ -427,7 +430,7 @@ After MS1 we ran the plan on full dockets: eight tests on seven dockets from fiv
 | | MS1 | Now | Why |
 |---|---|---|---|
 | Core question | Who is behind a comment campaign? | Who argued about which part of the rule, and what did they ask for? | Same topic, data and user |
-| Grouping form letters | The main modelling problem (MinHash, tuned embeddings) | A simple step before linking: exact match, then shared phrases (#74) | A plain copy detector already catches 96 to 99% of campaign letters |
+| Grouping form letters | The main modelling problem (MinHash, tuned embeddings) | A simple step before linking: exact match, then shared phrases (#74) | A plain copy detector caught 96 to 99% of campaign mail on two full dockets in prototype runs, and grouping finds 18 of 20 campaign letters on the MS2 sample |
 | Linking a letter to the rule | A secondary feature | The core. Passages linked to rule sections | Search finds the right section 53% of the time and a large model 75%, so methods differ here |
 | Unit of analysis | A campaign | A passage of about 120 words | One letter argues about many sections |
 | App | Campaign view | Rule page: the rule's sections with citing counts; click one to read the passages | The analyst starts from the rule |
@@ -464,7 +467,7 @@ before the MS2 presentation.**
 | Grouping: B-cubed F1 on letters EPA grouped | At least 0.90 | Met on the sample. Containment grouping (the default) finds 18 of 20 campaign letters, in one group per campaign, F1 0.91 ([evidence](docs/evidence/campaign-builder/containment.md)). Exact match found 2 of 20, because those campaigns are personalized |
 | `/retrieve` latency | p90 at most 250 ms on a laptop. Cloud Run target set at MS3 | p90 119 ms, p50 67 ms, p99 192 ms over 200 real passages ([evidence](docs/evidence/api-service/retrieve-latency.json), `scripts/retrieve_latency.py`) |
 | Serving cost per request | No model call at request time | Met. The API reads a stored index. Model cost is paid once per docket in batch: about $17 for the lead and copper docket's 896 passages with the large model, about $4 with the cascade |
-| One-command run on the sample | Under 5 minutes from a fresh clone | Met on a laptop, not on the small VM. Fresh clone on a laptop on 20 Oct, images already built: about 70 seconds, embedding the 1,108 rule passages in under a minute. On the 19 Oct VM rerun: about 16 minutes, about 4 building images and about 12 running, most of that embedding on the VM's CPU ([evidence](docs/evidence/README.md)) |
+| One-command run on the sample | Under 5 minutes from a fresh clone | Partly met. Fresh clone on a laptop on 20 Oct, images already built: about 70 seconds, embedding the 1,108 rule passages in under a minute. On the 19 Oct VM rerun: about 16 minutes, about 4 building images and about 12 running, most of that embedding on the VM's CPU ([evidence](docs/evidence/README.md)) |
 
 For reference, two of us labeled the same 30 passages without seeing each other's answers and gave the same
 label on 21 (95% interval 51% to 85%). A model scored against one reader cannot meaningfully beat the rate at
