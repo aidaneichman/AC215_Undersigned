@@ -413,7 +413,7 @@ Everything is indexed in [`docs/evidence/README.md`](docs/evidence/README.md).
 |---|---|
 | Screenshot of running instances | [`running-instances-gcp-console.png`](docs/evidence/running-instances-gcp-console.png), [`running-instances-gcp-ps.png`](docs/evidence/running-instances-gcp-ps.png) |
 | Setup documentation | [`docs/setup.md`](docs/setup.md) |
-| End-to-end logs, sample in and artifact out | [`pipeline-run.log`](docs/evidence/pipeline-run.log), [`pipeline-ps.txt`](docs/evidence/pipeline-ps.txt), [`pipeline-curl.txt`](docs/evidence/pipeline-curl.txt), and the same run on a VM (`*-vm.*`) |
+| End-to-end logs, sample in and artifact out | [`pipeline-run.log`](docs/evidence/pipeline-run.log), [`pipeline-ps.txt`](docs/evidence/pipeline-ps.txt), [`pipeline-curl.txt`](docs/evidence/pipeline-curl.txt), and a later rerun on a GCP VM from commit `f0a5f10`, with containment grouping and passage-stage (`*-vm.*`) |
 | One retrieval, query to context | [`retrieval-trace-lcr.md`](docs/evidence/retrieval-trace-lcr.md): one organization's letter from raw record to ranked rule passages, with the request, the response and the log line |
 | RAG pipeline runs (chunking, embedding, loading) | [`docs/evidence/rule-passages/`](docs/evidence/rule-passages/README.md) |
 | App skeleton: UI calling the backend | [`ui-calling-backend.png`](docs/evidence/ui-calling-backend.png), [`docs/evidence/frontend/`](docs/evidence/frontend/README.md) |
@@ -464,7 +464,7 @@ before the MS2 presentation.**
 | Grouping: B-cubed F1 on letters EPA grouped | At least 0.90 | Met on the sample. Containment grouping (the default) finds 18 of 20 campaign letters, in one group per campaign, F1 0.91 ([evidence](docs/evidence/campaign-builder/containment.md)). Exact match found 2 of 20, because those campaigns are personalized |
 | `/retrieve` latency | p90 at most 250 ms on a laptop. Cloud Run target set at MS3 | p90 119 ms, p50 67 ms, p99 192 ms over 200 real passages ([evidence](docs/evidence/api-service/retrieve-latency.json), `scripts/retrieve_latency.py`) |
 | Serving cost per request | No model call at request time | Met. The API reads a stored index. Model cost is paid once per docket in batch: about $17 for the lead and copper docket's 896 passages with the large model, about $4 with the cascade |
-| One-command run on the sample | Under 5 minutes from a fresh clone | Not met on the current code. About 13 minutes on the 19 Oct VM rerun, 4 of them building images; most of the rest is embedding the rule's 1,108 passages on the VM's CPU. The 13 Oct laptop run took about 1.5 minutes with 879 passages and before passage-stage ([evidence](docs/evidence/README.md)) |
+| One-command run on the sample | Under 5 minutes from a fresh clone | Not met on the current code. About 16 minutes on the 19 Oct VM rerun: about 4 building images and about 12 running, most of that embedding the rule's 1,108 passages on the VM's CPU. The 13 Oct laptop run took about 1.5 minutes with 879 passages and before passage-stage ([evidence](docs/evidence/README.md)) |
 
 For reference, two of us labeled the same 30 passages without seeing each other's answers and gave the same
 label on 21 (95% interval 51% to 85%). A model scored against one reader cannot meaningfully beat the rate at

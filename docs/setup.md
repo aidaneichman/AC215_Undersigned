@@ -1,8 +1,8 @@
 # Setup: running Undersigned from a fresh clone
 
-Two ways to run it. **The demo** needs Docker and one free API key, nothing else, and finishes in about 15 minutes. **The full data** needs the team's cloud credentials and hours of API time. A course staff member or a new teammate should start with the demo.
+Two ways to run it. **The demo** needs Docker and one free API key, nothing else, and finishes in about 16 minutes. **The full data** needs the team's cloud credentials and hours of API time. A course staff member or a new teammate should start with the demo.
 
-## 1. The demo (any machine, about 15 minutes)
+## 1. The demo (any machine, about 16 minutes)
 
 ### What you need
 
@@ -45,12 +45,12 @@ The first build takes a few minutes (the data-processor image downloads a small 
 2. `data-collector` logs `fixed list of 40 records, index stage skipped`, then `details: 0 of 40 already on disk, 40 to fetch`, then a `done: {...}` summary and exits 0. About 40 API calls and 11 file downloads; under 10 seconds.
 3. `data-processor` prints one JSON line (`"letters":40, "records_failed":0`, with the tokenize and raw-data checksums) and exits 0.
 4. `campaign-builder` prints `40 letters: 18 in 2 containment groups, 22 individual` and exits 0: the sample's two campaigns, one group each, with two short campaign letters left out (see `docs/evidence/campaign-builder/containment.md`).
-5. `passage-stage` prints `39 letters, 816 passages, 158 cite the rule's sections or other CFR text, 208 links to 15 sections of the rule, 1 to numbers outside it` and exits 0.
-6. `rule-passages` (in parallel with 2 to 5) downloads the rule, logs `1108 chunks`, then `embedded 128/1108` ... `embedded 1108/1108`, and exits 0.
+5. `rule-passages` (in parallel with 2 to 4) downloads the rule, logs `1108 chunks`, then `embedded 128/1108` ... `embedded 1108/1108`, and exits 0.
+6. `passage-stage` waits for campaign-builder and rule-passages, prints `39 letters, 816 passages, 158 cite the rule's sections or other CFR text, 208 links to 15 sections of the rule, 1 to numbers outside it` and exits 0.
 7. `api-service` logs `Read 209 passage links`, `Loaded 1108 rule passages` and `Application startup complete`, and stays up.
 8. `frontend` (nginx) starts and stays up.
 
-Whole run on a fresh VM: about 13 minutes, build included (about 4). Most of it is rule-passages embedding the 1,108 passages on CPU.
+Whole run on a fresh VM: about 16 minutes, about 4 building the images and about 12 running the containers. Most of the 12 is rule-passages embedding the 1,108 passages on CPU.
 
 In a second terminal:
 

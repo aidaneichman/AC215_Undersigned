@@ -16,7 +16,7 @@ Sample in, artifact out: 40 comment ids go in. Out come 40 raw records with 11 a
 | `pipeline-curl.txt` | `localhost:8000/health` returns `"status":"ok"` with 879 passages for the docket, `localhost:3000` returns 200 from nginx, the ChromaDB heartbeat answers, and the derived files are on disk |
 
 ### Same run on a Google Cloud VM
-The one-command run repeated from a fresh clone on a GCP VM (`undersigned-ms2`) on 19 Oct 2026 (the log's timestamps are UTC, 20 Oct), following [`docs/setup.md`](../setup.md) with only a data.gov key set. Commit `f0a5f10`, so this run includes containment grouping and passage-stage. Same 40-record sample: 40 records, 11 attachments, 40 letters with 0 failed, 18 letters in 2 containment groups and 22 individual, 816 comment passages with 208 links to 15 sections of the rule, and 1,108 rule passages embedded and served by the API. The build took about four minutes and the whole run about twelve, most of it embedding the rule on the VM's CPU.
+The one-command run repeated from a fresh clone on a GCP VM (`undersigned-ms2`) on 19 Oct 2026 (the log's timestamps are UTC, 20 Oct), following [`docs/setup.md`](../setup.md) with only a data.gov key set. Commit `f0a5f10`, so this run includes containment grouping and passage-stage. Same 40-record sample: 40 records, 11 attachments, 40 letters with 0 failed, 18 letters in 2 containment groups and 22 individual, 816 comment passages with 208 links to 15 sections of the rule, and 1,108 rule passages embedded and served by the API. The build took about four minutes and the containers about twelve more, about sixteen in all, most of the twelve embedding the rule on the VM's CPU.
 
 | File | What it shows |
 | --- | --- |
@@ -24,7 +24,7 @@ The one-command run repeated from a fresh clone on a GCP VM (`undersigned-ms2`) 
 | `running-instances-gcp-ps.png` | `docker compose ps -a` and `curl localhost:8000/health` inside the VM, hostname in the prompt |
 | `pipeline-run-vm.log` | Container events and each stage's log from the VM run |
 | `pipeline-ps-vm.txt` | `docker compose ps -a` on the VM: five batch containers `Exited (0)` (passage-stage is the fifth), chromadb / api-service / frontend `Up` |
-| `api-retrieve-vm.png` | `POST /retrieve` executed from a laptop browser through an SSH tunnel to the VM, with the rule passages returned |
+| `api-retrieve-vm.png` | `POST /retrieve` executed from a laptop browser through an SSH tunnel to the VM, with the rule passages returned. From the earlier 14 Oct VM run (879 rule passages), not the 19 Oct rerun; the request and the shape of the response have not changed since |
 | `ui-calling-backend.png` | The rule page at `localhost:3000` showing the sections of 88 FR 84878 with one section open, and the browser's Network tab with the page's call to `/api/rules/EPA-HQ-OW-2022-0801/sections` answered 200. Taken on a laptop run of the same sample; the request as nginx and the API logged it is in [`frontend/`](frontend/README.md) |
 | `rule-page-section-open.png` | The same page on 18 Oct after passage-stage linking: § 141.84 open, 40 citing passages from 5 letters, with the first quotes. Taken on a laptop run with #74 and #83 merged in. [`docs/wireframe.png`](../wireframe.png) is drawn from this run. `ui-calling-backend.png` above predates linking, so its citing counts show "—" |
 
