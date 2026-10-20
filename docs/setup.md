@@ -18,8 +18,8 @@ No Google Cloud account, no service-account key, no DVC. The demo fetches its da
 ### Steps
 
 ```bash
-git clone https://github.com/aidaneichman/ac215_Undersigned.git
-cd ac215_Undersigned
+git clone https://github.com/aidaneichman/AC215_Undersigned.git
+cd AC215_Undersigned
 cp .env.example .env
 ```
 

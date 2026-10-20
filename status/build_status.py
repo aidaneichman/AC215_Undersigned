@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-REPO = os.environ.get("GITHUB_REPOSITORY", "aidaneichman/ac215_Undersigned")
+REPO = os.environ.get("GITHUB_REPOSITORY", "aidaneichman/AC215_Undersigned")
 TOKEN = os.environ.get("GITHUB_TOKEN", "")
 ROOT = Path(__file__).resolve().parent.parent
 OUT = Path(os.environ.get("OUT_DIR", ROOT / "site"))
