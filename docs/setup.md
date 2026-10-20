@@ -1,8 +1,8 @@
 # Setup: running Undersigned from a fresh clone
 
-Two ways to run it. **The demo** needs Docker and one free API key, nothing else, and finishes in a few minutes. **The full data** needs the team's cloud credentials and hours of API time. A course staff member or a new teammate should start with the demo.
+Two ways to run it. **The demo** needs Docker and one free API key, nothing else. It takes about a minute on a laptop once the images are built, and about 16 minutes on a small VM including the build. **The full data** needs the team's cloud credentials and hours of API time. A course staff member or a new teammate should start with the demo.
 
-## 1. The demo (any machine, about 5 minutes)
+## 1. The demo (about a minute on a laptop once images are built, about 16 minutes on a small VM including the build)
 
 ### What you need
 
@@ -23,7 +23,7 @@ cd ac215_Undersigned
 cp .env.example .env
 ```
 
-Open `.env` and paste your key on the first line:
+Open `.env` and paste your key after `API_DATA_GOV_KEY=` (line 3; the lines above it are comments):
 
 ```
 API_DATA_GOV_KEY=your_key_here
@@ -45,16 +45,17 @@ The first build takes a few minutes (the data-processor image downloads a small 
 2. `data-collector` logs `fixed list of 40 records, index stage skipped`, then `details: 0 of 40 already on disk, 40 to fetch`, then a `done: {...}` summary and exits 0. About 40 API calls and 11 file downloads; under 10 seconds.
 3. `data-processor` prints one JSON line (`"letters":40, "records_failed":0`, with the tokenize and raw-data checksums) and exits 0.
 4. `campaign-builder` prints `40 letters: 18 in 2 containment groups, 22 individual` and exits 0: the sample's two campaigns, one group each, with two short campaign letters left out (see `docs/evidence/campaign-builder/containment.md`).
-5. `rule-passages` (in parallel with 2 to 4) downloads the rule, logs 1,108 chunks`, then `embedded 128/1,108` ... `embedded 1,108/1,108`, and exits 0.
-6. `api-service` logs `Loaded 1,108 rule passages` and `Application startup complete`, and stays up.
-7. `frontend` (nginx) starts and stays up.
+5. `rule-passages` (in parallel with 2 to 4) downloads the rule, logs `1108 chunks`, then `embedded 128/1108` ... `embedded 1108/1108`, and exits 0.
+6. `passage-stage` waits for campaign-builder and rule-passages, prints `39 letters, 816 passages, 158 cite the rule's sections or other CFR text, 208 links to 15 sections of the rule, 1 to numbers outside it` and exits 0.
+7. `api-service` logs `Read 209 passage links`, `Loaded 1108 rule passages` and `Application startup complete`, and stays up.
+8. `frontend` (nginx) starts and stays up.
 
-Whole run on a fresh VM: about 5 minutes, build included.
+Whole run on a fresh VM: about 16 minutes, about 4 building the images and about 12 running the containers. Most of the 12 is rule-passages embedding the 1,108 passages on CPU. On a laptop with the images already built, the run takes about 70 seconds.
 
 In a second terminal:
 
 ```bash
-docker compose ps -a      # four Exited (0), three Up
+docker compose ps -a      # five Exited (0), three Up
 curl localhost:8000/health
 ```
 
@@ -73,7 +74,7 @@ curl -s -X POST localhost:8000/retrieve -H 'Content-Type: application/json' \
   -d '{"text": "Requiring all lead service lines to be replaced within ten years is not achievable for small water systems that cannot locate or afford to replace lines on private property.", "k": 3, "method": "both", "docket_id": "EPA-HQ-OW-2022-0801"}'
 ```
 
-returns the rule passages that argument is about, from two retrievers (BM25, then embeddings). The same request can be made from the form at localhost:8000; leave `docket_id` out or set it to the docket above.
+returns the rule passages that argument is about, from two retrievers (BM25, then embeddings). The same request can be made from the form at localhost:8000/docs; leave `docket_id` out or set it to the docket above.
 
 ### Where the data went
 
@@ -127,7 +128,7 @@ For the full-data path a VM is simpler than a laptop, because it can authenticat
 gcloud compute ssh undersigned-ms2 --zone us-central1-a -- -L 3000:localhost:3000 -L 8000:localhost:8000
 ```
 
-On the VM, `uv run dvc pull`. Install Docker and clone as above; the `-L` flags make `localhost:3000` and `localhost:8000` on your laptop show the VM's stack without opening any firewall port. Stop the VM when done.
+On the VM, install Docker and uv, clone as above, then `uv run dvc pull` for the full data path. The `-L` flags make `localhost:3000` and `localhost:8000` on your laptop show the VM's stack without opening any firewall port. Stop the VM when done.
 
 ## 3. Every `.env` setting
 
@@ -178,4 +179,10 @@ Each container has its own tests, offline:
 cd data-collector && uv sync && uv run pytest && uv run ruff check . && cd ..
 ```
 
-Same for `data-processor`, `campaign-builder`, `rule-passages`, `api-service`. GitHub Actions runs all of them on every pull request (`.github/workflows/ci.yml`).
+Same for `data-processor`, `campaign-builder`, `passage-stage`, `rule-passages`, `api-service`. The frontend:
+
+```bash
+cd frontend && npm ci && npm test
+```
+
+GitHub Actions runs all of them on every pull request (`.github/workflows/ci.yml`).

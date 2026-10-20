@@ -4,7 +4,20 @@ Logs and small sample artifacts showing the pipeline runs end-to-end (Milestone 
 
 ## Pipeline
 
-### On a laptop
+### On a Google Cloud VM (current code)
+One `docker compose up --build -d` from a fresh clone on a GCP VM (`undersigned-ms2`) on 19 Oct 2026 (the log's timestamps are UTC, 20 Oct), following [`docs/setup.md`](../setup.md) with only a data.gov key set. Commit `f0a5f10`, so this run includes containment grouping and passage-stage. Same 40-record sample: 40 records, 11 attachments, 40 letters with 0 failed, 18 letters in 2 containment groups and 22 individual, 816 comment passages with 208 links to 15 sections of the rule, and 1,108 rule passages embedded and served by the API. The build took about four minutes and the containers about twelve more, about sixteen in all, most of the twelve embedding the rule on the VM's CPU.
+
+| File | What it shows |
+| --- | --- |
+| `running-instances-gcp-console.png` | Compute Engine instance list with `undersigned-ms2` running |
+| `running-instances-gcp-ps.png` | `docker compose ps -a` and `curl localhost:8000/health` inside the VM, hostname in the prompt |
+| `pipeline-run-vm.log` | Container events and each stage's log from the VM run |
+| `pipeline-ps-vm.txt` | `docker compose ps -a` on the VM: five batch containers `Exited (0)` (passage-stage is the fifth), chromadb / api-service / frontend `Up` |
+| `api-retrieve-vm.png` | `POST /retrieve` executed from a laptop browser through an SSH tunnel to the VM, with the rule passages returned. From the earlier 14 Oct VM run (879 rule passages), not the 19 Oct rerun; the request and the shape of the response have not changed since |
+| `ui-calling-backend.png` | The rule page at `localhost:3000` showing the sections of 88 FR 84878 with one section open, and the browser's Network tab with the page's call to `/api/rules/EPA-HQ-OW-2022-0801/sections` answered 200. Taken on a laptop run of the same sample; the request as nginx and the API logged it is in [`frontend/`](frontend/README.md) |
+| `rule-page-section-open.png` | The same page on 18 Oct after passage-stage linking: § 141.84 open, 40 citing passages from 5 letters, with the first quotes. Taken on a laptop run with #74 and #83 merged in. [`docs/wireframe.png`](../wireframe.png) is drawn from this run. `ui-calling-backend.png` above predates linking, so its citing counts show "—" |
+
+### Earlier run on a laptop (13 Oct)
 One `docker compose up --build -d` from a fresh clone, captured on 13 Oct 2026 on a laptop, with `.env.example` copied to `.env` and an API key added. Nothing else was set. The run is the fixed 40-record sample of docket EPA-HQ-OW-2022-0801 (`data-collector/samples/ms2_ids.txt`) and takes about a minute.
 
 Sample in, artifact out: 40 comment ids go in. Out come 40 raw records with 11 attachments, `letters.parquet` with 40 letters and 0 failed records, `assignments.parquet` with one exact-match group of 2 letters, and 879 chunks of the proposed rule (88 FR 84878) in ChromaDB, which the API serves.
@@ -15,20 +28,7 @@ Sample in, artifact out: 40 comment ids go in. Out come 40 raw records with 11 a
 | `pipeline-ps.txt` | `docker compose ps -a`: four batch containers `Exited (0)`, chromadb / api-service / frontend `Up` |
 | `pipeline-curl.txt` | `localhost:8000/health` returns `"status":"ok"` with 879 passages for the docket, `localhost:3000` returns 200 from nginx, the ChromaDB heartbeat answers, and the derived files are on disk |
 
-### Same run on a Google Cloud VM
-The one-command run repeated from a fresh clone on a GCP VM (`undersigned-ms2`) on 14 Oct 2026, following [`docs/setup.md`](../setup.md) with only a data.gov key set. Commit `6be0228`. Same 40-record sample, same results: 40 records, 11 attachments, 40 letters, 1 exact-match group of 2, 879 rule passages. The first build took about five minutes.
-
-| File | What it shows |
-| --- | --- |
-| `running-instances-gcp-console.png` | Compute Engine instance list with `undersigned-ms2` running |
-| `running-instances-gcp-ps.png` | `docker compose ps -a` and `curl localhost:8000/health` inside the VM, hostname in the prompt |
-| `pipeline-run-vm.log` | Container events and each stage's log from the VM run |
-| `pipeline-ps-vm.txt` | `docker compose ps -a` on the VM: four `Exited (0)`, three `Up` |
-| `api-retrieve-vm.png` | `POST /retrieve` executed from a laptop browser through an SSH tunnel to the VM, with the rule passages returned |
-| `ui-calling-backend.png` | The rule page at `localhost:3000` showing the sections of 88 FR 84878 with one section open, and the browser's Network tab with the page's call to `/api/rules/EPA-HQ-OW-2022-0801/sections` answered 200. Taken on a laptop run of the same sample; the request as nginx and the API logged it is in [`frontend/`](frontend/README.md) |
-| `rule-page-section-open.png` | The same page on 18 Oct after passage-stage linking: § 141.84 open, 40 citing passages from 5 letters, with the first quotes. Taken on a laptop run with #74 and #83 merged in. [`docs/wireframe.png`](../wireframe.png) is drawn from this run. `ui-calling-backend.png` above predates linking, so its citing counts show "—" |
-
-Known limits of this run: exact match groups 2 of the 20 campaign letters in the sample, because those campaigns are personalized (ticket #5). The rule-page screenshot's citing counts are "—": it predates the API reading passage-stage's links. The live API now fills those counts for this sample (see [`api-service/`](api-service/README.md)); preamble sections stay 0 because the linker only resolves regulatory citations. The grouper line in both logs (`2 in 1 exact-match groups`) predates containment grouping (U-05), which groups 18 of them, in one group per campaign; see [`campaign-builder/containment.md`](campaign-builder/containment.md).
+Known limits of the 13 Oct laptop run: exact match groups 2 of the 20 campaign letters in the sample, because those campaigns are personalized (ticket #5). The rule-page screenshot's citing counts are "—": it predates the API reading passage-stage's links. The live API now fills those counts for this sample (see [`api-service/`](api-service/README.md)); preamble sections stay 0 because the linker only resolves regulatory citations. The grouper line in the laptop log (`2 in 1 exact-match groups`) predates containment grouping (U-05). The VM log above was rerun after it and shows `18 in 2 containment groups`, one group per campaign; see [`campaign-builder/containment.md`](campaign-builder/containment.md). The laptop log and `pipeline-curl.txt` also predate the rule-passages fixes in #67 and #83, so they show 879 rule passages where the current code gives 1,108.
 
 ## data-collector
 
@@ -45,7 +45,7 @@ Smoke run on EPA-HQ-OW-2018-0149 with `MAX_RECORDS=50` and one API key (indexes 
 
 Input → output: the docket ID `EPA-HQ-OW-2018-0149` goes in; `data/raw/EPA-HQ-OW-2018-0149/` comes out with `comments_index.jsonl`, `details/<id>.json`, `details_index.jsonl`, `attachments/<id>/<file>`, `attachments_manifest.jsonl` and `manifest.json`. Re-running the collector skips everything already on disk (`api_calls_this_run: 0` in the manifest).
 
-Sample generated by `scripts/make_evidence_sample.py; names redacted per CONTRIBUTING.md.
+Sample generated by `scripts/make_evidence_sample.py`; names redacted per CONTRIBUTING.md.
 
 ## CREDO Action campaign, traced end to end
 
@@ -71,9 +71,16 @@ API logged it, in [`frontend/`](frontend/README.md).
 
 ## campaign-builder
 
-Exact-match grouping and the B-cubed scorer (U-09): the 14 tests by name and the grouper's first run on the
+Exact-match grouping and the B-cubed scorer (U-09): the tests by name (20 at capture on 12 Oct) and the grouper's first run on the
 development docket's inline comment bodies are in [`campaign-builder/`](campaign-builder/README.md).
 
-## Other containers
+## data-processor
 
-The data-processor section is added by its owner as it is implemented.
+The processor's run on 50 development-docket records, with what it does and does not show, is in
+[`data-processor/`](data-processor/README.md).
+
+## passage-stage
+
+The stage's run on the lead and copper sample, its counts and links per section are in
+[`passage-stage/`](passage-stage/README.md). The hand check of the model-made labels is in
+[`../hand-check/`](../hand-check/README.md).

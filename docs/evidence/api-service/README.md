@@ -119,9 +119,10 @@ docker compose run --rm passage-stage   # after campaign-builder; writes the lin
 docker compose up -d --build --no-deps api-service
 curl -s localhost:8000/health
 curl -s -X POST localhost:8000/retrieve -H 'Content-Type: application/json' \
-  -d '{"text": "The rule removes protection for ephemeral streams and intermittent tributaries", "k": 1}'
+  -d '{"text": "Requiring all lead service lines to be replaced within ten years is not achievable for small water systems", "k": 1}'
 curl -s -X POST localhost:8000/retrieve -H 'Content-Type: application/json' \
-  -d '{"text": "The rule removes protection for ephemeral streams and intermittent tributaries", "k": 3, "method": "merged"}'
+  -d '{"text": "Requiring all lead service lines to be replaced within ten years is not achievable for small water systems", "k": 3, "method": "merged"}'
+# development docket only: needs DOCKET_IDS=EPA-HQ-OW-2018-0149 in .env, otherwise 404
 curl -s localhost:8000/rules/EPA-HQ-OW-2018-0149/sections
 curl -s localhost:8000/rules/EPA-HQ-OW-2022-0801/sections
 curl -sG localhost:8000/rules/EPA-HQ-OW-2022-0801/passages \

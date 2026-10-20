@@ -109,16 +109,15 @@
     <h1>Undersigned <span>&middot;</span> MS2 wireframe</h1>
     <p class="lead">A government agency posts a rule, and the public sends letters about it. Pick a part of the rule and see who argued about it.</p>
   </div>
-  <div class="pipe"><span>React page</span><i>&rarr;</i><span>nginx /api</span><i>&rarr;</i><span>FastAPI</span><i>&rarr;</i><span>rule and comment passages</span></div>
 </header>
 
 <div class="row3">
 
 <!-- 1. Rule page: every section of the rule, with how many comment passages cite it -->
 <section class="screen" style="flex:1.2">
-  <div class="step"><span class="n">1</span><span class="t">Pick a section</span><span class="api">GET /rules/{docket}/sections</span></div>
+  <div class="step"><span class="n">1</span><span class="t">Pick a section</span></div>
   <div class="win">
-    <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="url">localhost:3000/?docket=EPA-HQ-OW-2022-0801</div></div>
+    <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="url">Undersigned &middot; lead and copper rule</div></div>
     <div class="appbar"><span class="brand">UNDERSIGNED</span><span>Rules / EPA-HQ-OW-2022-0801</span></div>
     <div class="body">
       <div>
@@ -144,9 +143,9 @@
 
 <!-- 2. Section panel: the passages from comment letters that cite the selected section -->
 <section class="screen" style="flex:1">
-  <div class="step"><span class="n">2</span><span class="t">See who cites it</span><span class="api">GET &hellip;/passages?section_ref=&hellip;</span></div>
+  <div class="step"><span class="n">2</span><span class="t">See who cites it</span></div>
   <div class="win" id="panel">
-    <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="url">localhost:3000/?docket=EPA-HQ-OW-2022-0801</div></div>
+    <div class="chrome"><div class="dots"><i></i><i></i><i></i></div><div class="url">Undersigned &middot; lead and copper rule</div></div>
     <div class="appbar"><span class="brand">UNDERSIGNED</span><span>Rules / EPA-HQ-OW-2022-0801</span></div>
     <div class="body">
       <ol class="path">
@@ -223,7 +222,6 @@
 
 <div class="legend">
   <div>
-    <span><span class="api">GET /&hellip;</span> our API call behind the screen</span>
     <span><span class="sw"></span>what the user clicked</span>
     <span><b>&sect;</b> section</span>
     <span><b>FR</b> Federal Register, where rules are printed</span>

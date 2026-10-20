@@ -66,8 +66,9 @@ each), then `eval` and `sweep` on the result.
 ## Reproduce
 
 ```bash
+# these logs are from the development docket: set DOCKET_IDS=EPA-HQ-OW-2018-0149 in .env first
 docker compose up -d chromadb
 docker compose run --rm rule-passages                       # collect, chunk, embed, load
 docker compose run --rm rule-passages python src/main.py outline
-docker compose run --rm rule-passages python src/main.py query --file /app/data/samples/letter.txt
+docker compose run --rm rule-passages python src/main.py query --text "The rule removes protection for ephemeral streams and intermittent tributaries"
 ```
