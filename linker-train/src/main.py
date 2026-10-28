@@ -1,0 +1,225 @@
+"""linker-train: fine-tune the encoder that links comment passages to rule sections, and score it.
+
+    python src/main.py baseline                       # the untuned encoder on the frozen test set
+    python src/main.py train --mode in                # train on every docket's training comments
+    python src/main.py train --mode lodo              # one model per held-out docket
+    python src/main.py report --runs out/in out/lodo  # tables against every saved method
+
+Data comes from DATA_ROOT (default ../data/linking, or /app/data/linking in the image, or a gs://
+path on Vertex AI). Each run writes OUT_DIR/<name>/: config.json, history.json, predictions.jsonl,
+metrics.json and model/ (only for --mode in, the model that can be promoted). Runs log to W&B when
+WANDB_API_KEY is set.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+from dataclasses import fields
+from pathlib import Path
+
+import numpy as np
+import yaml
+from dotenv import load_dotenv
+
+from linker import data as D
+from linker.encoder import SectionScorer, rank_sections
+from linker.metrics import accuracy, by_docket
+from linker.train import TrainConfig, config_dict, device, fit
+
+HERE = Path(__file__).resolve().parent
+load_dotenv(HERE.parent.parent / ".env")
+
+
+def data_root(arg: str | None) -> Path:
+    root = arg or os.environ.get("DATA_ROOT") or str(HERE.parent.parent / "data" / "linking")
+    if root.startswith("gs://"):
+        local = Path("/tmp/linking")
+        subprocess.run(["gsutil", "-m", "-q", "cp", "-r", root.rstrip("/") + "/*", str(local)],
+                       check=True)
+        return local
+    return Path(root)
+
+
+def load_config(path: str | None, overrides: list[str]) -> TrainConfig:
+    raw = yaml.safe_load(Path(path).read_text()) if path else {}
+    for o in overrides:
+        k, v = o.split("=", 1)
+        raw[k] = yaml.safe_load(v)
+    known = {f.name for f in fields(TrainConfig)}
+    unknown = set(raw) - known
+    if unknown:
+        sys.exit(f"unknown config keys: {sorted(unknown)}")
+    return TrainConfig(**raw)
+
+
+def git_commit() -> str | None:
+    if os.environ.get("GIT_COMMIT"):
+        return os.environ["GIT_COMMIT"]
+    try:
+        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True,
+                              text=True, check=True, cwd=HERE).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def wandb_run(name: str, cfg: dict, group: str, tags: list[str]):
+    if not os.environ.get("WANDB_API_KEY") or os.environ.get("WANDB_DISABLED"):
+        return None
+    import wandb
+
+    return wandb.init(project=os.environ.get("WANDB_PROJECT", "undersigned-linker"), name=name,
+                      group=group, config=cfg, tags=tags, reinit="finish_previous")
+
+
+def predictions(scorer: SectionScorer, data: D.LinkingSet, passages: list[dict], split: str):
+    r = rank_sections(scorer, data.rules, passages)
+    rows = []
+    for p, rank, top, s in zip(passages, r["ranks"], r["top10"], r["scores"], strict=True):
+        srt = np.sort(s)[::-1]
+        rows.append({"qid": p["qid"], "docket": p["docket"], "comment": p["comment"], "split": split,
+                     "label": p["section"], "rank": rank, "top10": top,
+                     "margin": round(float(srt[0] - srt[1]), 5), "top_score": round(float(srt[0]), 5)})
+    return rows
+
+
+def write_run(out: Path, cfg: dict, history, preds: list[dict], extra: dict | None = None) -> dict:
+    out.mkdir(parents=True, exist_ok=True)
+    test = [p for p in preds if p["split"] == "test"]
+    unc = [p for p in preds if p["split"] == "uncited"]
+    metrics = {
+        "test": accuracy([p["rank"] for p in test], [p["comment"] for p in test]),
+        "test_by_docket": by_docket([p["rank"] for p in test], [p["comment"] for p in test],
+                                    [p["docket"] for p in test]),
+    }
+    if unc:
+        metrics["uncited"] = accuracy([p["rank"] for p in unc], [p["comment"] for p in unc])
+    metrics.update(extra or {})
+    (out / "config.json").write_text(json.dumps(cfg, indent=1))
+    (out / "history.json").write_text(json.dumps(history, indent=1))
+    (out / "metrics.json").write_text(json.dumps(metrics, indent=1))
+    with open(out / "predictions.jsonl", "w") as f:
+        for p in preds:
+            f.write(json.dumps(p) + "\n")
+    return metrics
+
+
+def log_final(run, metrics: dict, preds: list[dict]):
+    if not run:
+        return
+    t = metrics["test"]
+    run.summary.update({"test/acc@1": t["acc@1"][0], "test/acc@1_lo": t["acc@1"][1],
+                        "test/acc@1_hi": t["acc@1"][2], "test/acc@5": t["acc@5"][0],
+                        "test/mrr": t["mrr"], "test/n": t["n"]})
+    if "uncited" in metrics:
+        run.summary["uncited/acc@1"] = metrics["uncited"]["acc@1"][0]
+    for d, m in metrics["test_by_docket"].items():
+        run.summary[f"test_by_docket/{d}/acc@1"] = m["acc@1"][0]
+    import wandb
+
+    table = wandb.Table(columns=["qid", "docket", "label", "rank", "top1", "margin"])
+    for p in preds:
+        if p["split"] == "test":
+            table.add_data(p["qid"], p["docket"], p["label"], p["rank"], p["top10"][0], p["margin"])
+    run.log({"test/predictions": table})
+
+
+def cmd_baseline(args):
+    from sentence_transformers import SentenceTransformer
+
+    data = D.load(data_root(args.data))
+    model = SentenceTransformer(args.model, device=device())
+    model.max_seq_length = 384
+    scorer = SectionScorer(model)
+    test, unc = D.scored(data.test, data.rules), D.scored(data.uncited, data.rules)
+    preds = predictions(scorer, data, test, "test") + predictions(scorer, data, unc, "uncited")
+    m = write_run(Path(args.out), {"model": args.model, "trained": False}, [], preds)
+    print(json.dumps(m["test"]), json.dumps(m.get("uncited")))
+
+
+def cmd_train(args):
+    cfg = load_config(args.config, args.set)
+    data = D.load(data_root(args.data))
+    multi = data.multi_section_dockets
+    pool = D.scored(data.train, data.rules)
+    test, unc = D.scored(data.test, data.rules), D.scored(data.uncited, data.rules)
+    out = Path(args.out)
+    meta = {"commit": git_commit(), "data_root": str(args.data or os.environ.get("DATA_ROOT", "")),
+            "device": device(), "mode": args.mode, "n_train_pool": len(pool),
+            "vertex_job": os.environ.get("CLOUD_ML_JOB_ID")}
+    group = args.group or f"{args.mode}-{time.strftime('%m%d-%H%M')}"
+
+    if args.mode == "in":
+        train, val = D.split_by_comment(pool, cfg.val_share, cfg.seed)
+        cfgd = {**config_dict(cfg), **meta, "n_train": len(train), "n_val": len(val)}
+        run = wandb_run(args.name or "in", cfgd, group, ["in", *args.tag])
+        model, hist = fit(data, train, val, cfg, run)
+        scorer = SectionScorer(model)
+        preds = predictions(scorer, data, test, "test") + predictions(scorer, data, unc, "uncited")
+        m = write_run(out, cfgd, hist, preds)
+        model.save(str(out / "model"))
+        log_final(run, m, preds)
+        print(json.dumps(m["test"]))
+        if run:
+            run.finish()
+        return
+
+    # Leave one docket out: the setting of a new rule nobody has labelled.
+    all_preds, hists = [], {}
+    targets = [args.holdout] if args.holdout else multi
+    for d in targets:
+        others = [p for p in pool if p["docket"] != d]
+        train, val = D.split_by_comment(others, cfg.val_share, cfg.seed)
+        cfgd = {**config_dict(cfg), **meta, "holdout": d, "n_train": len(train), "n_val": len(val)}
+        run = wandb_run(f"lodo-{d}", cfgd, group, ["lodo", *args.tag])
+        model, hist = fit(data, train, val, cfg, run)
+        scorer = SectionScorer(model)
+        preds = (predictions(scorer, data, [p for p in test if p["docket"] == d], "test")
+                 + predictions(scorer, data, [p for p in unc if p["docket"] == d], "uncited"))
+        m = write_run(out / d, cfgd, hist, preds)
+        log_final(run, m, preds)
+        print(d, json.dumps(m["test"]["acc@1"]), flush=True)
+        if run:
+            run.finish()
+        all_preds += preds
+        hists[d] = hist
+        del model, scorer
+    m = write_run(out, {**config_dict(cfg), **meta, "holdouts": targets}, hists, all_preds)
+    print("pooled", json.dumps(m["test"]))
+
+
+def cmd_report(args):
+    from linker.report import report
+
+    report(data_root(args.data), [Path(r) for r in args.runs], Path(args.out))
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument("--data", help="frozen linking set (folder or gs:// path)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    b = sub.add_parser("baseline")
+    b.add_argument("--model", default="BAAI/bge-small-en-v1.5")
+    b.add_argument("--out", default="out/baseline")
+    t = sub.add_parser("train")
+    t.add_argument("--mode", choices=["in", "lodo"], default="in")
+    t.add_argument("--holdout", help="with --mode lodo, only this docket")
+    t.add_argument("--config", default=str(HERE.parent / "configs" / "bge-small.yaml"))
+    t.add_argument("--set", action="append", default=[], help="override, e.g. --set epochs=2")
+    t.add_argument("--out", default=os.environ.get("OUT_DIR", "out/run"))
+    t.add_argument("--name")
+    t.add_argument("--group")
+    t.add_argument("--tag", action="append", default=[])
+    r = sub.add_parser("report")
+    r.add_argument("--runs", nargs="+", required=True)
+    r.add_argument("--out", default="out/report")
+    args = ap.parse_args(argv)
+    {"baseline": cmd_baseline, "train": cmd_train, "report": cmd_report}[args.cmd](args)
+
+
+if __name__ == "__main__":
+    main()
