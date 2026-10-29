@@ -159,6 +159,26 @@ def log_final(run, metrics: dict, preds: list[dict]):
     run.log({"test/predictions": table})
 
 
+def extras_root(arg: str | None) -> Path:
+    root = arg or os.environ.get("EXTRAS_ROOT") or str(HERE.parent.parent / "data" / "linking-extra")
+    return Path("/gcs/" + root[len("gs://") :]) if root.startswith("gs://") else Path(root)
+
+
+def preamble_passages(path: Path, dockets: list[str]) -> list[dict]:
+    """Preamble windows that discuss exactly one section, as training passages labelled with it. They
+    come with the rule, so a held-out docket's preamble is fair to train on."""
+    from linker.extras import load_extras
+
+    pre, _ = load_extras(path)
+    if not pre:
+        sys.exit(f"preamble_queries is on but {path} has no preamble/; run `python src/main.py extras`")
+    return [
+        {"qid": f"pre-{d}-{i}", "docket": d, "comment": f"preamble:{d}", "section": w["sections"][0],
+         "masked": w["text"]}
+        for d in dockets for i, w in enumerate(pre.get(d, [])) if len(w["sections"]) == 1
+    ]  # fmt: skip
+
+
 def cmd_baseline(args):
     from sentence_transformers import SentenceTransformer
 
@@ -191,11 +211,14 @@ def cmd_train(args):
 
     if args.mode == "in":
         train, val = D.split_by_comment(pool, cfg.val_share, cfg.seed)
+        if cfg.preamble_queries:
+            train = train + preamble_passages(extras_root(args.extras), multi)
         cfgd = {**config_dict(cfg), **meta, "n_train": len(train), "n_val": len(val)}
         run = wandb_run(args.name or "in", cfgd, group, ["in", *args.tag])
         model, hist = fit(data, train, val, cfg, run)
         scorer = SectionScorer(model)
-        preds = predictions(scorer, data, test, "test") + predictions(scorer, data, unc, "uncited")
+        preds = (predictions(scorer, data, test, "test") + predictions(scorer, data, unc, "uncited")
+                 + predictions(scorer, data, val, "val"))
         m = write_run(out, cfgd, hist, preds)
         model.save(str(out / "model"))
         log_final(run, m, preds)
@@ -210,14 +233,18 @@ def cmd_train(args):
     for d in targets:
         others = [p for p in pool if p["docket"] != d]
         train, val = D.split_by_comment(others, cfg.val_share, cfg.seed)
+        if cfg.preamble_queries:
+            train = train + preamble_passages(extras_root(args.extras), multi)
         cfgd = {**config_dict(cfg), **meta, "holdout": d, "n_train": len(train), "n_val": len(val)}
         run = wandb_run(f"lodo-{d}", cfgd, group, ["lodo", *args.tag])
         model, hist = fit(data, train, val, cfg, run)
         scorer = SectionScorer(model)
         preds = predictions(scorer, data, [p for p in test if p["docket"] == d], "test") + predictions(
             scorer, data, [p for p in unc if p["docket"] == d], "uncited"
-        )
+        ) + predictions(scorer, data, val, "val")
         m = write_run(out / d, cfgd, hist, preds)
+        if args.holdout:
+            model.save(str(out / d / "model"))
         log_final(run, m, preds)
         print(d, json.dumps(m["test"]["acc@1"]), flush=True)
         if run:
@@ -279,6 +306,21 @@ def cmd_promote(args):
     print(f"promoted {run.name} to {serve}")
 
 
+def cmd_extras(args):
+    from linker.extras import build
+
+    print(json.dumps(build(Path(args.src), data_root(args.data), Path(args.out)), indent=1))
+
+
+def cmd_combine(args):
+    from linker.combine import combine
+
+    run = Path(args.run)
+    out = Path(args.out) if args.out else run / "combined"
+    res = combine(data_root(args.data), extras_root(args.extras), run, out)
+    print(json.dumps({k: res[k] for k in ("weights", "val", "test")}, indent=1))
+
+
 def cmd_report(args):
     from linker.report import report
 
@@ -301,6 +343,14 @@ def main(argv=None):
     t.add_argument("--name")
     t.add_argument("--group")
     t.add_argument("--tag", action="append", default=[])
+    t.add_argument("--extras", help="data/linking-extra (preamble windows, letter citations)")
+    x = sub.add_parser("extras", help="build preamble windows and letter citations from the 11 Oct data")
+    x.add_argument("--src", required=True, help="the 11 Oct linking test's data folder")
+    x.add_argument("--out", default=str(HERE.parent.parent / "data" / "linking-extra"))
+    c = sub.add_parser("combine", help="add preamble and letter-citation scores, weights picked on val")
+    c.add_argument("--run", required=True, help="a run folder with model/")
+    c.add_argument("--extras")
+    c.add_argument("--out", help="default <run>/combined")
     e = sub.add_parser("export", help="ONNX folder for the API, checked against the trained model")
     e.add_argument("--run", default="out/in")
     e.add_argument("--out", default="out/in/onnx")
@@ -319,6 +369,8 @@ def main(argv=None):
         "export": cmd_export,
         "promote": cmd_promote,
         "report": cmd_report,
+        "extras": cmd_extras,
+        "combine": cmd_combine,
     }[args.cmd](args)
 
 

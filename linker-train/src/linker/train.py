@@ -37,6 +37,7 @@ class TrainConfig:
     grad_chunk: int = 16  # texts per backward pass; memory, not the result, depends on it
     val_share: float = 0.1
     limit_train: int = 0  # 0 = all; a small number for a quick check of the whole loop
+    preamble_queries: bool = False  # add the rule's own preamble paragraphs as training queries (extras.py)
     seed: int = 13
 
 
