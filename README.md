@@ -109,7 +109,7 @@ Checked end to end: the 80 lead and copper test passages sent to the running API
 
 ### Deployment and monitoring
 
-`api-service/cloudrun/deploy.sh` builds the API image in Cloud Build with the rule index and the promoted linker inside it (from `gs://ac215-undersigned-data/serving/`), so Cloud Run needs no ChromaDB server, and deploys it as `undersigned-api` (2 CPU, 2 GiB, scales to zero, at most 2 instances). The service is private: callers need an identity token from an account with the `run.invoker` role.
+`api-service/cloudrun/deploy.sh` builds the API image in Cloud Build with the rule index and the promoted linker inside it (from `gs://ac215-undersigned-data/serving/`), so Cloud Run needs no ChromaDB server, and deploys it as `undersigned-api` (2 CPU, 4 GiB, scales to zero, at most 2 instances). The service is private: callers need an identity token from an account with the `run.invoker` role.
 
 ```bash
 URL=$(gcloud run services describe undersigned-api --region us-central1 --format 'value(status.url)')
@@ -123,6 +123,11 @@ gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.serv
 ```
 
 `GET /stats` gives each route's request count, server errors and p50, p90 and p99 latency for the instance.
+
+**Deployed** at `https://undersigned-api-658318685216.us-central1.run.app` (private; 403 without a token). The first deploy ran out of memory at 2 GiB while loading the second model (2,323 MiB used), so it has 4 GiB. Evidence in [`docs/evidence/cloud-run/`](docs/evidence/cloud-run/):
+
+- [`link-curl.txt`](docs/evidence/cloud-run/link-curl.txt): the example above against Cloud Run. It ranks § 141.84 (service line inventory and replacement) first and § 141.81 (treatment steps by system size) a hair behind, 0.5264 against 0.5263, and sets `needs_reader`: the passage argues about both.
+- [`link-check.json`](docs/evidence/cloud-run/link-check.json): the 80 lead and copper test passages against Cloud Run, 57.5% top-1 and 87.5% top-5, the same as the local run, 166 ms median and 294 ms at the 90th percentile from a laptop on home wifi.
 
 ## Architecture
 

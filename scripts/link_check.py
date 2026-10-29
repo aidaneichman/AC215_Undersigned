@@ -1,6 +1,7 @@
 """Send the frozen test passages of one docket to a running API's /link and score the answers.
 
     python scripts/link_check.py --api http://localhost:8000 --docket EPA-HQ-OW-2022-0801
+    ID_TOKEN="$(gcloud auth print-identity-token)" python scripts/link_check.py --api "$URL"   # Cloud Run
 
 Checks that the served model (ONNX through fastembed, the API's own rule chunks) scores like the
 evaluation in linker-train did. Writes a JSON summary next to the evidence.
@@ -10,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import time
 import urllib.request
@@ -31,8 +33,10 @@ def main() -> None:
     for p in test:
         text = re.sub(r"\[(CITATION|NUM|PARA|PART|HEADING)\]", " ", p["masked"])
         body = json.dumps({"text": text, "docket_id": args.docket, "k": 5}).encode()
-        req = urllib.request.Request(f"{args.api}/link", data=body,
-                                     headers={"Content-Type": "application/json"})
+        headers = {"Content-Type": "application/json"}
+        if token := os.environ.get("ID_TOKEN"):
+            headers["Authorization"] = f"Bearer {token}"
+        req = urllib.request.Request(f"{args.api}/link", data=body, headers=headers)
         t = time.perf_counter()
         out = json.load(urllib.request.urlopen(req))
         lat.append((time.perf_counter() - t) * 1000)

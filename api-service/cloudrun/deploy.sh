@@ -42,6 +42,6 @@ cp api-service/cloudrun/cloudbuild.yaml "$BUILD/"
 gcloud builds submit "$BUILD" --project "$PROJECT" --region "$REGION" --config "$BUILD/cloudbuild.yaml" \
   --substitutions "_BUCKET=${BUCKET},_IMAGE=${IMAGE}"
 gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" --image "$IMAGE" \
-  "$([ "${PUBLIC:-0}" = 1 ] && echo --allow-unauthenticated || echo --no-allow-unauthenticated)" --memory 2Gi --cpu 2 --min-instances 0 --max-instances 2 \
+  "$([ "${PUBLIC:-0}" = 1 ] && echo --allow-unauthenticated || echo --no-allow-unauthenticated)" --memory 4Gi --cpu 2 --min-instances 0 --max-instances 2 \
   --concurrency 8 --timeout 60 --set-env-vars "GIT_COMMIT=${COMMIT}" --quiet
 gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" --format "value(status.url)"
