@@ -36,6 +36,7 @@ class TrainConfig:
     remine_each_epoch: bool = True
     grad_chunk: int = 16  # texts per backward pass; memory, not the result, depends on it
     val_share: float = 0.1
+    limit_train: int = 0  # 0 = all; a small number for a quick check of the whole loop
     seed: int = 13
 
 
@@ -158,6 +159,9 @@ def fit(data: LinkingSet, train: list[dict], val: list[dict], cfg: TrainConfig, 
         run.log({"epoch": 0, "val/acc@1": base["acc@1"][0], "val/acc@5": base["acc@5"][0],
                  "val/mrr": base["mrr"]})
 
+    if cfg.limit_train:
+        train = random.Random(cfg.seed).sample(train, min(cfg.limit_train, len(train)))
+        val = val[: cfg.limit_train]
     model.eval()
     examples = mine(scorer, data.rules, train, cfg.hard_negatives)
     steps_per_epoch = math.ceil(len(examples) / cfg.batch_size)
