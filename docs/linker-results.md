@@ -67,3 +67,64 @@ W&B project `undersigned-linker`; Vertex run is `zyqws7hu`.
 - How many citing letters a new rule needs before the tuned model beats hybrid search there.
 - The cascade as a real batch job, not a replay of saved Sonnet answers.
 - Ideas for closing the gap to Sonnet: below.
+
+## Closing the gap to Sonnet (analysis of 29 Oct)
+
+### Where Sonnet wins
+
+On the 232 passages both answered:
+
+| | Sonnet right | Sonnet wrong |
+|---|---|---|
+| **Ours right** | 135 | 21 |
+| **Ours wrong** | 40 | 36 |
+
+Picking the right answer of the two every time would score 84.5%, so the methods make different mistakes.
+
+| Our margin, fifth of passages | Ours top-1 | Sonnet top-1 |
+|---|---|---|
+| Least sure | 33% | 67% |
+| 2nd | 46% | 63% |
+| 3rd | 77% | 79% |
+| 4th | 85% | 80% |
+| Surest | 96% | 87% |
+
+We beat Sonnet on our surest 40% and lose by 30 points on our least sure 20%, which is why the cascade works. Of all 172 test errors, 87 have the right section at rank 2 or 3, and top-3 accuracy is 82.7%, at the ~83% label ceiling. So the right answer is almost always in our top three, and the problem is ordering it.
+
+What the errors look like (one reading by a model agent, not yet hand-checked): about 37 of 172 pick a section next to the right one in the rule, about 53 pick a section that cross-references it, and 16 pick a section no training passage ever cited (MSHA conforming amendments). Sonnet tends to win on one discriminating word ("workers" vs "students", "distribution" vs "transmission") or a function word in the section heading ("training", "recordkeeping", "reporting").
+
+### Free signals found in the data
+
+| Signal | Measured |
+|---|---|
+| The right section is cited elsewhere in the same letter | 330 of 490 test passages; in 48 of the 172 errors it is, and our wrong pick is not |
+| Consecutive cited passages in a letter | Same section 46% of the time, the next section in rule order 34% |
+| The proposed rule's preamble names its sections | ED 118 "Section 106.x" headings, PHMSA 77, MSHA 51, HHS 33; lead and copper and Clean Power Plan mostly topic headings |
+
+### Ideas, ranked
+
+Inference-only re-scoring of the served model, with weights **chosen on the test set**, so these are upper bounds until the weights are picked on validation:
+
+| Variant | All 490 | 232 subset |
+|---|---|---|
+| Served model | 64.9% | 67.2% |
+| + boost sections the same letter cites | 67.6% | 70.3% |
+| + score against the preamble's discussion of each section | 66.3% | 69.0% |
+| Both | 68.4% | 70.7% |
+| Expanding acronyms from the notice | 64.5% | 66.4% |
+
+| # | Idea | Why it should help | Cheapest test | Risk |
+|---|---|---|---|---|
+| A | **Letter context.** Boost sections the letter cites anywhere, and what neighbouring passages link to | Citations are free at ingest; +2.6 (+0.8 to +4.6) paired, measured | Pick the weight on validation, re-score. Minutes | Only helps passages in letters that cite something |
+| B | **Preamble as training data.** Each preamble paragraph discussing § X is a free (argument language, X) pair: about 1,260 for ED, 570 HHS, 410 PHMSA, 200 MSHA | The agency's own discussion speaks the commenters' language. Directly targets the unseen-rule failure (ED held out: 50%) | One training run with preamble pairs, plus the ED held-out run | Paragraphs mention several sections; ACE's preamble barely names sections |
+| C | **Small reranker over our top 3.** Logistic or GBM on score, margin, co-citation, preamble score, adjacency, heading-word overlap | Right answer is in the top 3 for 82.7% | Minutes on the training passages | Feature rerankers saturated before (65.9%); the gain has to come from the new signals |
+| D | **Pseudo-labels for the small dockets.** Run Haiku on uncited passages; keep the ones where it agrees with us (86.5% precise on test), send disagreements to Sonnet | MSHA has 44 training passages; a few thousand labels would multiply the weak dockets | About $10 to $100 in API calls | Agreements are the easy cases |
+| E | **Final rules' responses to comments.** The agency paraphrases each argument and names the section | Labels written by the agency | Download the final rules first; not verified on disk | Section numbers change between proposed and final rule; only helps transfer |
+| F | **Cross-encoder on the top 3 only**, trained on our own confusions | Sibling sections differing by one word is what joint attention is for | 20 min training | The 11 Oct cross-encoder failed (48%), though with no in-domain data |
+| G | **Heading windows.** A short window per section of its heading plus the preamble's subheadings | Targets the function-word errors | Inference only | Small gain, +1 to +2 |
+
+**Ruled out by the data:** acronym expansion (−0.4), a training-frequency prior (+0.6, noise), giving the LLM the full rule text (no gain on 11 Oct), un-masking headings.
+
+**Run first:** B with A at inference. No new service, no cost per passage, and it attacks the documented weakness. If it reaches about 70% on the 232 with validation-chosen weights, the gap to Sonnet is likely inside its interval and the cascade sends fewer passages to Sonnet. Then C packages A, B and G into one model.
+
+**Not verified:** whether Sonnet knows these real rules from pretraining (it wins some acronym-heavy footnotes), the final-rule text for E, and any retraining result. Every number above is re-scoring, not a new training run.
