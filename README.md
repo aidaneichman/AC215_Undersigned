@@ -87,6 +87,18 @@ Settings are in `configs/bge-small.yaml`; any can be overridden with `--set key=
 2. **evaluate**: the report above, against every saved method.
 3. **gate and promote**: export to `gs://ac215-undersigned-data/serving/linker/` only if the run beats hybrid search (lower end of the paired difference above zero) and is no worse than the served model. A rejected run writes `promotion.json` saying why. Checked on `in-v1`: it beats hybrid search by 11.6 (6.8 to 16.2) but scores 64.3% against 64.9% served, so it is not promoted.
 
+**First run, 28 to 29 Oct** (`undersigned-linker-20261028234305`, W&B run `zyqws7hu`, [evidence](docs/evidence/linker-train/vertex/)). All three steps succeeded in 5 hours on an e2-standard-16 with no GPU, 57 to 71 minutes an epoch against about 10 on the M2 Pro.
+
+| | Laptop (MPS) | Vertex AI (CPU) |
+|---|---|---|
+| Validation top-1, epochs 0 to 4 | 48.8, 71.6, 72.9, 74.3, 74.3 | 48.8, 71.6, 72.9, 74.3, 74.3 |
+| Test top-1 | 64.9% (59.5 to 70.2) | 64.9% (59.5 to 70.2) |
+| Test passages given the same rank | | 490 of 490 |
+
+The two runs agree on every test passage, so the seed and the data version reproduce the model on different hardware.
+
+The gate rejected it, wrongly. The run gets 318 of 490 right, 0.64898, and the served model's `linker.json` stores the same score rounded to 0.649, so "at least as good" failed on rounding. The check now compares at the stored precision (`no_worse` in `src/linker/promote.py`, with tests), and the same decision rerun on this run promotes it. The model it would have promoted is the one already served, so the API did not change.
+
 The same gate is the retraining trigger MS5 needs: a new docket's citing letters come in, the pipeline trains, and the API only changes if the new model wins.
 
 ### The API: `POST /link`

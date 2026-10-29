@@ -17,6 +17,12 @@ from linker.compare import saved_ranks
 from linker.metrics import paired
 
 
+def no_worse(acc: float, served_acc: float | None) -> bool:
+    """linker.json stores top-1 to three decimals, so compare at that precision: 318/490 is 0.64898
+    and the same model served reads 0.649."""
+    return served_acc is None or round(acc, 3) >= round(served_acc, 3)
+
+
 def decide(root: Path, run: Path, served: Path | None) -> dict:
     data = D.load(root)
     test = D.scored(data.test, data.rules)
@@ -36,7 +42,7 @@ def decide(root: Path, run: Path, served: Path | None) -> dict:
         served_acc = json.loads((served / "linker.json").read_text())["test_acc@1"][0]
     checks = {
         "beats_hybrid": vs_hybrid[1] > 0,
-        "not_worse_than_served": served_acc is None or acc >= served_acc,
+        "not_worse_than_served": no_worse(acc, served_acc),
     }
     return {
         "run": run.name,
