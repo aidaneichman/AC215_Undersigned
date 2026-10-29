@@ -1,13 +1,0 @@
-wandb: [wandb.login()] Loaded credentials for https://api.forge.coreweave.com from WANDB_API_KEY.
-wandb: Currently logged in as: aidaneichman (aidaneichman-harvard-university) to https://api.forge.coreweave.com. Use `wandb login --relogin` to force relogin
-wandb: setting up run weclq6g0
-wandb: Tracking run with wandb version 0.31.0
-wandb: Run data is saved locally in /Users/aidane/Downloads/ac215_Undersigned/linker-train/wandb/run-20261028_211129-weclq6g0
-wandb: Run `wandb offline` to turn off syncing.
-wandb: Syncing run in-bge-small
-wandb: ⭐️ View project at https://forge.coreweave.com/wandb/aidaneichman-harvard-university/undersigned-linker
-wandb: 🚀 View run at https://forge.coreweave.com/wandb/aidaneichman-harvard-university/undersigned-linker/runs/weclq6g0
-W1028 21:11:33.653000 50625 torch/distributed/elastic/multiprocessing/redirects.py:35] NOTE: Redirects are currently not supported in MacOs.
-Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 5895.58it/s]
-Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
-The `tokenize` method is deprecated, please use `preprocess` instead.

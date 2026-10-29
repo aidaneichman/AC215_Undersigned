@@ -45,7 +45,8 @@ class Example:
     query: str
     positive: str
     negatives: list[str]
-    key: tuple[str, str]  # (docket, section): two of these in one batch would be false negatives
+    key: tuple[str, str]  # (docket, section) of the positive
+    negative_keys: list[tuple[str, str]]
 
 
 def device() -> str:
@@ -81,26 +82,25 @@ def mine(scorer: SectionScorer, rules: dict[str, Rule], passages: list[dict], n_
             out.append(Example(
                 query_text(p), rule.windows[pos].text,
                 [rule.windows[j].text for j in best_other.values()], (d, p["section"]),
+                [(d, rule.sections[s]) for s in best_other],
             ))
     return out
 
 
 def batches(examples: list[Example], size: int, rng: random.Random) -> list[list[Example]]:
-    """Shuffle, then fill each batch skipping any example whose section is already in it."""
     pool = examples[:]
     rng.shuffle(pool)
-    out = []
-    while pool:
-        batch, keys, rest = [], set(), []
-        for e in pool:
-            if len(batch) < size and e.key not in keys:
-                batch.append(e)
-                keys.add(e.key)
-            else:
-                rest.append(e)
-        out.append(batch)
-        pool = rest
-    return out
+    return [pool[i : i + size] for i in range(0, len(pool), size)]
+
+
+def false_negatives(batch: list[Example]) -> torch.Tensor:
+    """n_queries x n_docs, True where a document belongs to the query's own section but is not its
+    positive: another passage citing the same section. Those are masked out of the softmax, not
+    scored as negatives."""
+    doc_keys = [e.key for e in batch] + [k for e in batch for k in e.negative_keys]
+    mask = torch.tensor([[dk == e.key for dk in doc_keys] for e in batch])
+    mask[torch.arange(len(batch)), torch.arange(len(batch))] = False
+    return mask
 
 
 def embed(model, texts: list[str], dev: str) -> torch.Tensor:
@@ -125,7 +125,8 @@ def contrastive_step(model, batch: list[Example], cfg: TrainConfig, dev: str) ->
         d = torch.cat([embed(model, docs[i : i + chunk], dev) for i in range(0, len(docs), chunk)])
     q.requires_grad_(True)
     d.requires_grad_(True)
-    loss = F.cross_entropy(cfg.scale * q @ d.T, torch.arange(len(batch), device=dev))
+    logits = (cfg.scale * q @ d.T).masked_fill(false_negatives(batch).to(dev), float("-inf"))
+    loss = F.cross_entropy(logits, torch.arange(len(batch), device=dev))
     loss.backward()
     for texts, grads in ((queries, q.grad), (docs, d.grad)):
         for i in range(0, len(texts), chunk):

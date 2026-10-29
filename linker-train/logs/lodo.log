@@ -1,0 +1,16 @@
+wandb: [wandb.login()] Loaded credentials for https://api.forge.coreweave.com from WANDB_API_KEY.
+wandb: Currently logged in as: aidaneichman (aidaneichman-harvard-university) to https://api.forge.coreweave.com. Use `wandb login --relogin` to force relogin
+wandb: setting up run sfvsegpo
+wandb: Tracking run with wandb version 0.31.0
+wandb: Run data is saved locally in /Users/aidane/Downloads/ac215_Undersigned/linker-train/wandb/run-20261028_215328-sfvsegpo
+wandb: Run `wandb offline` to turn off syncing.
+wandb: Syncing run lodo-ED-2021-OCR-0166
+wandb: ⭐️ View project at https://forge.coreweave.com/wandb/aidaneichman-harvard-university/undersigned-linker
+wandb: 🚀 View run at https://forge.coreweave.com/wandb/aidaneichman-harvard-university/undersigned-linker/runs/sfvsegpo
+W1028 21:53:32.013000 59937 torch/distributed/elastic/multiprocessing/redirects.py:35] NOTE: Redirects are currently not supported in MacOs.
+Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 7572.04it/s]
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+epoch 0  val acc@1 0.535  acc@5 0.785
+The `tokenize` method is deprecated, please use `preprocess` instead.
+/Users/aidane/.local/share/uv/python/cpython-3.12.13-macos-aarch64-none/lib/python3.12/multiprocessing/resource_tracker.py:279: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '
