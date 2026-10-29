@@ -223,6 +223,8 @@ def cmd_train(args):
         model.save(str(out / "model"))
         log_final(run, m, preds)
         print(json.dumps(m["test"]))
+        if args.combine:
+            combine_run(args, out, run)
         if run:
             run.finish()
         return
@@ -247,6 +249,8 @@ def cmd_train(args):
             model.save(str(out / d / "model"))
         log_final(run, m, preds)
         print(d, json.dumps(m["test"]["acc@1"]), flush=True)
+        if args.combine and args.holdout:
+            combine_run(args, out / d, run)
         if run:
             run.finish()
         all_preds += preds
@@ -312,6 +316,19 @@ def cmd_extras(args):
     print(json.dumps(build(Path(args.src), data_root(args.data), Path(args.out)), indent=1))
 
 
+def combine_run(args, run_dir: Path, run=None) -> dict:
+    """combine on a run just trained, writing <run_dir>+ctx next to it, and log it to the same W&B run."""
+    from linker.combine import combine
+
+    res = combine(data_root(args.data), extras_root(args.extras), run_dir, Path(str(run_dir) + "+ctx"))
+    print("combined", json.dumps({k: v["acc@1"] for k, v in res["crossfit"].items()}), flush=True)
+    if run:
+        for k, v in res["crossfit"].items():
+            run.summary[f"combined/{k}/acc@1"] = v["acc@1"][0]
+            run.summary[f"combined/{k}/minus_encoder"] = v["minus_encoder"][0]
+    return res
+
+
 def cmd_combine(args):
     from linker.combine import combine
 
@@ -344,6 +361,7 @@ def main(argv=None):
     t.add_argument("--group")
     t.add_argument("--tag", action="append", default=[])
     t.add_argument("--extras", help="data/linking-extra (preamble windows, letter citations)")
+    t.add_argument("--combine", action="store_true", help="then run combine on the trained model")
     x = sub.add_parser("extras", help="build preamble windows and letter citations from the 11 Oct data")
     x.add_argument("--src", required=True, help="the 11 Oct linking test's data folder")
     x.add_argument("--out", default=str(HERE.parent.parent / "data" / "linking-extra"))
