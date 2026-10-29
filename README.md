@@ -10,6 +10,120 @@ MS2 docket: EPA-HQ-OW-2022-0801 (Lead and Copper Rule Improvements, 88 FR 84878)
 
 Milestone 1 proposal: `main.tex` / `milestone1.tex`. MS1 application mock: `docs/mock.png`. MS2 wireframe: `docs/wireframe.png`.
 
+## Milestone 3: the linker
+
+New since MS2, all on the `milestone3` branch: a trained model that links a comment passage to the section of the rule it argues about, its training on Vertex AI tracked in W&B, a Vertex AI pipeline that only promotes a model that beats what is served, the model behind a new `POST /link` endpoint, and the API on Cloud Run with request logging. The MS2 submission (`milestone2` branch) is unchanged.
+
+### The problem it solves
+
+The MS2 rule page counts only passages that cite a section number, and 3.7% of substantive comments do. Linking the rest is the core of the project. The commenters who do cite give free training labels: hide the citation, and the model has to recover the section from what the passage argues. The frozen test set and eight methods' answers on it come from the 11 Oct linking test and were not changed for this milestone (`data/linking/`, in DVC).
+
+The model is a contrastive fine-tune of `BAAI/bge-small-en-v1.5`, the encoder rule-passages already serves. No new service and no new model size: the tuned copy replaces the untuned one.
+
+| Choice | Why |
+|---|---|
+| Fine-tune the served encoder, not add a reranker | The 11 Oct feature reranker needs BM25, embeddings and a nearest-neighbour lookup stitched together. One encoder is simpler to serve, and it ties the reranker |
+| Hard negatives from the current model, mined again each epoch | The wrong sections the model ranks highest are the ones worth learning from |
+| Same-section passages masked out of the loss | Two passages citing one section are not negatives of each other. Leaving them out of batches instead broke the learning-rate schedule (below) |
+| Cached gradients | A batch of 32 passages with 3 negatives each is 128 texts; caching gradients keeps memory at one chunk, so the same batch trains on a 16 GB laptop and on Vertex |
+| Served through ONNX | The API image has no PyTorch. The exported model matches the trained one to a cosine gap of 1.2e-7 on 64 texts |
+
+### Results on the frozen test set
+
+All numbers from `python src/main.py report` in `linker-train/`, on passages no training comment shares text with. Intervals resample comments. Full tables: [`docs/evidence/linker-train/report.md`](docs/evidence/linker-train/report.md).
+
+| Method | Top-1, 490 cited passages | Top-1, 232 passages the LLMs answered | $ per 1,000 passages |
+|---|---|---|---|
+| bge-small, untuned (served in MS2) | 43.5% | 44.8% | 0 |
+| Hybrid search (BM25 + bge-small) | 52.6% (47.6 to 57.8) | 53.4% | 0 |
+| Feature reranker C (11 Oct) | 65.9% (60.9 to 70.5) | 68.1% | 0 |
+| **Tuned bge-small** | **64.9% (59.5 to 70.2)** | **67.2% (60.4 to 73.5)** | **0** |
+| Haiku | | 69.0% | 1.29 |
+| Sonnet | | 75.4% | 19.58 |
+
+| Paired difference in top-1, same passages | Points (95% interval) |
+|---|---|
+| Tuned minus untuned | +21.4 (+16.3 to +26.5) |
+| Tuned minus hybrid search | +12.2 (+7.1 to +17.1) |
+| Tuned minus feature reranker C | −1.0 (−5.3 to +3.2) |
+| Tuned minus Haiku | −1.7 (−9.1 to +5.6) |
+| Tuned minus Sonnet | −8.2 (−15.6 to −0.9) |
+
+On the 40 uncited passages one of us labelled by hand on 11 Oct, the tuned model gets 35 right (87.5%, 75.0 to 97.5), against 47.5% untuned, 57.5% for hybrid search, 75.0% for reranker C and 87.5% for Sonnet. It was trained only on cited passages, so this is the property the plan rests on. One labeller and n=40, so it is a first reading.
+
+**Cascade.** The tuned model answers every passage and Sonnet answers the ones where the first two sections are closest. The share sent to Sonnet is chosen on half the comments and scored on the other half, both ways: **71.1% top-1 at $2.09 per 1,000 passages**, 94% of Sonnet's accuracy at 11% of its cost. The two halves chose different shares (5% and 20%), so the cutoff is not settled; the API flags the least sure 20%. For the seven test dockets' 721,203 passages that is about $1,500 instead of $14,121.
+
+### Where it fails
+
+| Case | Result |
+|---|---|
+| Small dockets | Top-1 by docket: ED 77%, PHMSA 74%, HHS 69%, MSHA 56%, lead and copper 55%, Clean Power Plan 43%. The last three have the fewest training passages |
+| A rule it has never seen | Trained without any ED passages, it gets 50.0% (39.6 to 59.4) on ED, below hybrid search (57%). With ED's training comments, 77%. The gain comes from each rule's own citing letters, as the 11 Oct test found for the reranker. The design consequence: train per rule on that rule's citing letters when its docket is ingested, which needs no human labels. The other five held-out dockets are still to run |
+| Label noise | About 17% of citation labels cannot be recovered from the passage (11 Oct failure reading), so about 83% is the ceiling for any method scored this way |
+
+**A bug the training curves caught.** The first run kept two passages citing the same section out of one batch. ED has 387 training passages on § 106.44, so an epoch became 387 mostly tiny batches instead of 131. The learning-rate schedule assumed 131, reached zero halfway through epoch 2, and epochs 3 and 4 changed nothing: validation read 73.9% three times. The fix masks same-section passages in the loss and keeps full batches. The buggy run is kept as `in-v1` (64.3%) for comparison.
+
+### Reproduce training
+
+```bash
+cd linker-train
+uv sync
+uv run wandb login                                                # once
+uv run python src/main.py baseline                                # untuned encoder, 44.7% top-1
+uv run python src/main.py train --mode in --out out/in            # about 45 min on an M2 Pro
+uv run python src/main.py train --mode lodo --out out/lodo        # one model per held-out docket
+uv run python src/main.py report --runs out/in --out out/report   # every table above
+```
+
+Settings are in `configs/bge-small.yaml`; any can be overridden with `--set key=value`. Runs are tracked in the W&B project `undersigned-linker` (loss, learning rate, validation accuracy per epoch, and a table of test predictions), and each run folder has its config, history, metrics and every prediction.
+
+**On Vertex AI:** `vertex/submit.sh in` builds the image in Cloud Build (`vertex/build.sh`, tagged with the commit) and starts a custom job that reads `gs://ac215-undersigned-data/linking` and writes `gs://ac215-undersigned-data/linker-runs/<run>/`. The project's T4 quota is 0 until Google grants the request, so `GPU=none vertex/submit.sh in` runs on an n1-highcpu-16.
+
+### The pipeline
+
+`vertex/run_pipeline.sh` starts a Vertex AI pipeline (`vertex/pipeline.py`) with three steps, each the linker-train image:
+
+1. **train** on every docket's training comments, tracked in W&B.
+2. **evaluate**: the report above, against every saved method.
+3. **gate and promote**: export to `gs://ac215-undersigned-data/serving/linker/` only if the run beats hybrid search (lower end of the paired difference above zero) and is no worse than the served model. A rejected run writes `promotion.json` saying why. Checked on `in-v1`: it beats hybrid search by 11.6 (6.8 to 16.2) but scores 64.3% against 64.9% served, so it is not promoted.
+
+The same gate is the retraining trigger MS5 needs: a new docket's citing letters come in, the pipeline trains, and the API only changes if the new model wins.
+
+### The API: `POST /link`
+
+```bash
+curl -s -X POST localhost:8000/link -H 'Content-Type: application/json' -d '{
+  "text": "Requiring systems to replace every lead service line within ten years is not feasible for small utilities with limited staff.",
+  "docket_id": "EPA-HQ-OW-2022-0801", "k": 3}'
+```
+
+| Field | Meaning |
+|---|---|
+| `text` (required) | One comment passage. HTML is cleaned as in `/retrieve`; the first 300 words are read, as in training |
+| `docket_id` (required) | The rule to link against. A docket with no regulatory sections indexed is a 404 naming the ones that have them |
+| `k` | Sections to return, default 5 |
+
+The response ranks the rule's regulatory sections (`section_ref` such as `PART 141/§ 141.84`, with `heading`, `citation`, `page`, `score`) and gives each one's best-matching rule text as `evidence`, so a reader can check the link. `margin` is the gap between the first two scores; `needs_reader` is true when it is under the cutoff stored with the model, the least sure 20% of the test set, and a batch job sends those passages to the reader model. `model` names the run, commit and test accuracy being served. Without a model (`LINKER_MODEL_DIR` unset) `/link` answers 503, and `/health` reports `"linker": null`.
+
+Checked end to end: the 80 lead and copper test passages sent to the running API score 57.5% top-1 and 87.5% top-5 (55.0% and 88.8% in evaluation, which used slightly different rule windows), flag 21% for the reader, at 20 ms median and 35 ms at the 90th percentile on a laptop (`scripts/link_check.py`, [evidence](docs/evidence/linker-train/link-check-local.json)). Tests: `api-service/tests/test_link.py` (7 tests, fake embedder, offline).
+
+### Deployment and monitoring
+
+`api-service/cloudrun/deploy.sh` builds the API image in Cloud Build with the rule index and the promoted linker inside it (from `gs://ac215-undersigned-data/serving/`), so Cloud Run needs no ChromaDB server, and deploys it as `undersigned-api` (2 CPU, 2 GiB, scales to zero, at most 2 instances). The service is private: callers need an identity token from an account with the `run.invoker` role.
+
+```bash
+URL=$(gcloud run services describe undersigned-api --region us-central1 --format 'value(status.url)')
+curl -s -H "Authorization: Bearer $(gcloud auth print-identity-token)" "$URL/health"
+```
+
+Every request is logged as one JSON line (`route`, `status`, `latency_ms`, `severity`), never its body, so Cloud Logging can filter and chart by field:
+
+```bash
+gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="undersigned-api" AND jsonPayload.route="/link"' --limit 20
+```
+
+`GET /stats` gives each route's request count, server errors and p50, p90 and p99 latency for the instance.
+
 ## Architecture
 
 ![The design, and where each part stands](docs/architecture/design-and-status.png)

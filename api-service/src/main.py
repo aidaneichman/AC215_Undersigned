@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import json
 import logging
+import sys
 import time
 from collections import defaultdict, deque
 from collections.abc import AsyncIterator, Callable
@@ -279,7 +280,25 @@ class RequestStats:
         }  # fmt: skip
 
 
-access = logging.getLogger("undersigned.access")
+class _StdoutHandler(logging.Handler):
+    """Writes to whatever sys.stdout is when the line is logged."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        sys.stdout.write(record.getMessage() + "\n")
+        sys.stdout.flush()
+
+
+def access_logger() -> logging.Logger:
+    """One JSON object per line on stdout, which Cloud Run turns into a structured log entry."""
+    logger = logging.getLogger("undersigned.access")
+    if not logger.handlers:
+        logger.addHandler(_StdoutHandler())
+        logger.setLevel(logging.INFO)
+        logger.propagate = False
+    return logger
+
+
+access = access_logger()
 
 
 class RetrieveRequest(BaseModel):

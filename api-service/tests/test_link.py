@@ -91,3 +91,13 @@ def test_stats_counts_requests_and_errors_per_route(client):
     assert stats["POST /link"]["requests"] == 2
     assert stats["POST /link"]["server_errors"] == 0
     assert stats["POST /link"]["p50_ms"] is not None
+
+
+def test_each_request_is_one_json_log_line_without_the_text(client, capsys):
+    import json
+
+    link(client, text="secret wetland passage", docket_id=LEAD)
+    lines = [json.loads(x) for x in capsys.readouterr().out.splitlines() if x.startswith("{")]
+    entry = next(x for x in lines if x["route"] == "/link")
+    assert entry["status"] == 200 and entry["severity"] == "INFO" and entry["latency_ms"] >= 0
+    assert "secret" not in json.dumps(lines)
