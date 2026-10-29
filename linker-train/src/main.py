@@ -4,6 +4,7 @@
     python src/main.py train --mode in                # train on every docket's training comments
     python src/main.py train --mode lodo              # one model per held-out docket
     python src/main.py report --runs out/in out/lodo  # tables against every saved method
+    python src/main.py export --run out/in            # ONNX folder the API serves
 
 Data comes from DATA_ROOT (default ../data/linking; on Vertex AI a gs:// path, read through the
 /gcs/ mount). Each run writes OUT_DIR/<name>/: config.json, history.json, predictions.jsonl,
@@ -61,8 +62,9 @@ def git_commit() -> str | None:
     if os.environ.get("GIT_COMMIT"):
         return os.environ["GIT_COMMIT"]
     try:
-        return subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True,
-                              text=True, check=True, cwd=HERE).stdout.strip()
+        return subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, check=True, cwd=HERE
+        ).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         return None
 
@@ -76,8 +78,14 @@ def wandb_run(name: str, cfg: dict, group: str, tags: list[str]):
         print("W&B: no key, so this run is not tracked. Run `uv run wandb login` first.")
         return None
 
-    return wandb.init(project=os.environ.get("WANDB_PROJECT", "undersigned-linker"), name=name,
-                      group=group, config=cfg, tags=tags, reinit="finish_previous")
+    return wandb.init(
+        project=os.environ.get("WANDB_PROJECT", "undersigned-linker"),
+        name=name,
+        group=group,
+        config=cfg,
+        tags=tags,
+        reinit="finish_previous",
+    )
 
 
 def predictions(scorer: SectionScorer, data: D.LinkingSet, passages: list[dict], split: str):
@@ -85,9 +93,19 @@ def predictions(scorer: SectionScorer, data: D.LinkingSet, passages: list[dict],
     rows = []
     for p, rank, top, s in zip(passages, r["ranks"], r["top10"], r["scores"], strict=True):
         srt = np.sort(s)[::-1]
-        rows.append({"qid": p["qid"], "docket": p["docket"], "comment": p["comment"], "split": split,
-                     "label": p["section"], "rank": rank, "top10": top,
-                     "margin": round(float(srt[0] - srt[1]), 5), "top_score": round(float(srt[0]), 5)})
+        rows.append(
+            {
+                "qid": p["qid"],
+                "docket": p["docket"],
+                "comment": p["comment"],
+                "split": split,
+                "label": p["section"],
+                "rank": rank,
+                "top10": top,
+                "margin": round(float(srt[0] - srt[1]), 5),
+                "top_score": round(float(srt[0]), 5),
+            }
+        )
     return rows
 
 
@@ -97,8 +115,9 @@ def write_run(out: Path, cfg: dict, history, preds: list[dict], extra: dict | No
     unc = [p for p in preds if p["split"] == "uncited"]
     metrics = {
         "test": accuracy([p["rank"] for p in test], [p["comment"] for p in test]),
-        "test_by_docket": by_docket([p["rank"] for p in test], [p["comment"] for p in test],
-                                    [p["docket"] for p in test]),
+        "test_by_docket": by_docket(
+            [p["rank"] for p in test], [p["comment"] for p in test], [p["docket"] for p in test]
+        ),
     }
     if unc:
         metrics["uncited"] = accuracy([p["rank"] for p in unc], [p["comment"] for p in unc])
@@ -116,9 +135,16 @@ def log_final(run, metrics: dict, preds: list[dict]):
     if not run:
         return
     t = metrics["test"]
-    run.summary.update({"test/acc@1": t["acc@1"][0], "test/acc@1_lo": t["acc@1"][1],
-                        "test/acc@1_hi": t["acc@1"][2], "test/acc@5": t["acc@5"][0],
-                        "test/mrr": t["mrr"], "test/n": t["n"]})
+    run.summary.update(
+        {
+            "test/acc@1": t["acc@1"][0],
+            "test/acc@1_lo": t["acc@1"][1],
+            "test/acc@1_hi": t["acc@1"][2],
+            "test/acc@5": t["acc@5"][0],
+            "test/mrr": t["mrr"],
+            "test/n": t["n"],
+        }
+    )
     if "uncited" in metrics:
         run.summary["uncited/acc@1"] = metrics["uncited"]["acc@1"][0]
     for d, m in metrics["test_by_docket"].items():
@@ -152,9 +178,14 @@ def cmd_train(args):
     pool = D.scored(data.train, data.rules)
     test, unc = D.scored(data.test, data.rules), D.scored(data.uncited, data.rules)
     out = Path(args.out)
-    meta = {"commit": git_commit(), "data_root": str(args.data or os.environ.get("DATA_ROOT", "")),
-            "device": device(), "mode": args.mode, "n_train_pool": len(pool),
-            "vertex_job": os.environ.get("CLOUD_ML_JOB_ID")}
+    meta = {
+        "commit": git_commit(),
+        "data_root": str(args.data or os.environ.get("DATA_ROOT", "")),
+        "device": device(),
+        "mode": args.mode,
+        "n_train_pool": len(pool),
+        "vertex_job": os.environ.get("CLOUD_ML_JOB_ID"),
+    }
     group = args.group or f"{args.mode}-{time.strftime('%m%d-%H%M')}"
 
     if args.mode == "in":
@@ -182,8 +213,9 @@ def cmd_train(args):
         run = wandb_run(f"lodo-{d}", cfgd, group, ["lodo", *args.tag])
         model, hist = fit(data, train, val, cfg, run)
         scorer = SectionScorer(model)
-        preds = (predictions(scorer, data, [p for p in test if p["docket"] == d], "test")
-                 + predictions(scorer, data, [p for p in unc if p["docket"] == d], "uncited"))
+        preds = predictions(scorer, data, [p for p in test if p["docket"] == d], "test") + predictions(
+            scorer, data, [p for p in unc if p["docket"] == d], "uncited"
+        )
         m = write_run(out / d, cfgd, hist, preds)
         log_final(run, m, preds)
         print(d, json.dumps(m["test"]["acc@1"]), flush=True)
@@ -194,6 +226,35 @@ def cmd_train(args):
         del model, scorer
     m = write_run(out, {**config_dict(cfg), **meta, "holdouts": targets}, hists, all_preds)
     print("pooled", json.dumps(m["test"]))
+
+
+def cmd_export(args):
+    from linker.export import export
+
+    run = Path(args.run)
+    data = D.load(data_root(args.data))
+    texts = [D.query_text(p) for p in data.test[:32]] + [
+        w.text for w in data.rules[data.test[0]["docket"]].windows[:32]
+    ]
+    metrics = json.loads((run / "metrics.json").read_text())
+    config = json.loads((run / "config.json").read_text())
+    # Margin below which a passage goes to the reader model: the least sure share of test passages.
+    margins = [
+        json.loads(line)["margin"]
+        for line in (run / "predictions.jsonl").read_text().splitlines()
+        if json.loads(line)["split"] == "test"
+    ]
+    info = {
+        "run": run.name,
+        "commit": config.get("commit"),
+        "base_model": config.get("base_model"),
+        "test_acc@1": metrics["test"]["acc@1"],
+        "query_prefix": D.QUERY_PREFIX,
+        "query_max_words": D.QUERY_MAX_WORDS,
+        "reader_share": args.reader_share,
+        "margin_cutoff": round(float(np.quantile(margins, args.reader_share)), 4),
+    }
+    print(json.dumps(export(run / "model", Path(args.out), texts, info), indent=1))
 
 
 def cmd_report(args):
@@ -218,11 +279,15 @@ def main(argv=None):
     t.add_argument("--name")
     t.add_argument("--group")
     t.add_argument("--tag", action="append", default=[])
+    e = sub.add_parser("export", help="ONNX folder for the API, checked against the trained model")
+    e.add_argument("--run", default="out/in")
+    e.add_argument("--out", default="out/in/onnx")
+    e.add_argument("--reader-share", type=float, default=0.2, help="share of passages flagged unsure")
     r = sub.add_parser("report")
     r.add_argument("--runs", nargs="+", required=True)
     r.add_argument("--out", default="out/report")
     args = ap.parse_args(argv)
-    {"baseline": cmd_baseline, "train": cmd_train, "report": cmd_report}[args.cmd](args)
+    {"baseline": cmd_baseline, "train": cmd_train, "export": cmd_export, "report": cmd_report}[args.cmd](args)
 
 
 if __name__ == "__main__":

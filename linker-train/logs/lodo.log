@@ -56,3 +56,6 @@ wandb: 🚀 View run at https://forge.coreweave.com/wandb/aidaneichman-harvard-u
 Loading weights:   0%|          | 0/199 [00:00<?, ?it/s]Loading weights: 100%|██████████| 199/199 [00:00<00:00, 7742.88it/s]
 epoch 0  val acc@1 0.485  acc@5 0.836
 epoch 1  loss 1.8617  val acc@1 0.658  acc@5 0.927  529.5s
+epoch 2  loss 1.1124  val acc@1 0.658  acc@5 0.938  564.8s
+/Users/aidane/.local/share/uv/python/cpython-3.12.13-macos-aarch64-none/lib/python3.12/multiprocessing/resource_tracker.py:279: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '
