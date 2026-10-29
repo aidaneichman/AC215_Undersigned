@@ -5,6 +5,7 @@
     python src/main.py train --mode lodo              # one model per held-out docket
     python src/main.py report --runs out/in out/lodo  # tables against every saved method
     python src/main.py export --run out/in            # ONNX folder the API serves
+    python src/main.py promote --run out/in --serve DIR  # gate, then export to DIR if it passes
 
 Data comes from DATA_ROOT (default ../data/linking; on Vertex AI a gs:// path, read through the
 /gcs/ mount). Each run writes OUT_DIR/<name>/: config.json, history.json, predictions.jsonl,
@@ -257,6 +258,27 @@ def cmd_export(args):
     print(json.dumps(export(run / "model", Path(args.out), texts, info), indent=1))
 
 
+def cmd_promote(args):
+    """Gate a run against hybrid search and the served model; export it to --serve if it passes."""
+    import shutil
+
+    from linker.promote import decide
+
+    run, serve = Path(args.run), Path(args.serve)
+    decision = decide(data_root(args.data), run, serve if serve.exists() else None)
+    print(json.dumps(decision, indent=1))
+    (run / "promotion.json").write_text(json.dumps(decision, indent=1))
+    if not decision["promote"]:
+        return
+    staged = run / "onnx"
+    args.out = str(staged)
+    cmd_export(args)
+    if serve.exists():
+        shutil.rmtree(serve)
+    shutil.copytree(staged, serve)
+    print(f"promoted {run.name} to {serve}")
+
+
 def cmd_report(args):
     from linker.report import report
 
@@ -283,11 +305,21 @@ def main(argv=None):
     e.add_argument("--run", default="out/in")
     e.add_argument("--out", default="out/in/onnx")
     e.add_argument("--reader-share", type=float, default=0.2, help="share of passages flagged unsure")
+    pr = sub.add_parser("promote", help="gate a run, and export it to the serving folder if it passes")
+    pr.add_argument("--run", required=True)
+    pr.add_argument("--serve", required=True, help="the folder the API's deploy reads, e.g. a /gcs/ path")
+    pr.add_argument("--reader-share", type=float, default=0.2)
     r = sub.add_parser("report")
     r.add_argument("--runs", nargs="+", required=True)
     r.add_argument("--out", default="out/report")
     args = ap.parse_args(argv)
-    {"baseline": cmd_baseline, "train": cmd_train, "export": cmd_export, "report": cmd_report}[args.cmd](args)
+    {
+        "baseline": cmd_baseline,
+        "train": cmd_train,
+        "export": cmd_export,
+        "promote": cmd_promote,
+        "report": cmd_report,
+    }[args.cmd](args)
 
 
 if __name__ == "__main__":

@@ -17,20 +17,14 @@ PROJECT="${GCP_PROJECT:-ac215-undersigned}"
 REGION="${REGION:-us-central1}"
 BUCKET="${BUCKET:-ac215-undersigned-data}"
 GPU="${GPU:-NVIDIA_TESLA_T4}"
-REPO="${REGION}-docker.pkg.dev/${PROJECT}/undersigned"
 COMMIT="$(git rev-parse --short HEAD)"
-IMAGE="${REPO}/linker-train:${COMMIT}"
 RUN="${MODE}-$(date +%m%d-%H%M)"
 
 if [ -z "${WANDB_API_KEY:-}" ] && [ -f ../.env ]; then
   WANDB_API_KEY="$(grep -E '^WANDB_API_KEY=' ../.env | cut -d= -f2- | tr -d '"')"
 fi
 
-gcloud artifacts repositories describe undersigned --location "$REGION" --project "$PROJECT" >/dev/null 2>&1 \
-  || gcloud artifacts repositories create undersigned --repository-format docker --location "$REGION" --project "$PROJECT"
-if ! gcloud artifacts docker images describe "$IMAGE" >/dev/null 2>&1; then
-  gcloud builds submit --project "$PROJECT" --region "$REGION" --tag "$IMAGE" --timeout 40m --machine-type e2-highcpu-8 .
-fi
+IMAGE="$(vertex/build.sh)"
 
 JOB="$(mktemp)"
 sed -e "s|IMAGE|${IMAGE}|" -e "s|MODE|${MODE}|" -e "s|RUN|${RUN}|g" -e "s|BUCKET|${BUCKET}|g" \

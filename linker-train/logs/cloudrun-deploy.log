@@ -1,0 +1,7 @@
+At file://linker-train/out/in/onnx/**, worker process 81327 thread 8434474368 listed 5...
+Copying file://linker-train/out/in/onnx/config.json to gs://ac215-undersigned-data/serving/linker/config.json
+Copying file://linker-train/out/in/onnx/linker.json to gs://ac215-undersigned-data/serving/linker/linker.json
+  
+Copying file://linker-train/out/in/onnx/model.onnx to gs://ac215-undersigned-data/serving/linker/model.onnx
+Copying file://linker-train/out/in/onnx/tokenizer.json to gs://ac215-undersigned-data/serving/linker/tokenizer.json
+Copying file://linker-train/out/in/onnx/tokenizer_config.json to gs://ac215-undersigned-data/serving/linker/tokenizer_config.json
