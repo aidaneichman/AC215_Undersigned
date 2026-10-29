@@ -7,8 +7,8 @@
 
 Data comes from DATA_ROOT (default ../data/linking, or /app/data/linking in the image, or a gs://
 path on Vertex AI). Each run writes OUT_DIR/<name>/: config.json, history.json, predictions.jsonl,
-metrics.json and model/ (only for --mode in, the model that can be promoted). Runs log to W&B when
-WANDB_API_KEY is set.
+metrics.json and model/ (only for --mode in, the model that can be promoted). Runs log to W&B after
+`uv run wandb login` (or with WANDB_API_KEY set).
 """
 
 from __future__ import annotations
@@ -33,6 +33,8 @@ from linker.train import TrainConfig, config_dict, device, fit
 
 HERE = Path(__file__).resolve().parent
 load_dotenv(HERE.parent.parent / ".env")
+if not os.environ.get("WANDB_API_KEY"):
+    os.environ.pop("WANDB_API_KEY", None)  # an empty line in .env would hide a `wandb login`
 
 
 def data_root(arg: str | None) -> Path:
@@ -68,9 +70,13 @@ def git_commit() -> str | None:
 
 
 def wandb_run(name: str, cfg: dict, group: str, tags: list[str]):
-    if not os.environ.get("WANDB_API_KEY") or os.environ.get("WANDB_DISABLED"):
+    if os.environ.get("WANDB_DISABLED"):
         return None
     import wandb
+
+    if not (os.environ.get("WANDB_API_KEY") or wandb.Api().api_key):  # env, or a `wandb login`
+        print("W&B: no key, so this run is not tracked. Run `uv run wandb login` first.")
+        return None
 
     return wandb.init(project=os.environ.get("WANDB_PROJECT", "undersigned-linker"), name=name,
                       group=group, config=cfg, tags=tags, reinit="finish_previous")
