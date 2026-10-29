@@ -24,6 +24,7 @@ def test_health_reports_the_passages_the_api_can_search(store):
         "status": "ok",
         "passages": 3,
         "dockets": [TRANSFER_DOCKET, DEV_DOCKET],
+        "linker": None,
     }
 
 
