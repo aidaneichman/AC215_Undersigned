@@ -30,7 +30,7 @@ The model is a contrastive fine-tune of `BAAI/bge-small-en-v1.5`, the encoder ru
 
 ### Results on the frozen test set
 
-All numbers from `python src/main.py report` in `linker-train/`, on passages no training comment shares text with. Intervals resample comments. Full tables: [`docs/evidence/linker-train/report.md`](docs/evidence/linker-train/report.md).
+All numbers from `python src/main.py report` in `linker-train/`, on passages no training comment shares text with. Intervals resample comments. Full tables: [`docs/evidence/linker-train/report.md`](docs/evidence/linker-train/report.md). Plain-language summary: [`docs/linker-results.md`](docs/linker-results.md).
 
 | Method | Top-1, 490 cited passages | Top-1, 232 passages the LLMs answered | $ per 1,000 passages |
 |---|---|---|---|
