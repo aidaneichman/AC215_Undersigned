@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Build the training image, push it to Artifact Registry and start one Vertex AI custom job on a T4.
+# Build the training image in Cloud Build, push it to Artifact Registry and start one Vertex AI
+# custom job on a T4. Nothing is built on the laptop.
 #
 #   vertex/submit.sh in                 # train on every docket's training comments
 #   vertex/submit.sh lodo               # one model per held-out docket
 #
-# Needs: gcloud logged in (gcloud auth login), Docker, and the frozen set in the bucket
+# Needs: gcloud logged in (gcloud auth login) on the ac215-undersigned project, and the frozen set in the bucket
 # (dvc push, or gsutil -m cp -r data/linking gs://ac215-undersigned-data/linking).
 # The W&B key is read from your environment or ../.env and passed to the job as an env var.
 set -euo pipefail
@@ -25,13 +26,14 @@ fi
 
 gcloud artifacts repositories describe undersigned --location "$REGION" --project "$PROJECT" >/dev/null 2>&1 \
   || gcloud artifacts repositories create undersigned --repository-format docker --location "$REGION" --project "$PROJECT"
-gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
-docker build --platform linux/amd64 -t "$IMAGE" .
-docker push "$IMAGE"
+if ! gcloud artifacts docker images describe "$IMAGE" >/dev/null 2>&1; then
+  gcloud builds submit --project "$PROJECT" --region "$REGION" --tag "$IMAGE" --timeout 40m --machine-type e2-highcpu-8 .
+fi
 
+JOB="$(mktemp)"
 sed -e "s|IMAGE|${IMAGE}|" -e "s|MODE|${MODE}|" -e "s|RUN|${RUN}|g" -e "s|BUCKET|${BUCKET}|g" \
-    -e "s|COMMIT|${COMMIT}|" -e "s|WANDB_KEY|${WANDB_API_KEY:-}|" vertex/job.yaml > /tmp/linker-job.yaml
+    -e "s|COMMIT|${COMMIT}|" -e "s|WANDB_KEY|${WANDB_API_KEY:-}|" vertex/job.yaml > "$JOB"
 gcloud ai custom-jobs create --project "$PROJECT" --region "$REGION" \
-  --display-name "linker-${RUN}" --config /tmp/linker-job.yaml
-rm -f /tmp/linker-job.yaml
+  --display-name "linker-${RUN}" --config "$JOB"
+rm -f "$JOB"
 echo "Output: gs://${BUCKET}/linker-runs/${RUN}/"
