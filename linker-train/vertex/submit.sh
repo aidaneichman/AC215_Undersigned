@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Build the training image, push it to Artifact Registry and start one Vertex AI custom job on a T4.
+#
+#   vertex/submit.sh in                 # train on every docket's training comments
+#   vertex/submit.sh lodo               # one model per held-out docket
+#
+# Needs: gcloud logged in (gcloud auth login), Docker, and the frozen set in the bucket
+# (dvc push, or gsutil -m cp -r data/linking gs://ac215-undersigned-data/linking).
+# The W&B key is read from your environment or ../.env and passed to the job as an env var.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+MODE="${1:-in}"
+PROJECT="${GCP_PROJECT:-ac215-undersigned}"
+REGION="${REGION:-us-central1}"
+BUCKET="${BUCKET:-ac215-undersigned-data}"
+REPO="${REGION}-docker.pkg.dev/${PROJECT}/undersigned"
+COMMIT="$(git rev-parse --short HEAD)"
+IMAGE="${REPO}/linker-train:${COMMIT}"
+RUN="${MODE}-$(date +%m%d-%H%M)"
+
+if [ -z "${WANDB_API_KEY:-}" ] && [ -f ../.env ]; then
+  WANDB_API_KEY="$(grep -E '^WANDB_API_KEY=' ../.env | cut -d= -f2- | tr -d '"')"
+fi
+
+gcloud artifacts repositories describe undersigned --location "$REGION" --project "$PROJECT" >/dev/null 2>&1 \
+  || gcloud artifacts repositories create undersigned --repository-format docker --location "$REGION" --project "$PROJECT"
+gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+docker build --platform linux/amd64 -t "$IMAGE" .
+docker push "$IMAGE"
+
+sed -e "s|IMAGE|${IMAGE}|" -e "s|MODE|${MODE}|" -e "s|RUN|${RUN}|g" -e "s|BUCKET|${BUCKET}|g" \
+    -e "s|COMMIT|${COMMIT}|" -e "s|WANDB_KEY|${WANDB_API_KEY:-}|" vertex/job.yaml > /tmp/linker-job.yaml
+gcloud ai custom-jobs create --project "$PROJECT" --region "$REGION" \
+  --display-name "linker-${RUN}" --config /tmp/linker-job.yaml
+rm -f /tmp/linker-job.yaml
+echo "Output: gs://${BUCKET}/linker-runs/${RUN}/"

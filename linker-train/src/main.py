@@ -5,8 +5,8 @@
     python src/main.py train --mode lodo              # one model per held-out docket
     python src/main.py report --runs out/in out/lodo  # tables against every saved method
 
-Data comes from DATA_ROOT (default ../data/linking, or /app/data/linking in the image, or a gs://
-path on Vertex AI). Each run writes OUT_DIR/<name>/: config.json, history.json, predictions.jsonl,
+Data comes from DATA_ROOT (default ../data/linking; on Vertex AI a gs:// path, read through the
+/gcs/ mount). Each run writes OUT_DIR/<name>/: config.json, history.json, predictions.jsonl,
 metrics.json and model/ (only for --mode in, the model that can be promoted). Runs log to W&B after
 `uv run wandb login` (or with WANDB_API_KEY set).
 """
@@ -38,12 +38,10 @@ if not os.environ.get("WANDB_API_KEY"):
 
 
 def data_root(arg: str | None) -> Path:
+    """On Vertex AI the bucket is mounted at /gcs/<bucket>/, so a gs:// path is read as that folder."""
     root = arg or os.environ.get("DATA_ROOT") or str(HERE.parent.parent / "data" / "linking")
     if root.startswith("gs://"):
-        local = Path("/tmp/linking")
-        subprocess.run(["gsutil", "-m", "-q", "cp", "-r", root.rstrip("/") + "/*", str(local)],
-                       check=True)
-        return local
+        root = "/gcs/" + root[len("gs://") :]
     return Path(root)
 
 

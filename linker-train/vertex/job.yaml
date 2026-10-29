@@ -1,0 +1,17 @@
+# Vertex AI custom job. vertex/submit.sh fills in the capitalised placeholders.
+workerPoolSpecs:
+  - machineSpec:
+      machineType: n1-standard-8
+      acceleratorType: NVIDIA_TESLA_T4
+      acceleratorCount: 1
+    replicaCount: 1
+    containerSpec:
+      imageUri: IMAGE
+      args: ["train", "--mode", "MODE", "--out", "/gcs/BUCKET/linker-runs/RUN", "--name", "RUN", "--tag", "vertex"]
+      env:
+        - name: DATA_ROOT
+          value: gs://BUCKET/linking
+        - name: GIT_COMMIT
+          value: COMMIT
+        - name: WANDB_API_KEY
+          value: WANDB_KEY
