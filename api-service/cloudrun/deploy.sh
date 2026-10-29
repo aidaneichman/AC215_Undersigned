@@ -36,11 +36,11 @@ cp api-service/cloudrun/Dockerfile api-service/pyproject.toml api-service/uv.loc
 cp -r api-service/src "$BUILD/src"
 mkdir -p "$BUILD/lib"
 cp -r rule-passages/src/rule_passages "$BUILD/lib/rule_passages"
-gcloud storage cp --recursive "gs://${BUCKET}/serving/linker" "$BUILD/"
-gcloud storage cp --recursive "gs://${BUCKET}/serving/index" "$BUILD/"
 find "$BUILD" -name __pycache__ -prune -exec rm -rf {} +
 
-gcloud builds submit "$BUILD" --project "$PROJECT" --region "$REGION" --tag "$IMAGE" --timeout 30m
+cp api-service/cloudrun/cloudbuild.yaml "$BUILD/"
+gcloud builds submit "$BUILD" --project "$PROJECT" --region "$REGION" --config "$BUILD/cloudbuild.yaml" \
+  --substitutions "_BUCKET=${BUCKET},_IMAGE=${IMAGE}"
 gcloud run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" --image "$IMAGE" \
   "$([ "${PUBLIC:-0}" = 1 ] && echo --allow-unauthenticated || echo --no-allow-unauthenticated)" --memory 2Gi --cpu 2 --min-instances 0 --max-instances 2 \
   --concurrency 8 --timeout 60 --set-env-vars "GIT_COMMIT=${COMMIT}" --quiet
