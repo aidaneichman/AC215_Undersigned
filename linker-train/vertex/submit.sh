@@ -4,7 +4,7 @@
 #
 #   vertex/submit.sh in                 # train on every docket's training comments
 #   vertex/submit.sh lodo               # one model per held-out docket
-#   GPU=none vertex/submit.sh in        # CPU machine, for a project with no GPU quota yet
+#   GPU=none vertex/submit.sh in        # CPU machine (MACHINE, default e2-standard-16), no GPU quota needed
 #
 # Needs: gcloud logged in (gcloud auth login) on the ac215-undersigned project, and the frozen set in the bucket
 # (dvc push, or gsutil -m cp -r data/linking gs://ac215-undersigned-data/linking).
@@ -30,7 +30,7 @@ JOB="$(mktemp)"
 sed -e "s|IMAGE|${IMAGE}|" -e "s|MODE|${MODE}|" -e "s|RUN|${RUN}|g" -e "s|BUCKET|${BUCKET}|g" \
     -e "s|COMMIT|${COMMIT}|" -e "s|WANDB_KEY|${WANDB_API_KEY:-}|" vertex/job.yaml > "$JOB"
 if [ "$GPU" = none ]; then
-  sed -i.bak -e '/accelerator/d' -e 's|machineType: .*|machineType: n1-highcpu-16|' "$JOB" && rm -f "$JOB.bak"
+  sed -i.bak -e '/accelerator/d' -e "s|machineType: .*|machineType: ${MACHINE:-e2-standard-16}|" "$JOB" && rm -f "$JOB.bak"
 else
   sed -i.bak "s|acceleratorType: .*|acceleratorType: ${GPU}|" "$JOB" && rm -f "$JOB.bak"
 fi
