@@ -46,9 +46,24 @@ tr.hi td{background:#fff8e1}
 <span class="lab">If she says "update me"</span>
 <ol>
 <li><b>The MS3 stack is built and live.</b> The model trains on Vertex, every run is tracked in W&amp;B, a Vertex pipeline only promotes a model that beats the one being served, and it's serving on Cloud Run with API tests in CI.</li>
-<li><b>The model ties Haiku for free and gets near Sonnet cheaply.</b> 69.8% vs Haiku's 69.0%. Sending only its least-sure passages to Sonnet gets 95% of Sonnet's accuracy at an eighth of the cost ($2.43 vs $19.58 per 1,000 passages).</li>
-<li><b>It works on rules it has never seen.</b> 50% → 67% on a held-out rule; Livia is running the other five this week. Left for MS3: wiring the Sonnet call into the API, screenshots, slides.</li>
+<li><b>The model ties Haiku for free, and its top 5 is as good as Sonnet's.</b> Its first pick is right 69.8% of the time (Haiku 69.0%, Sonnet 75.4%), and the model we serve has the right section in its top 5 93.1% of the time, the same as Sonnet. Sending only its least-sure passages to Sonnet gets 95% of Sonnet's accuracy at an eighth of the cost.</li>
+<li><b>It works on a rule it was never trained on.</b> Trained with zero letters about the ED rule, it got 50%. Adding ED's own preamble to training (no labels needed) lifted it to 67%, close to the 73% it gets when it has trained on ED letters. Livia is running the other five rules this week.</li>
+<li><b>Next: beat Sonnet on the first pick.</b> The right answer is already in our top 3 85% of the time, so the job is choosing among 3, not 30. Ideas below (reranker, Sonnet choosing from our top 5, using the whole letter). Also left for MS3: Sonnet call in the API, screenshots, slides.</li>
 </ol>
+</div>
+
+<div class="box" style="border-color:var(--b);font-size:8.4pt;line-height:1.32;margin-bottom:4px">
+<span class="lab" style="color:var(--b)">What the accuracy numbers mean</span>
+Each passage is ranked against every section of its rule (11 to 39 sections). <b>Top-1</b> = our first pick is the section the commenter cited. <b>Top-3 / top-5</b> = the cited section is somewhere in our first 3 / 5.
+<table>
+<tr><th></th><th>Top-1</th><th>Top-3</th><th>Top-5</th></tr>
+<tr><td>Our model, all 490 test passages</td><td class="n">66.7%</td><td class="n">85.1%</td><td class="n">90.8%</td></tr>
+<tr class="hi"><td>Our model, the 232 Sonnet also answered</td><td class="n">69.8%</td><td class="n"></td><td class="n">92.2%</td></tr>
+<tr class="hi"><td>Served model (no extra signals), same 232</td><td class="n">68.5%</td><td class="n"></td><td class="n">93.1%</td></tr>
+<tr><td>Sonnet, same 232</td><td class="n">75.4%</td><td class="n"></td><td class="n">93.1%</td></tr>
+<tr><td>Plain search (MS2), same 232</td><td class="n">53.4%</td><td class="n"></td><td class="n">84.9%</td></tr>
+</table>
+So the model finds the right neighbourhood as well as Sonnet does. The gap is only in picking the single best one, which is what the next steps target. The report only has top-5 on the 232 subset, hence the blanks.
 </div>
 
 <h2 style="margin-top:4px">How it's set up</h2>
@@ -150,9 +165,9 @@ We tie Haiku and are about 6 points behind Sonnet.</div>
 
 <h2><span class="n">4</span>Rules the model has never seen</h2>
 <div class="card">
-<div class="want"><span class="lab">We wanted</span>The model to work on a new rule out of the box, since every campaign is about a different rule.</div>
-<div class="tried"><span class="lab">We tried</span>Holding out one rule (ED) entirely, then adding the agency's preamble text to training so the model learns how agencies describe their own sections.</div>
-<div class="got"><span class="lab">Result</span>On the unseen rule: 50% before, 67% with the preamble. Plain search gets 57% there.</div>
+<div class="want"><span class="lab">We wanted</span>The model to work on a brand-new rule, since every campaign is about a different rule and nobody will have labelled letters for it.</div>
+<div class="tried"><span class="lab">We tried</span>Training a copy with every ED letter removed, then testing on ED's 100 test passages. Then the same, but adding ED's preamble (the agency's own explanation of each section, which every proposed rule ships with) to training.</div>
+<div class="got"><span class="lab">Result</span>No ED letters: 50% top-1. With ED's preamble: <b>67%</b> top-1, 87% top-3. With ED letters too: 73%. Plain search: 57%. So most of the gap closes with no labels at all.</div>
 </div>
 
 <h2><span class="n">5</span>Putting it in production</h2>
@@ -169,6 +184,16 @@ We tie Haiku and are about 6 points behind Sonnet.</div>
 <div class="got bad"><span class="lab">Result</span>Google blocked it because the project is on a free-trial billing account. It needs the billing owner to upgrade to paid. So far we've trained on CPU, which has been fine.</div>
 </div>
 
+<h2><span class="n">★</span>Next: ideas to beat Sonnet on the first pick</h2>
+<div class="box" style="border-color:var(--g)">
+<ul>
+<li><b>Rerank the top 3.</b> A second model reads the passage and each candidate section together, word by word, instead of comparing two vectors. Trained on the same free labels. It only has to choose among 3, and the answer is in there 85% of the time.</li>
+<li><b>Let Sonnet choose from our top 5, not the whole rule.</b> The answer is in our top 5 93% of the time. A 5-section prompt is far shorter (cheaper), and a narrowed choice could beat Sonnet reading all 11 to 39 sections.</li>
+<li><b>Use the whole letter.</b> Passages in one letter tend to argue about related sections. Ranking a letter's passages together, not one at a time, goes further than the letter-citation signal we already add.</li>
+<li><b>Measure against what's achievable.</b> Two of us agreed on only 70% of labels, so ~83% is the ceiling. Scoring against "any section a reader would accept" on a hand-checked set shows how close we really are.</li>
+</ul>
+</div>
+
 <h2><span class="n">7</span>Where it's still weak</h2>
 <div class="box">
 <ul>
@@ -182,7 +207,7 @@ We tie Haiku and are about 6 points behind Sonnet.</div>
 <h2><span class="n">8</span>Questions for Alyssa</h2>
 <div class="box ask">
 <ul>
-<li>Is CPU training on Vertex OK, or does the course have a billing account we should use for GPUs?</li>
+<li>Staff on Ed said GPUs need the billing account upgraded to paid. Is CPU training on Vertex enough for MS3, or should we upgrade?</li>
 <li>The Cloud Run service is private. Does it need to be public for grading, or is staff access enough?</li>
 <li>Is it fine to lead with the cascade as our main result, or should we lead with the plain model vs. Sonnet?</li>
 <li>Do you want unseen-rule tests on the other five rules too, or is one enough?</li>
