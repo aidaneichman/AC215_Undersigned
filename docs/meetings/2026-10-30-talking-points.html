@@ -5,7 +5,7 @@
 body{font:9.6pt/1.38 -apple-system,"Helvetica Neue",Arial,sans-serif;color:#1d1d1f;margin:0}
 h1{font-size:16pt;margin:0}
 .sub{color:#666;margin:2px 0 10px;font-size:9pt}
-h2{font-size:11.5pt;margin:12px 0 5px;color:var(--b);display:flex;align-items:center;gap:7px}
+h2{break-after:avoid;font-size:11.5pt;margin:12px 0 5px;color:var(--b);display:flex;align-items:center;gap:7px}
 h2 .n{background:var(--b);color:#fff;border-radius:50%;width:19px;height:19px;display:inline-flex;align-items:center;justify-content:center;font-size:9pt}
 .card{display:grid;grid-template-columns:1fr 1fr 1.15fr;gap:7px;break-inside:avoid}
 .card>div{border-radius:5px;padding:6px 9px}
@@ -25,28 +25,74 @@ tr.hi td{background:#fff8e1}
 .flow{display:flex;align-items:stretch;gap:4px;font-size:8.6pt}
 .flow div{flex:1;background:var(--bl);border:1px solid #c9d4e6;border-radius:5px;padding:4px 6px}
 .flow span{align-self:center;color:var(--b);font-weight:700}
+.sec{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;font-size:8.4pt;line-height:1.32}
+.sec>div{border-radius:5px;padding:5px 8px;break-inside:avoid}
+.sec ul{margin:1px 0 0 13px}.sec li{margin:1.5px 0}
+.s1{background:var(--bl);border-left:4px solid var(--b)}.s1 .lab{color:var(--b)}
+.s2{background:var(--ol);border-left:4px solid var(--o)}.s2 .lab{color:var(--o)}
+.s3{background:#f1ecf8;border-left:4px solid #6941c6}.s3 .lab{color:#6941c6}
+.s4{background:#fff8db;border-left:4px solid #a37b00}.s4 .lab{color:#8a6700}
+.s5{background:var(--gl);border-left:4px solid var(--g)}.s5 .lab{color:var(--g)}
 .small{font-size:8.5pt;color:#555}
 </style></head><body>
 
 <h1>Undersigned: talking points for Alyssa</h1>
 <div class="sub">Fri 30 Oct · MS3 due Thu 12 Nov · each item is what we wanted, what we tried, what happened</div>
 
-<h2 style="margin-top:4px">How the model works</h2>
+<h2 style="margin-top:4px">How it's set up</h2>
 <div class="flow">
 <div>Comment letter</div><span>→</span>
 <div>Split into passages, form-letter copies set aside</div><span>→</span>
 <div><b>Fine-tuned encoder</b> turns each passage into a vector</div><span>→</span>
 <div>Compared to every section of the rule (long sections cut into windows, best window counts)</div><span>→</span>
-<div>Sections ranked. Least sure 20% flagged, can go to Sonnet</div>
+<div>Sections ranked, with a margin. Small margin = flagged as unsure</div>
 </div>
-<table style="margin-top:5px">
-<tr><th style="width:17%">Model</th><td><code>BAAI/bge-small-en-v1.5</code>, the same encoder MS2 already served, fine-tuned contrastively. No new service, the tuned copy replaces the old one.</td></tr>
-<tr><th>Labels</th><td>Free. Take passages that cite a section, hide the citation, make the model recover the section. Plus the agency's preamble paragraphs, each tagged with the section it discusses. 6,066 training examples, 299 for validation, no hand labelling.</td></tr>
-<tr><th>Training</th><td>4 epochs, batch 32, 3 hard negatives per passage (the wrong sections the model currently ranks highest, re-picked every epoch), lr 3e-5, seed 13. Same seed and data gave identical test answers on the laptop and on Vertex.</td></tr>
-<tr><th>Where it runs</th><td>Vertex custom job (CPU, n2-standard-16), logged to W&amp;B. A Vertex pipeline does train → evaluate → promote, and only promotes if the new model beats plain search and the one being served.</td></tr>
-<tr><th>Serving</th><td>Exported to ONNX (no PyTorch in the API image). FastAPI <code>POST /link</code> on Cloud Run, 172 ms typical response, JSON request logs and a <code>/stats</code> page.</td></tr>
-<tr><th>Testing</th><td>Frozen set of 490 passages from 6 rules, none sharing text with training comments. Compared against plain search, Haiku and Sonnet on the same passages.</td></tr>
-</table>
+
+<div class="sec">
+<div class="s1"><span class="lab">The model, what kind of learning</span>
+<ul>
+<li><code>BAAI/bge-small-en-v1.5</code>, a small text encoder, the same one MS2 already served. We fine-tune it; the tuned copy replaces the old one, no new service.</li>
+<li><b>Supervised contrastive learning with labels we get for free.</b> Every example has a right answer (the section), so it isn't unsupervised. But no person labels anything: the labels come from the data itself, so it's closest to <b>self-supervised</b>.</li>
+<li>Contrastive: pull a passage's vector toward its section and push it away from wrong ones. The wrong ones are "hard negatives", the 3 wrong sections the model currently likes most, re-picked every epoch.</li>
+</ul></div>
+
+<div class="s1"><span class="lab">Where the labels come from</span>
+<ul>
+<li>Some commenters cite a section ("§ 106.44"). We hide the citation and make the model recover the section from what the passage argues.</li>
+<li>Plus the agency's preamble: each paragraph discussing a section becomes an example for that section, numbers hidden.</li>
+<li>6,066 training examples, 299 validation. Test is a frozen set of 490 passages from 6 rules, none sharing text with training letters.</li>
+</ul></div>
+
+<div class="s2"><span class="lab">"Unsure" and sending to Sonnet</span>
+<ul>
+<li>Each section gets a similarity score. <b>Margin = top score minus second score.</b> Tiny margin means two sections are nearly tied.</li>
+<li>Margin tracks correctness: biggest-margin fifth 96% right (Sonnet 87%), smallest-margin fifth 33% (Sonnet 67%).</li>
+<li><b>Cascade result is simulated:</b> Sonnet already answered these test passages in our 11 Oct test, with cost saved. We keep our answer when sure and swap in Sonnet's when unsure. Share sent is picked on half the comments, scored on the other half.</li>
+<li><b>Live API doesn't call Sonnet yet.</b> It returns the margin and a <code>needs_reader</code> flag (26% flagged on the LCRI check). Calling Sonnet on flagged ones is a small next step.</li>
+</ul></div>
+
+<div class="s3"><span class="lab">Vertex AI: training and pipeline</span>
+<ul>
+<li>Training is a Vertex custom job: image built in Cloud Build, reads data from the bucket, writes the run back. CPU (n2-standard-16), since GPUs are blocked on the free trial.</li>
+<li>Vertex pipeline: <b>train → evaluate → promote</b>. It only promotes if the new model beats plain search and the one being served. This one passed, +12.9 over search.</li>
+<li>Same seed and data gave identical answers on the laptop and on Vertex, all 490 test passages.</li>
+</ul></div>
+
+<div class="s4"><span class="lab">W&amp;B: what we track</span>
+<ul>
+<li>Every training run logs loss, learning rate and validation accuracy per epoch, plus a table of test predictions. Config and commit are saved with the run.</li>
+<li>Project <code>undersigned-linker</code> on the team's W&amp;B (CoreWeave host). Current model is run <code>ls2ekysw</code>, pipeline run <code>zyqws7hu</code>.</li>
+<li>It already caught a bug: validation sat flat at 73.9% for three epochs, which showed the learning-rate schedule hit zero halfway. Fixed, buggy run kept for comparison.</li>
+</ul></div>
+
+<div class="s5"><span class="lab">Cloud Run: how we serve it</span>
+<ul>
+<li>Service <code>undersigned-api</code> (FastAPI), us-central1, 2 CPU / 4 GB, scales 0 to 2 instances. Model exported to ONNX, so no PyTorch in the image.</li>
+<li>Deploy script builds in Cloud Build and bakes in the promoted model from the bucket. Live revision serves <code>in-pre</code>.</li>
+<li>Endpoints: <code>POST /link</code>, <code>/retrieve</code>, rule sections and passages, <code>/health</code>, <code>/stats</code>. JSON request logs. 172 ms typical response.</li>
+<li>Private right now: callers need a Google identity token. Making it public is a team decision.</li>
+</ul></div>
+</div>
 
 <div class="box" style="border-color:var(--g);background:var(--gl)">
 <span class="lab" style="color:var(--g)">Quick updates</span>
