@@ -1,82 +1,127 @@
 <!doctype html><html><head><meta charset="utf-8"><title>Undersigned · TF meeting 30 Oct</title>
 <style>
-@page{size:letter;margin:0.5in 0.55in}
-body{font:9.6pt/1.35 -apple-system,"Helvetica Neue",Arial,sans-serif;color:#1d1d1f;margin:0}
-h1{font-size:15pt;margin:0 0 2px}
-.sub{color:#666;margin-bottom:8px}
-h2{font-size:11pt;margin:12px 0 4px;padding-bottom:2px;border-bottom:1.5px solid #2b5797;color:#2b5797}
+@page{size:letter;margin:0.4in 0.5in}
+:root{--b:#2b5797;--bl:#eef2f8;--g:#1a7f37;--gl:#e9f6ec;--o:#b35900;--ol:#fff3e0;--r:#b42318}
+body{font:9.1pt/1.33 -apple-system,"Helvetica Neue",Arial,sans-serif;color:#1d1d1f;margin:0}
+h1{font-size:16pt;margin:0}
+.sub{color:#666;margin:1px 0 8px;font-size:8.8pt}
+h2{font-size:11.5pt;margin:9px 0 4px;color:var(--b);display:flex;align-items:center;gap:7px}
+h2 .n{background:var(--b);color:#fff;border-radius:50%;width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;font-size:9pt}
+h3{font-size:10pt;margin:8px 0 3px}
 table{border-collapse:collapse;width:100%;margin:2px 0 4px}
-th,td{border:1px solid #d0d0d0;padding:3px 6px;text-align:left;vertical-align:top}
-th{background:#eef2f8;font-weight:600}
+th,td{border:1px solid #d6d6d6;padding:2.5px 6px;text-align:left;vertical-align:top}
+th{background:var(--bl);font-weight:600}
 td.n{text-align:right;white-space:nowrap}
-tr.hi td{background:#fff7e0;font-weight:600}
-ul{margin:2px 0 4px 16px;padding:0} li{margin:1px 0}
-.box{border:1.5px solid #2b5797;background:#f4f7fc;padding:6px 10px;border-radius:4px}
-.ok{color:#1a7f37;font-weight:600}.todo{color:#b35900;font-weight:600}
-code{font:8.6pt Menlo,monospace;background:#f2f2f2;padding:0 2px}
-.small{font-size:8.6pt;color:#555}
-ol{margin:2px 0 4px 18px;padding:0} ol li{margin:2px 0}
+tr.hi td{background:#fff8e1}
+ul{margin:2px 0 3px 15px;padding:0} li{margin:1.5px 0}
+ol{margin:2px 0 3px 17px;padding:0} ol li{margin:3px 0}
+.row{display:flex;gap:10px}.row>div{flex:1}
+.goal{border-left:4px solid var(--b);background:var(--bl);padding:6px 10px;border-radius:0 4px 4px 0}
+.talk{border:1.5px solid var(--g);background:var(--gl);padding:6px 10px;border-radius:5px}
+.talk b.t{color:var(--g)}
+.pill{display:inline-block;padding:0 6px;border-radius:9px;font-size:8.2pt;font-weight:600;white-space:nowrap}
+.done{background:var(--gl);color:var(--g)}.part{background:var(--ol);color:var(--o)}.todo{background:#fde8e7;color:var(--r)}
+.met{color:var(--g);font-weight:600}
+code{font:8.3pt Menlo,monospace;background:#f1f1f1;padding:0 2px;border-radius:2px}
+.small{font-size:8.4pt;color:#555}
+.pb{page-break-before:always}
+td.grp{background:#f6f6f6;font-weight:600}
 </style></head><body>
-<h1>Undersigned · TF meeting with Alyssa · Fri 30 Oct</h1>
-<div class="sub">MS3 due Thu 12 Nov, 10:00 PM ET (course site), branch <code>milestone3</code>. Numbers: <code>docs/linker-results.md</code> and <code>docs/evidence/linker-train/</code>.</div>
 
-<div class="box"><b>Headline.</b> The linker ranks a rule's sections for a comment passage.
+<h1>Undersigned · TF meeting with Alyssa</h1>
+<div class="sub">Fri 30 Oct · MS3 due Thu 12 Nov, 10:00 PM ET, <code>milestone3</code> branch · every number from <code>docs/linker-results.md</code> and <code>docs/evidence/</code></div>
+
+<h2><span class="n">1</span>The goal</h2>
+<div class="goal">
+Undersigned shows <b>who is behind a public comment campaign and what they argue about</b>. The hard part is linking each comment passage to the section of the rule it argues about. Only <b>3.7%</b> of comments cite a section number, so MS2 could only count those.
+<br><b>MS3's job:</b> a trained linker for the other 96%, trained and tracked in the cloud, behind a deployed, monitored API.
+</div>
+<div class="small" style="margin-top:4px">The trick: the commenters who <i>do</i> cite give free labels. Hide the citation, and the model has to recover the section from the argument alone. No hand labelling.</div>
+
+<h2><span class="n">2</span>Where we are against our own targets</h2>
+<table>
+<tr><th style="width:24%">Target (set in MS2)</th><th style="width:22%">Goal</th><th>Now</th><th style="width:11%"></th></tr>
+<tr><td>Linking accuracy (right section first)</td><td>≥ 69%, aim 75%</td><td><b>69.8%</b> on the 232 passages the LLMs also answered; 66.7% on all 490</td><td><span class="met">minimum met</span></td></tr>
+<tr><td>Cost of reading at scale</td><td>≤ $5 per 1,000 passages, keeping ≥ 94% of the large model's accuracy</td><td>Cascade: <b>72.0% at $2.43</b>, 95% of Sonnet's accuracy</td><td><span class="met">met</span></td></tr>
+<tr><td>Works on uncited passages</td><td>the 96% that cite nothing</td><td>90.0% on 40 hand-labelled uncited passages; Sonnet 87.5%</td><td><span class="met">on track</span></td></tr>
+<tr><td>Serving cost per request</td><td>no LLM call at request time</td><td>ONNX encoder on Cloud Run, 172 ms median</td><td><span class="met">met</span></td></tr>
+</table>
+<div class="small">Context for any accuracy number: two of us labelled the same 30 passages independently and agreed on 21 (70%, interval 51–85%). About 17% of citation labels can't be recovered from the passage at all, so ~83% is a ceiling for any method. Our right answer is in the top 3 for 82.7%.</div>
+
+<h2><span class="n">3</span>Us vs Sonnet: the story to tell</h2>
+<div class="row">
+<div>
+<table>
+<tr><th>232 test passages</th><th>Top-1</th><th>$ / 1,000</th></tr>
+<tr><td>Untuned encoder (MS2)</td><td class="n">44.8%</td><td class="n">0</td></tr>
+<tr><td>Hybrid search</td><td class="n">53.4%</td><td class="n">0</td></tr>
+<tr class="hi"><td><b>Ours</b> (fine-tuned bge-small, 33M params)</td><td class="n"><b>69.8%</b></td><td class="n"><b>0</b></td></tr>
+<tr><td>Haiku</td><td class="n">69.0%</td><td class="n">1.29</td></tr>
+<tr><td>Sonnet</td><td class="n">75.4%</td><td class="n">19.58</td></tr>
+<tr class="hi"><td><b>Ours, Sonnet on the least sure only</b></td><td class="n"><b>72.0%</b></td><td class="n"><b>2.43</b></td></tr>
+</table>
+<div class="small">Paired difference, ours − Sonnet: −5.6 (−11.9 to +0.5). Not significant, but Sonnet's estimate is higher. Ours − Haiku: +0.9.</div>
+</div>
+<div class="talk" style="flex:1.05">
+<b class="t">Why this is a strength, not a loss</b>
 <ul>
-<li><b>New rule, zero labels:</b> trained without any Title IX (ED) letters, only the rule's own preamble: <b>67% on ED, up from 50%</b> (+17, interval +7 to +26). Hybrid search gets 57%.</li>
-<li><b>Known rules:</b> 66.7% on 490 test passages, against 43.5% for the untuned MS2 model and 52.6% for hybrid search. Level with Haiku; Sonnet still ahead by 5.6 (−11.9 to +0.5).</li>
-<li><b>Cascade:</b> our model first, Sonnet only on the least sure: 70.7% top-1 at <b>$1.33 per 1,000 passages</b>, 94% of Sonnet's accuracy at 7% of its cost.</li>
-</ul></div>
+<li><b>Scale:</b> the seven test dockets hold 721,203 passages. Sonnet on all of them: <b>$14,121</b>. Ours: $0 per passage, plus Sonnet on the least sure share.</li>
+<li><b>We know when we're unsure.</b> On our surest fifth we <i>beat</i> Sonnet, 96% to 87%. On our least sure fifth Sonnet wins, 67% to 33%. The confidence margin is the routing signal, which is why the cascade works.</li>
+<li><b>New rules with zero labels:</b> trained with no Title IX letters at all, only the rule's own preamble, we get <b>67% on Title IX, up from 50%</b> (+17, interval +7 to +26). Hybrid search gets 57%.</li>
+<li><b>Same size, same latency as MS2.</b> No new service. The tuned model replaced the untuned one in place.</li>
+</ul>
+<b>One-liner:</b> <i>"Haiku-level accuracy for free, 95% of Sonnet at an eighth of the cost, and it works on a rule nobody labelled."</i>
+</div>
+</div>
 
-<h2>Results, frozen test set (11 Oct, held-out comments)</h2>
+<h3>Where it fails (say it before she asks)</h3>
 <table>
-<tr><th>Method</th><th>Top-1, 490 passages</th><th>Top-1, 232 the LLMs answered</th><th>$ / 1,000</th></tr>
-<tr><td>bge-small, untuned (MS2)</td><td class="n">43.5%</td><td class="n">44.8%</td><td class="n">0</td></tr>
-<tr><td>Hybrid search (BM25 + bge-small)</td><td class="n">52.6%</td><td class="n">53.4%</td><td class="n">0</td></tr>
-<tr><td>Fine-tuned bge-small (served until today)</td><td class="n">64.9%</td><td class="n">67.2%</td><td class="n">0</td></tr>
-<tr class="hi"><td>+ preamble training + preamble/letter scores (new)</td><td class="n">66.7% (62.0–71.2)</td><td class="n">69.8%</td><td class="n">0</td></tr>
-<tr><td>Haiku / Sonnet</td><td class="n"></td><td class="n">69.0% / 75.4%</td><td class="n">1.29 / 19.58</td></tr>
-<tr class="hi"><td>Cascade: ours, then Sonnet on the least sure</td><td class="n"></td><td class="n">70.7%</td><td class="n">1.33</td></tr>
-</table>
-<div class="small">Uncited passages (n=40, hand-labelled): 90.0%, Sonnet 87.5%. Label ceiling about 83% (17% of citations can't be recovered from the passage). Right section in our top 3: 82.7%.</div>
-
-<h2>Where it fails</h2>
-<table>
-<tr><th>Case</th><th>What we see</th></tr>
-<tr><td>Small dockets</td><td>MSHA 60%, lead and copper 52.5%, Clean Power Plan 47%: fewest training letters, shortest preambles</td></tr>
-<tr><td>Close calls</td><td>Neighbouring or cross-referenced sections. Sonnet wins on one deciding word ("workers" vs "students"). These get flagged <code>needs_reader</code></td></tr>
-<tr><td>Transfer evidence</td><td>Only 1 of 6 rules held out so far (ED). The other five are still to run</td></tr>
+<tr><td style="width:22%"><b>Small dockets</b></td><td>MSHA 60%, lead and copper 52.5%, Clean Power Plan 47%: fewest citing letters, shortest preambles</td></tr>
+<tr><td><b>Neighbouring sections</b></td><td>Errors are mostly adjacent or cross-referenced sections. Sonnet wins on one deciding word ("workers" vs "students"). These get flagged <code>needs_reader</code></td></tr>
+<tr><td><b>Transfer, n=1</b></td><td>The +17 is one held-out rule (ED). Five more still to run</td></tr>
 </table>
 
-<h2>MS3 checklist</h2>
+<h2 class="pb"><span class="n">4</span>MS3 objectives: on track</h2>
 <table>
-<tr><th>Requirement</th><th>Status</th><th>Where</th></tr>
-<tr><td>W&amp;B tracking</td><td class="ok">done</td><td>project <code>undersigned-linker</code>; <span class="todo">screenshot still needed</span></td></tr>
-<tr><td>Vertex AI training run</td><td class="ok">done</td><td>custom jobs, CPU (n2-standard-16, 4 h); <code>linker-train/vertex/</code></td></tr>
-<tr><td>Cloud Run deployment</td><td class="ok">done, private</td><td><code>undersigned-api</code>; redeploy <code>api-service/cloudrun/deploy.sh</code>; new model deployed tonight</td></tr>
-<tr><td>Vertex pipeline</td><td class="ok">done</td><td>train → evaluate → gate → promote; first run reproduced the laptop model on all 490</td></tr>
-<tr><td>Monitoring</td><td class="ok">done</td><td>one JSON log line per request in Cloud Logging, <code>GET /stats</code> latency percentiles</td></tr>
-<tr><td>API documented and tested</td><td class="ok">done</td><td>README "The API"; <code>api-service/tests/</code> (6 files)</td></tr>
-<tr><td>Evidence screenshots</td><td class="todo">to do</td><td>W&amp;B run and a <code>curl</code> to Cloud Run (we have text logs, not screenshots)</td></tr>
-<tr><td>Multi-GPU (if applicable)</td><td class="todo">pending</td><td>T4 training quota was 0; requested 2 in us-central1 on 29 Oct. All runs so far on CPU</td></tr>
+<tr><th style="width:23%">Objective (course spec)</th><th style="width:9%">Status</th><th>What we have</th><th style="width:22%">Where to point</th></tr>
+<tr><td colspan="4" class="grp">1 · Advanced training workflows</td></tr>
+<tr><td>Experiment tracking (W&amp;B)</td><td><span class="pill done">done</span></td><td>Every run logs loss, learning rate, val accuracy per epoch and a table of test predictions. Project <code>undersigned-linker</code></td><td>W&amp;B runs <code>ls2ekysw</code> (served model), <code>zyqws7hu</code></td></tr>
+<tr><td>Serverless training on Vertex AI, logged and reproducible</td><td><span class="pill done">done</span></td><td>Vertex custom jobs for the served model and the transfer test. The Vertex run matched the laptop run on <b>490 of 490</b> test passages: reproducible across hardware</td><td><code>linker-train/vertex/</code>: <code>submit.sh</code>, <code>job.yaml</code></td></tr>
+<tr><td>Multi-GPU (if applicable)</td><td><span class="pill part">pending</span></td><td>T4 training quota was 0; requested 2 in us-central1 on 29 Oct. All runs so far on CPU (n2-standard-16, 4 h)</td><td>quota case filed</td></tr>
+<tr><td colspan="4" class="grp">2 · Serverless deployment</td></tr>
+<tr><td>Model/API on Cloud Run</td><td><span class="pill done">done</span></td><td><code>undersigned-api</code>, 2 CPU, 4 GiB, scales to zero. Serves the new model since 29 Oct (revision 00003)</td><td><code>api-service/cloudrun/</code></td></tr>
+<tr><td>Public or staff-accessible</td><td><span class="pill part">ask</span></td><td>Private now (identity token). Can grant staff <code>run.invoker</code> or open it. <b>Question 1</b></td><td></td></tr>
+<tr><td>Deploy config + how to redeploy</td><td><span class="pill done">done</span></td><td>One script: Cloud Build pulls the promoted model from the bucket, builds, deploys</td><td><code>deploy.sh</code>, README "Deployment"</td></tr>
+<tr><td colspan="4" class="grp">3 · ML workflow with Vertex AI</td></tr>
+<tr><td>Automated pipeline: preprocessing, training, evaluation</td><td><span class="pill done">done</span></td><td>Vertex pipeline: <b>train → evaluate against every baseline → gate → promote</b>. Only deploys a model that beats hybrid search and isn't worse than what's served. The gate caught a real bug (a rounding error, now fixed and tested)</td><td><code>vertex/pipeline.py</code>, <code>promote.py</code></td></tr>
+<tr><td colspan="4" class="grp">4 · Production monitoring</td></tr>
+<tr><td>Logging, error tracking, metrics, documented</td><td><span class="pill done">done</span></td><td>One JSON line per request in Cloud Logging (route, status, latency, severity; never the body). <code>GET /stats</code>: per-route count, server errors, p50/p90/p99</td><td>README "Deployment and monitoring"</td></tr>
+<tr><td colspan="4" class="grp">5 · Working API</td></tr>
+<tr><td>Exposes predictions</td><td><span class="pill done">done</span></td><td><code>POST /link</code>: ranked sections with evidence text, margin, and a <code>needs_reader</code> flag</td><td>README "The API"</td></tr>
+<tr><td>Documented and tested</td><td><span class="pill done">done</span></td><td>Fields, example <code>curl</code>, error codes. 44 API tests plus 5 training tests; CI runs ruff and pytest. Live check: 80 passages through Cloud Run match offline</td><td><code>api-service/tests/</code>, <code>scripts/link_check.py</code></td></tr>
+<tr><td colspan="4" class="grp">Deliverables</td></tr>
+<tr><td>README: reproduce, deploy, pipeline, API; changes since MS2 highlighted</td><td><span class="pill done">done</span></td><td>"Milestone 3: the linker" section at the top</td><td><code>README.md</code></td></tr>
+<tr><td>Screenshots: W&amp;B run, <code>curl</code> to the deployed service</td><td><span class="pill todo">to do</span></td><td>We have text logs (<code>link-curl.txt</code>), not the screenshots the spec asks for</td><td><code>docs/evidence/</code></td></tr>
+<tr><td>15-min slides; everyone can answer on every part</td><td><span class="pill todo">to do</span></td><td>She'll quiz individuals on code, configs and infrastructure</td><td></td></tr>
 </table>
 
-<h2>Questions for Alyssa</h2>
+<h2 class="pb"><span class="n">5</span>Questions for Alyssa</h2>
 <ol>
-<li><b>Access.</b> Cloud Run is private (identity token). Is granting teaching staff <code>run.invoker</code> enough, and which accounts? Or must it be public?</li>
-<li><b>CPU training.</b> T4 quota was 0; we requested 2 on 29 Oct. If it isn't granted by 12 Nov, is the CPU Vertex run enough, and is multi-GPU expected for us?</li>
-<li><b>The Sonnet cascade.</b> Today it's scored on saved Sonnet answers. Does it need to run live in the API for MS3, or is the replay enough until MS4?</li>
-<li><b>Framing.</b> Is "Sonnet-level accuracy at 7% of the cost, and works on a rule nobody labelled" the right pitch, given we don't beat Sonnet outright?</li>
-<li><b>Transfer.</b> How many held-out rules would make the +17 credible: all six, or two or three?</li>
-<li><b>Presentation.</b> In the 15 minutes, how much live demo vs results? She'll quiz each of us on the repo.</li>
+<li><b>Access.</b> Cloud Run is private. Is granting teaching staff <code>run.invoker</code> enough (which accounts?), or must it be public?</li>
+<li><b>GPU.</b> If the T4 quota isn't granted by 12 Nov, is the CPU Vertex run enough? Is multi-GPU expected of us?</li>
+<li><b>The Sonnet cascade.</b> Currently scored on saved Sonnet answers. Must it run live in the API for MS3, or is that MS4?</li>
+<li><b>Framing.</b> Is "95% of Sonnet at an eighth of the cost, and works on an unlabelled rule" the right headline, given we don't beat Sonnet outright?</li>
+<li><b>Transfer.</b> How many held-out rules make the +17 credible: all six, or two or three?</li>
+<li><b>Presentation.</b> How much live demo vs results in the 15 minutes?</li>
 </ol>
 
-<h2>Before 12 Nov (owners to assign tomorrow)</h2>
+<h2><span class="n">6</span>Next, before 12 Nov</h2>
 <table>
-<tr><th>Task</th><th>Owner</th></tr>
-<tr><td>W&amp;B and Cloud Run <code>curl</code> screenshots into <code>docs/evidence/</code></td><td></td></tr>
-<tr><td>Add the preamble and letter scores to <code>/link</code> (served model is the encoder alone)</td><td></td></tr>
-<tr><td>Held-out runs for the other five rules</td><td></td></tr>
+<tr><th>Task</th><th style="width:16%">Owner</th></tr>
+<tr><td>Screenshots: W&amp;B run page, and a <code>curl</code> to Cloud Run with its response</td><td></td></tr>
+<tr><td>Add the preamble and letter scores to <code>/link</code> (the API serves the encoder alone, 65.5%)</td><td></td></tr>
+<tr><td>Held-out runs for the other five rules (cheaper once the GPU quota lands)</td><td></td></tr>
 <tr><td>Add <code>linker-train</code> to the CI matrix</td><td></td></tr>
-<tr><td>Slides for the 15-minute presentation; everyone reads the README MS3 section</td><td></td></tr>
+<tr><td>Slides; each of us walks through the README MS3 section once</td><td></td></tr>
 </table>
 </body></html>
