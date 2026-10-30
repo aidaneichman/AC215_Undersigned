@@ -1,0 +1,82 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Undersigned · TF meeting 30 Oct</title>
+<style>
+@page{size:letter;margin:0.5in 0.55in}
+body{font:9.6pt/1.35 -apple-system,"Helvetica Neue",Arial,sans-serif;color:#1d1d1f;margin:0}
+h1{font-size:15pt;margin:0 0 2px}
+.sub{color:#666;margin-bottom:8px}
+h2{font-size:11pt;margin:12px 0 4px;padding-bottom:2px;border-bottom:1.5px solid #2b5797;color:#2b5797}
+table{border-collapse:collapse;width:100%;margin:2px 0 4px}
+th,td{border:1px solid #d0d0d0;padding:3px 6px;text-align:left;vertical-align:top}
+th{background:#eef2f8;font-weight:600}
+td.n{text-align:right;white-space:nowrap}
+tr.hi td{background:#fff7e0;font-weight:600}
+ul{margin:2px 0 4px 16px;padding:0} li{margin:1px 0}
+.box{border:1.5px solid #2b5797;background:#f4f7fc;padding:6px 10px;border-radius:4px}
+.ok{color:#1a7f37;font-weight:600}.todo{color:#b35900;font-weight:600}
+code{font:8.6pt Menlo,monospace;background:#f2f2f2;padding:0 2px}
+.small{font-size:8.6pt;color:#555}
+ol{margin:2px 0 4px 18px;padding:0} ol li{margin:2px 0}
+</style></head><body>
+<h1>Undersigned · TF meeting with Alyssa · Fri 30 Oct</h1>
+<div class="sub">MS3 due Thu 12 Nov, 10:00 PM ET (course site), branch <code>milestone3</code>. Numbers: <code>docs/linker-results.md</code> and <code>docs/evidence/linker-train/</code>.</div>
+
+<div class="box"><b>Headline.</b> The linker ranks a rule's sections for a comment passage.
+<ul>
+<li><b>New rule, zero labels:</b> trained without any Title IX (ED) letters, only the rule's own preamble: <b>67% on ED, up from 50%</b> (+17, interval +7 to +26). Hybrid search gets 57%.</li>
+<li><b>Known rules:</b> 66.7% on 490 test passages, against 43.5% for the untuned MS2 model and 52.6% for hybrid search. Level with Haiku; Sonnet still ahead by 5.6 (−11.9 to +0.5).</li>
+<li><b>Cascade:</b> our model first, Sonnet only on the least sure: 70.7% top-1 at <b>$1.33 per 1,000 passages</b>, 94% of Sonnet's accuracy at 7% of its cost.</li>
+</ul></div>
+
+<h2>Results, frozen test set (11 Oct, held-out comments)</h2>
+<table>
+<tr><th>Method</th><th>Top-1, 490 passages</th><th>Top-1, 232 the LLMs answered</th><th>$ / 1,000</th></tr>
+<tr><td>bge-small, untuned (MS2)</td><td class="n">43.5%</td><td class="n">44.8%</td><td class="n">0</td></tr>
+<tr><td>Hybrid search (BM25 + bge-small)</td><td class="n">52.6%</td><td class="n">53.4%</td><td class="n">0</td></tr>
+<tr><td>Fine-tuned bge-small (served until today)</td><td class="n">64.9%</td><td class="n">67.2%</td><td class="n">0</td></tr>
+<tr class="hi"><td>+ preamble training + preamble/letter scores (new)</td><td class="n">66.7% (62.0–71.2)</td><td class="n">69.8%</td><td class="n">0</td></tr>
+<tr><td>Haiku / Sonnet</td><td class="n"></td><td class="n">69.0% / 75.4%</td><td class="n">1.29 / 19.58</td></tr>
+<tr class="hi"><td>Cascade: ours, then Sonnet on the least sure</td><td class="n"></td><td class="n">70.7%</td><td class="n">1.33</td></tr>
+</table>
+<div class="small">Uncited passages (n=40, hand-labelled): 90.0%, Sonnet 87.5%. Label ceiling about 83% (17% of citations can't be recovered from the passage). Right section in our top 3: 82.7%.</div>
+
+<h2>Where it fails</h2>
+<table>
+<tr><th>Case</th><th>What we see</th></tr>
+<tr><td>Small dockets</td><td>MSHA 60%, lead and copper 52.5%, Clean Power Plan 47%: fewest training letters, shortest preambles</td></tr>
+<tr><td>Close calls</td><td>Neighbouring or cross-referenced sections. Sonnet wins on one deciding word ("workers" vs "students"). These get flagged <code>needs_reader</code></td></tr>
+<tr><td>Transfer evidence</td><td>Only 1 of 6 rules held out so far (ED). The other five are still to run</td></tr>
+</table>
+
+<h2>MS3 checklist</h2>
+<table>
+<tr><th>Requirement</th><th>Status</th><th>Where</th></tr>
+<tr><td>W&amp;B tracking</td><td class="ok">done</td><td>project <code>undersigned-linker</code>; <span class="todo">screenshot still needed</span></td></tr>
+<tr><td>Vertex AI training run</td><td class="ok">done</td><td>custom jobs, CPU (n2-standard-16, 4 h); <code>linker-train/vertex/</code></td></tr>
+<tr><td>Cloud Run deployment</td><td class="ok">done, private</td><td><code>undersigned-api</code>; redeploy <code>api-service/cloudrun/deploy.sh</code>; new model deployed tonight</td></tr>
+<tr><td>Vertex pipeline</td><td class="ok">done</td><td>train → evaluate → gate → promote; first run reproduced the laptop model on all 490</td></tr>
+<tr><td>Monitoring</td><td class="ok">done</td><td>one JSON log line per request in Cloud Logging, <code>GET /stats</code> latency percentiles</td></tr>
+<tr><td>API documented and tested</td><td class="ok">done</td><td>README "The API"; <code>api-service/tests/</code> (6 files)</td></tr>
+<tr><td>Evidence screenshots</td><td class="todo">to do</td><td>W&amp;B run and a <code>curl</code> to Cloud Run (we have text logs, not screenshots)</td></tr>
+<tr><td>Multi-GPU (if applicable)</td><td class="todo">blocked</td><td>T4 quota request pending; all runs on CPU</td></tr>
+</table>
+
+<h2>Questions for Alyssa</h2>
+<ol>
+<li><b>Access.</b> Cloud Run is private (identity token). Is granting teaching staff <code>run.invoker</code> enough, and which accounts? Or must it be public?</li>
+<li><b>CPU training.</b> GPU quota hasn't come through. Is a Vertex run on CPU acceptable, and is multi-GPU expected for us?</li>
+<li><b>The Sonnet cascade.</b> Today it's scored on saved Sonnet answers. Does it need to run live in the API for MS3, or is the replay enough until MS4?</li>
+<li><b>Framing.</b> Is "Sonnet-level accuracy at 7% of the cost, and works on a rule nobody labelled" the right pitch, given we don't beat Sonnet outright?</li>
+<li><b>Transfer.</b> How many held-out rules would make the +17 credible: all six, or two or three?</li>
+<li><b>Presentation.</b> In the 15 minutes, how much live demo vs results? She'll quiz each of us on the repo.</li>
+</ol>
+
+<h2>Before 12 Nov (owners to assign tomorrow)</h2>
+<table>
+<tr><th>Task</th><th>Owner</th></tr>
+<tr><td>W&amp;B and Cloud Run <code>curl</code> screenshots into <code>docs/evidence/</code></td><td></td></tr>
+<tr><td>Add the preamble and letter scores to <code>/link</code> (served model is the encoder alone)</td><td></td></tr>
+<tr><td>Held-out runs for the other five rules</td><td></td></tr>
+<tr><td>Add <code>linker-train</code> to the CI matrix</td><td></td></tr>
+<tr><td>Slides for the 15-minute presentation; everyone reads the README MS3 section</td><td></td></tr>
+</table>
+</body></html>
