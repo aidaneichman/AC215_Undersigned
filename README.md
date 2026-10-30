@@ -37,7 +37,9 @@ All numbers from `python src/main.py report` in `linker-train/`, on passages no 
 | bge-small, untuned (served in MS2) | 43.5% | 44.8% | 0 |
 | Hybrid search (BM25 + bge-small) | 52.6% (47.6 to 57.8) | 53.4% | 0 |
 | Feature reranker C (11 Oct) | 65.9% (60.9 to 70.5) | 68.1% | 0 |
-| **Tuned bge-small** | **64.9% (59.5 to 70.2)** | **67.2% (60.4 to 73.5)** | **0** |
+| Tuned bge-small (`in`, served until 29 Oct) | 64.9% (59.5 to 70.2) | 67.2% (60.4 to 73.5) | 0 |
+| Tuned with preamble pairs (`in-pre`, served) | 65.5% (60.8 to 70.2) | 68.5% (62.2 to 74.7) | 0 |
+| **`in-pre` + preamble and letter scores** | **66.7% (62.0 to 71.2)** | **69.8% (63.1 to 75.8)** | **0** |
 | Haiku | | 69.0% | 1.29 |
 | Sonnet | | 75.4% | 19.58 |
 
@@ -48,17 +50,21 @@ All numbers from `python src/main.py report` in `linker-train/`, on passages no 
 | Tuned minus feature reranker C | −1.0 (−5.3 to +3.2) |
 | Tuned minus Haiku | −1.7 (−9.1 to +5.6) |
 | Tuned minus Sonnet | −8.2 (−15.6 to −0.9) |
+| `in-pre` + scores minus Haiku | +0.9 (−5.9 to +7.6) |
+| `in-pre` + scores minus Sonnet | −5.6 (−11.9 to +0.5) |
 
-On the 40 uncited passages one of us labelled by hand on 11 Oct, the tuned model gets 35 right (87.5%, 75.0 to 97.5), against 47.5% untuned, 57.5% for hybrid search, 75.0% for reranker C and 87.5% for Sonnet. It was trained only on cited passages, so this is the property the plan rests on. One labeller and n=40, so it is a first reading.
+**Preamble pairs (29 Oct).** A proposed rule opens with the agency's discussion of each section, in the language commenters argue in. Each preamble paragraph under a heading that names a section becomes a training pair for that section, with section numbers masked: 1,258 for ED, 564 HHS, 407 PHMSA, 200 MSHA, 97 lead and copper, 17 Clean Power Plan, and no human labels (`src/linker/extras.py`). At ranking time two more scores are added to the encoder's: the best preamble paragraph for each section, and whether the letter cites the section elsewhere. Their weights are chosen on half the test comments and scored on the other half, both ways (`src/linker/combine.py`). On rules the model has letters for, this closes about a third of the gap to Sonnet; the difference is no longer clear at 95%, but Sonnet's estimate is still 5.6 points higher. The larger gain is on rules with no letters, below.
 
-**Cascade.** The tuned model answers every passage and Sonnet answers the ones where the first two sections are closest. The share sent to Sonnet is chosen on half the comments and scored on the other half, both ways: **71.1% top-1 at $2.09 per 1,000 passages**, 94% of Sonnet's accuracy at 11% of its cost. The two halves chose different shares (5% and 20%), so the cutoff is not settled; the API flags the least sure 20%. For the seven test dockets' 721,203 passages that is about $1,500 instead of $14,121.
+On the 40 uncited passages one of us labelled by hand on 11 Oct, the tuned model gets 35 right (87.5%, 75.0 to 97.5) and `in-pre` with the added scores 36 (90.0%, 80.0 to 97.5), against 47.5% untuned, 57.5% for hybrid search, 75.0% for reranker C and 87.5% for Sonnet. It was trained only on cited passages, so this is the property the plan rests on. One labeller and n=40, so it is a first reading.
+
+**Cascade.** The tuned model answers every passage and Sonnet answers the ones where the first two sections are closest. The share sent to Sonnet is chosen on half the comments and scored on the other half, both ways. With `in` first: 71.1% top-1 at $2.09 per 1,000 passages. With `in-pre` and the added scores first: **70.7% top-1 at $1.33 per 1,000 passages**, 94% of Sonnet's accuracy at 7% of its cost. The two halves chose different shares (15% and 0%), so the cutoff is not settled; the API flags the least sure 20%. For the seven test dockets' 721,203 passages that is about $960 instead of $14,121.
 
 ### Where it fails
 
 | Case | Result |
 |---|---|
-| Small dockets | Top-1 by docket: ED 77%, PHMSA 74%, HHS 69%, MSHA 56%, lead and copper 55%, Clean Power Plan 43%. The last three have the fewest training passages |
-| A rule it has never seen | Trained without any ED passages, it gets 50.0% (39.6 to 59.4) on ED, below hybrid search (57%). With ED's training comments, 77%. The gain comes from each rule's own citing letters, as the 11 Oct test found for the reranker. The design consequence: train per rule on that rule's citing letters when its docket is ingested, which needs no human labels. The other five held-out dockets are still to run |
+| Small dockets | `in-pre` top-1 by docket: PHMSA 76%, ED 73%, HHS 72%, MSHA 60%, lead and copper 52.5%, Clean Power Plan 47%. The last three have the fewest training passages and the shortest preambles |
+| A rule it has never seen | Trained without any ED passages, `in` got 50.0% (39.6 to 59.4) on ED, below hybrid search (57%). Trained the same way but with ED's preamble pairs, and still no ED letters, it gets **67.0% (55.2 to 77.5)**: +17 points (+6.9 to +26.4) and above hybrid search by 10 (0 to +20). Evidence in `docs/evidence/linker-train/lodo-pre-ED/`. A new rule's preamble ships with the rule, so this needs no labels at all. The other five held-out dockets are still to run |
 | Label noise | About 17% of citation labels cannot be recovered from the passage (11 Oct failure reading), so about 83% is the ceiling for any method scored this way |
 
 **A bug the training curves caught.** The first run kept two passages citing the same section out of one batch. ED has 387 training passages on § 106.44, so an epoch became 387 mostly tiny batches instead of 131. The learning-rate schedule assumed 131, reached zero halfway through epoch 2, and epochs 3 and 4 changed nothing: validation read 73.9% three times. The fix masks same-section passages in the loss and keeps full batches. The buggy run is kept as `in-v1` (64.3%) for comparison.
