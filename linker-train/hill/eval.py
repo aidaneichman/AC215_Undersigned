@@ -26,8 +26,7 @@ TEST = HILL / "private" / "test.json"
 LOG_TAIL_LINES = 40
 # What the API's ONNX export expects: bge-small's shape and its three modules, nothing added.
 HIDDEN, LAYERS = 384, 12
-MODULES = ["sentence_transformers.models.Transformer", "sentence_transformers.models.Pooling",
-           "sentence_transformers.models.Normalize"]  # fmt: skip
+MODULES = ["Transformer", "Pooling", "Normalize"]  # class names; the module path moved in s-t 6
 # Secrets the training run must not see: no calls to hosted models, no logging out.
 DROP_ENV = ("ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "WANDB_API_KEY",
             "HF_TOKEN", "HUGGING_FACE_HUB_TOKEN")  # fmt: skip
@@ -85,7 +84,9 @@ def check_shape(model_dir: Path) -> str | None:
     """None if the saved encoder is one the API can serve, else why not."""
     try:
         cfg = json.loads((model_dir / "config.json").read_text())
-        mods = [m["type"] for m in json.loads((model_dir / "modules.json").read_text())]
+        mods_raw = json.loads((model_dir / "modules.json").read_text())
+        mods = [m["type"].rsplit(".", 1)[-1] for m in mods_raw]
+        pool = json.loads((model_dir / mods_raw[1]["path"] / "config.json").read_text()) if len(mods) > 1 else {}
     except (OSError, ValueError, KeyError) as e:
         return f"model/ is not a saved SentenceTransformer folder ({e})"
     if (cfg.get("hidden_size"), cfg.get("num_hidden_layers")) != (HIDDEN, LAYERS):
@@ -93,6 +94,10 @@ def check_shape(model_dir: Path) -> str | None:
                 f"{cfg.get('hidden_size')} hidden, {cfg.get('num_hidden_layers')} layers")  # fmt: skip
     if mods != MODULES:
         return f"modules must be exactly Transformer, Pooling, Normalize; got {mods}"
+    cls = pool.get("pooling_mode") == "cls" or (  # s-t 6 writes pooling_mode; older versions, flags
+        pool.get("pooling_mode_cls_token") and not pool.get("pooling_mode_mean_tokens"))
+    if not cls:
+        return "pooling must stay CLS-token pooling, as bge-small and the API's ONNX export use"
     return None
 
 
