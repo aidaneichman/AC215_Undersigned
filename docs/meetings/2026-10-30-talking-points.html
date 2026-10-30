@@ -22,11 +22,31 @@ th{background:#f3f5f9;font-weight:600} td.n{text-align:right}
 tr.hi td{background:#fff8e1}
 .box{border:1.5px solid #ccc;border-radius:5px;padding:6px 10px;break-inside:avoid}
 .ask{border-color:var(--b)}
+.flow{display:flex;align-items:stretch;gap:4px;font-size:8.6pt}
+.flow div{flex:1;background:var(--bl);border:1px solid #c9d4e6;border-radius:5px;padding:4px 6px}
+.flow span{align-self:center;color:var(--b);font-weight:700}
 .small{font-size:8.5pt;color:#555}
 </style></head><body>
 
 <h1>Undersigned: talking points for Alyssa</h1>
 <div class="sub">Fri 30 Oct · MS3 due Thu 12 Nov · each item is what we wanted, what we tried, what happened</div>
+
+<h2 style="margin-top:4px">How the model works</h2>
+<div class="flow">
+<div>Comment letter</div><span>→</span>
+<div>Split into passages, form-letter copies set aside</div><span>→</span>
+<div><b>Fine-tuned encoder</b> turns each passage into a vector</div><span>→</span>
+<div>Compared to every section of the rule (long sections cut into windows, best window counts)</div><span>→</span>
+<div>Sections ranked. Least sure 20% flagged, can go to Sonnet</div>
+</div>
+<table style="margin-top:5px">
+<tr><th style="width:17%">Model</th><td><code>BAAI/bge-small-en-v1.5</code>, the same encoder MS2 already served, fine-tuned contrastively. No new service, the tuned copy replaces the old one.</td></tr>
+<tr><th>Labels</th><td>Free. Take passages that cite a section, hide the citation, make the model recover the section. Plus the agency's preamble paragraphs, each tagged with the section it discusses. 6,066 training examples, 299 for validation, no hand labelling.</td></tr>
+<tr><th>Training</th><td>4 epochs, batch 32, 3 hard negatives per passage (the wrong sections the model currently ranks highest, re-picked every epoch), lr 3e-5, seed 13. Same seed and data gave identical test answers on the laptop and on Vertex.</td></tr>
+<tr><th>Where it runs</th><td>Vertex custom job (CPU, n2-standard-16), logged to W&amp;B. A Vertex pipeline does train → evaluate → promote, and only promotes if the new model beats plain search and the one being served.</td></tr>
+<tr><th>Serving</th><td>Exported to ONNX (no PyTorch in the API image). FastAPI <code>POST /link</code> on Cloud Run, 172 ms typical response, JSON request logs and a <code>/stats</code> page.</td></tr>
+<tr><th>Testing</th><td>Frozen set of 490 passages from 6 rules, none sharing text with training comments. Compared against plain search, Haiku and Sonnet on the same passages.</td></tr>
+</table>
 
 <div class="box" style="border-color:var(--g);background:var(--gl)">
 <span class="lab" style="color:var(--g)">Quick updates</span>
