@@ -36,6 +36,7 @@ tr.hi td{background:#fff8e1}
 .open{border:2px solid var(--g);background:var(--gl);border-radius:6px;padding:6px 11px;margin:0 0 4px}
 .open .lab{color:var(--g);font-size:8.4pt}
 .open ol{margin:2px 0 0 17px;padding:0}.open li{margin:3px 0;font-size:9.8pt}
+.ideas{font-size:8.3pt;line-height:1.3}.ideas td{vertical-align:top}
 .small{font-size:8.5pt;color:#555}
 </style></head><body>
 
@@ -48,7 +49,7 @@ tr.hi td{background:#fff8e1}
 <li><b>The MS3 stack is built and live.</b> The model trains on Vertex, every run is tracked in W&amp;B, a Vertex pipeline only promotes a model that beats the one being served, and it's serving on Cloud Run with API tests in CI.</li>
 <li><b>The model ties Haiku for free, and its top 5 is as good as Sonnet's.</b> Its first pick is right 69.8% of the time (Haiku 69.0%, Sonnet 75.4%), and the model we serve has the right section in its top 5 93.1% of the time, the same as Sonnet. Sending only its least-sure passages to Sonnet gets 95% of Sonnet's accuracy at an eighth of the cost.</li>
 <li><b>It works on a rule it was never trained on.</b> We tested on the Department of Education's 2022 Title IX proposed rule (ED). Trained with zero letters about it, the model got 50%. Adding ED's own preamble to training (no labels needed) lifted it to 67%, close to the 73% it gets when it has trained on ED letters. Livia is running the other five rules this week.</li>
-<li><b>Next: beat Sonnet on the first pick.</b> The right answer is already in our top 3 85% of the time, so the job is choosing among 3, not 30. Ideas below (reranker, Sonnet choosing from our top 5, using the whole letter). Also left for MS3: Sonnet call in the API, screenshots, slides.</li>
+<li><b>Next: beat Sonnet on the first pick.</b> The right answer is already in our top 3 85% of the time, so the job is choosing among 3, not 30. The idea we're most excited about: <b>the agency already labelled the comments for us.</b> When a rule is finalized, the agency publishes its answer to every significant comment, sorted by section. That's thousands of free, expert labels written by the people who read every letter. More ideas below. Also left for MS3: Sonnet call in the API, screenshots, slides.</li>
 </ol>
 </div>
 
@@ -184,15 +185,17 @@ We tie Haiku and are about 6 points behind Sonnet.</div>
 <div class="got bad"><span class="lab">Result</span>Google blocked it because the project is on a free-trial billing account. It needs the billing owner to upgrade to paid. So far we've trained on CPU, which has been fine.</div>
 </div>
 
-<h2><span class="n">★</span>Next: ideas to beat Sonnet on the first pick</h2>
-<div class="box" style="border-color:var(--g)">
-<ul>
-<li><b>Rerank the top 3.</b> A second model reads the passage and each candidate section together, word by word, instead of comparing two vectors. Trained on the same free labels. It only has to choose among 3, and the answer is in there 85% of the time.</li>
-<li><b>Let Sonnet choose from our top 5, not the whole rule.</b> The answer is in our top 5 93% of the time. A 5-section prompt is far shorter (cheaper), and a narrowed choice could beat Sonnet reading all 11 to 39 sections.</li>
-<li><b>Use the whole letter.</b> Passages in one letter tend to argue about related sections. Ranking a letter's passages together, not one at a time, goes further than the letter-citation signal we already add.</li>
-<li><b>Measure against what's achievable.</b> Two of us agreed on only 70% of labels, so ~83% is the ceiling. Scoring against "any section a reader would accept" on a hand-checked set shows how close we really are.</li>
-</ul>
-</div>
+<h2><span class="n">★</span>Ideas to float: beating Sonnet on the first pick</h2>
+<table class="ideas">
+<tr><th style="width:22%">Idea</th><th>Why it could work</th><th style="width:27%">How we'd test it</th></tr>
+<tr><td><b>1. The agency already labelled the comments.</b> Train on the final rule's response to comments.</td><td>When a rule is finalized, the agency summarizes what commenters argued, section by section, and answers it. Those summaries are paraphrases of exactly our passages, labelled by the people who read every letter. Free, expert, and in commenter language, not legal language.</td><td>Parse the final rule's comment summaries for ED (finalized 2024), add as training pairs, compare top-1 against <code>in-pre</code> on the same frozen test.</td></tr>
+<tr><td><b>2. Campaigns label themselves.</b> Spread labels across copies of a form letter.</td><td>Thousands of letters are copies or light edits of one template, and they all argue about the same section. If one copy cites § 106.44, every copy does too. That's our core campaign-detection work turned into labels. Rank passages as a graph (near-duplicates linked), not one at a time.</td><td>Label propagation over the near-duplicate graph we already build. Measure top-1 on test passages whose campaign has a citing copy.</td></tr>
+<tr><td><b>3. The cascade trains its replacement.</b></td><td>Every unsure passage we send to Sonnet comes back with an answer. Those are exactly the hard cases the model gets wrong. Feed them back as training data, and each retrain needs Sonnet less. This is also the automated retraining MS5 asks for.</td><td>Simulate: Sonnet answers for flagged train passages → retrain → re-run the cascade. Track the share sent and cost per 1,000 per round.</td></tr>
+<tr><td><b>4. Write the comments a new rule will get.</b></td><td>On a brand-new rule we have no letters. Have an LLM write, once per rule, dozens of comments per section in different voices (a school district, an advocacy group, a parent). Paid once per rule, not per passage. Builds on the preamble result (50% → 67%).</td><td>Held-out ED: preamble only vs preamble + synthetic comments. Same for the 5 rules Livia is running.</td></tr>
+<tr><td><b>5. Link the ask, not the paragraph.</b></td><td>A passage often mentions several sections, but its request ("we urge the Department to withdraw…") points at one. Find the request sentence first, then link that.</td><td>Score top-1 linking only the request sentence vs the whole passage.</td></tr>
+<tr><td><b>6. Answer with a set, not a guess.</b></td><td>Two of us agree only 70% of the time, so sometimes there isn't one right section. Conformal prediction returns the smallest set of sections guaranteed to contain the answer, e.g. 90% of the time. Often 1 section, 2 or 3 when it's genuinely ambiguous. An analyst can trust that.</td><td>Calibrate on validation, report coverage and average set size on test. Our top-5 already covers 93%.</td></tr>
+</table>
+<div class="small" style="margin-top:3px">Simpler ones we'd try first: a reranker that reads passage and section together for the top 3; Sonnet choosing from our top 5 instead of all 11 to 39 sections (shorter prompt, easier choice).</div>
 
 <h2><span class="n">7</span>Where it's still weak</h2>
 <div class="box">
