@@ -141,7 +141,7 @@ The trained model behind `POST /link`. Four things you might want to do, each in
 | --- | --- |
 | Everything in section 2 | `uv`, the service-account key, access to the GCP project |
 | The frozen linking set | `uv run dvc pull data/linking.dvc data/linking-extra.dvc` (small; `train.json`, `test.json`, `uncited.json`, the rules, and the preamble windows) |
-| A Weights & Biases account | free at https://wandb.ai; ask to be added to the team project `undersigned-linker` |
+| A Weights & Biases account on the team's host | the project is at https://forge.coreweave.com/wandb/aidaneichman-harvard-university/undersigned-linker; ask Aidan to add you |
 | `gcloud` logged in as yourself | `gcloud auth login` and `gcloud config set project ac215-undersigned`, for Vertex, Cloud Build and Cloud Run. The service-account key is for DVC only |
 | Disk and time, local training | about 45 minutes on an M2 Pro per 4-epoch run; the base model (130 MB) downloads once |
 
@@ -151,7 +151,7 @@ The trained model behind `POST /link`. Four things you might want to do, each in
 uv run dvc pull data/linking.dvc data/linking-extra.dvc
 cd linker-train
 uv sync
-uv run wandb login                                               # once; paste your key
+uv run wandb login --host https://api.forge.coreweave.com        # once; paste your key from the team host
 uv run python src/main.py baseline                               # untuned encoder: 44.7% top-1 on the test set, no training
 uv run python src/main.py train --mode in --out out/in           # the served configuration
 uv run python src/main.py report --runs out/in --out out/report  # the tables in the README
