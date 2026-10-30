@@ -33,11 +33,23 @@ tr.hi td{background:#fff8e1}
 .s3{background:#f1ecf8;border-left:4px solid #6941c6}.s3 .lab{color:#6941c6}
 .s4{background:#fff8db;border-left:4px solid #a37b00}.s4 .lab{color:#8a6700}
 .s5{background:var(--gl);border-left:4px solid var(--g)}.s5 .lab{color:var(--g)}
+.open{border:2px solid var(--g);background:var(--gl);border-radius:6px;padding:6px 11px;margin:0 0 4px}
+.open .lab{color:var(--g);font-size:8.4pt}
+.open ol{margin:2px 0 0 17px;padding:0}.open li{margin:3px 0;font-size:9.8pt}
 .small{font-size:8.5pt;color:#555}
 </style></head><body>
 
 <h1>Undersigned: talking points for Alyssa</h1>
 <div class="sub">Fri 30 Oct · MS3 due Thu 12 Nov · each item is what we wanted, what we tried, what happened</div>
+
+<div class="open">
+<span class="lab">If she says "update me"</span>
+<ol>
+<li><b>The MS3 stack is built and live.</b> The model trains on Vertex, every run is tracked in W&amp;B, a Vertex pipeline only promotes a model that beats the one being served, and it's serving on Cloud Run with API tests in CI.</li>
+<li><b>The model ties Haiku for free and gets near Sonnet cheaply.</b> 69.8% vs Haiku's 69.0%. Sending only its least-sure passages to Sonnet gets 95% of Sonnet's accuracy at an eighth of the cost ($2.43 vs $19.58 per 1,000 passages).</li>
+<li><b>It works on rules it has never seen.</b> 50% → 67% on a held-out rule; Livia is running the other five this week. Left for MS3: wiring the Sonnet call into the API, screenshots, slides.</li>
+</ol>
+</div>
 
 <h2 style="margin-top:4px">How it's set up</h2>
 <div class="flow">
@@ -94,13 +106,18 @@ tr.hi td{background:#fff8e1}
 </ul></div>
 </div>
 
-<div class="box" style="border-color:var(--g);background:var(--gl)">
-<span class="lab" style="color:var(--g)">Quick updates</span>
-<ul>
-<li>The new model is live on Cloud Run. On its own it ties Haiku (69.8%). With the unsure cases sent to Sonnet it gets 72.0%, 95% of Sonnet's accuracy at an eighth of the cost.</li>
-<li>On a rule it never trained on (ED) it went from 50% to 67%. Livia is running the other five held-out rules this week.</li>
-<li>Our GPU request was blocked because the project is on a free-trial billing account, so we've been training on CPU in Vertex. That's worked fine so far.</li>
-</ul>
+
+<div class="box" style="margin-top:6px;border-color:var(--o);font-size:8.4pt;line-height:1.32">
+<span class="lab" style="color:var(--o)">What it costs once we actually call Sonnet (served model, measured on the 232 passages Sonnet answered)</span>
+<table>
+<tr><th>Share of passages sent to Sonnet</th><th>Right first</th><th>$ per 1,000 passages</th><th>All 721k passages in the 7 test rules</th></tr>
+<tr><td>0% (our model only)</td><td class="n">68.5%</td><td class="n">$0</td><td class="n">$0</td></tr>
+<tr><td>10%</td><td class="n">70.7%</td><td class="n">$1.80</td><td class="n">$1,298</td></tr>
+<tr class="hi"><td>20% (what the API flags now)</td><td class="n">73.3%</td><td class="n">$3.50</td><td class="n">$2,524</td></tr>
+<tr><td>30%</td><td class="n">75.4%</td><td class="n">$5.77</td><td class="n">$4,161</td></tr>
+<tr><td>100% (Sonnet on everything)</td><td class="n">75.4%</td><td class="n">$19.58</td><td class="n">$14,121</td></tr>
+</table>
+Sonnet's cost per passage is what it actually cost on 11 Oct. Only flagged passages are sent, so we pay roughly in proportion to the share. Fixed shares are scored on all 232 passages, which flatters them a little: with the share picked on one half and scored on the other, the honest number is 72.0% at $2.43. At 30% we match Sonnet for less than a third of its cost.
 </div>
 
 <h2><span class="n">1</span>Linking comments to the right section</h2>
