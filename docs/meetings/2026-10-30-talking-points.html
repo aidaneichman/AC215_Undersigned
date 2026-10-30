@@ -47,7 +47,7 @@ tr.hi td{background:#fff8e1}
 <ol>
 <li><b>The MS3 stack is built and live.</b> The model trains on Vertex, every run is tracked in W&amp;B, a Vertex pipeline only promotes a model that beats the one being served, and it's serving on Cloud Run with API tests in CI.</li>
 <li><b>The model ties Haiku for free, and its top 5 is as good as Sonnet's.</b> Its first pick is right 69.8% of the time (Haiku 69.0%, Sonnet 75.4%), and the model we serve has the right section in its top 5 93.1% of the time, the same as Sonnet. Sending only its least-sure passages to Sonnet gets 95% of Sonnet's accuracy at an eighth of the cost.</li>
-<li><b>It works on a rule it was never trained on.</b> Trained with zero letters about the ED rule, it got 50%. Adding ED's own preamble to training (no labels needed) lifted it to 67%, close to the 73% it gets when it has trained on ED letters. Livia is running the other five rules this week.</li>
+<li><b>It works on a rule it was never trained on.</b> We tested on the Department of Education's 2022 Title IX proposed rule (ED). Trained with zero letters about it, the model got 50%. Adding ED's own preamble to training (no labels needed) lifted it to 67%, close to the 73% it gets when it has trained on ED letters. Livia is running the other five rules this week.</li>
 <li><b>Next: beat Sonnet on the first pick.</b> The right answer is already in our top 3 85% of the time, so the job is choosing among 3, not 30. Ideas below (reranker, Sonnet choosing from our top 5, using the whole letter). Also left for MS3: Sonnet call in the API, screenshots, slides.</li>
 </ol>
 </div>
@@ -165,7 +165,7 @@ We tie Haiku and are about 6 points behind Sonnet.</div>
 
 <h2><span class="n">4</span>Rules the model has never seen</h2>
 <div class="card">
-<div class="want"><span class="lab">We wanted</span>The model to work on a brand-new rule, since every campaign is about a different rule and nobody will have labelled letters for it.</div>
+<div class="want"><span class="lab">We wanted</span><b>ED</b> = the Department of Education's 2022 Title IX proposed rule (sex discrimination in schools, docket ED-2021-OCR-0166, 19 sections). We wanted the model to work on a brand-new rule like this, since every campaign is about a different rule and nobody will have labelled letters for it.</div>
 <div class="tried"><span class="lab">We tried</span>Training a copy with every ED letter removed, then testing on ED's 100 test passages. Then the same, but adding ED's preamble (the agency's own explanation of each section, which every proposed rule ships with) to training.</div>
 <div class="got"><span class="lab">Result</span>No ED letters: 50% top-1. With ED's preamble: <b>67%</b> top-1, 87% top-3. With ED letters too: 73%. Plain search: 57%. So most of the gap closes with no labels at all.</div>
 </div>
