@@ -28,6 +28,15 @@ tr.hi td{background:#fff8e1}
 <h1>Undersigned: talking points for Alyssa</h1>
 <div class="sub">Fri 30 Oct · MS3 due Thu 12 Nov · each item is what we wanted, what we tried, what happened</div>
 
+<div class="box" style="border-color:var(--g);background:var(--gl)">
+<span class="lab" style="color:var(--g)">Quick updates</span>
+<ul>
+<li>The new model is live on Cloud Run. On its own it ties Haiku (69.8%). With the unsure cases sent to Sonnet it gets 72.0%, 95% of Sonnet's accuracy at an eighth of the cost.</li>
+<li>On a rule it never trained on (ED) it went from 50% to 67%. Livia is running the other five held-out rules this week.</li>
+<li>Our GPU request was blocked because the project is on a free-trial billing account, so we've been training on CPU in Vertex. That's worked fine so far.</li>
+</ul>
+</div>
+
 <h2><span class="n">1</span>Linking comments to the right section</h2>
 <div class="card">
 <div class="want"><span class="lab">We wanted</span>MS2 could only place comments that cite a section number, and only 3.7% do. We wanted a model that reads any passage and says which section of the rule it's arguing about.</div>
