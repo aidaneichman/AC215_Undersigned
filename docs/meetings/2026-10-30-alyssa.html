@@ -26,11 +26,23 @@ code{font:8.3pt Menlo,monospace;background:#f1f1f1;padding:0 2px;border-radius:2
 .small{font-size:8.4pt;color:#555}
 .pb{page-break-before:always}
 td.grp{background:#f6f6f6;font-weight:600}
+.links{border:1px solid #d6d6d6;border-radius:5px;padding:5px 9px;margin:0 0 6px;font-size:8.6pt;columns:2;column-gap:18px;background:#fafbfc}
+.links div{break-inside:avoid;margin:1px 0}
+.links a{color:var(--b);text-decoration:none}
+.links b{color:#333}
 </style></head><body>
 
 <h1>Undersigned: TF meeting w/ Alyssa</h1>
 <div class="sub">Fri 30 Oct · MS3 due Thu 12 Nov, 10:00 PM ET, <code>milestone3</code> branch · numbers from <code>docs/linker-results.md</code></div>
 
+<div class="links">
+<div><b>Repo:</b> <a href="https://github.com/aidaneichman/AC215_Undersigned/tree/milestone3">milestone3 branch</a> · <a href="https://github.com/aidaneichman/AC215_Undersigned/tree/milestone3#milestone-3-the-linker">README MS3 section</a></div>
+<div><b>Results:</b> <a href="https://github.com/aidaneichman/AC215_Undersigned/blob/milestone3/docs/linker-results.md">linker-results.md</a> · <a href="https://github.com/aidaneichman/AC215_Undersigned/blob/milestone3/docs/evidence/linker-train/report-pre/report.md">full report</a></div>
+<div><b>W&amp;B:</b> <a href="https://forge.coreweave.com/wandb/aidaneichman-harvard-university/undersigned-linker">project</a> · <a href="https://forge.coreweave.com/wandb/aidaneichman-harvard-university/undersigned-linker/runs/ls2ekysw">current model run</a> · <a href="https://forge.coreweave.com/wandb/aidaneichman-harvard-university/undersigned-linker/runs/zyqws7hu">pipeline run</a></div>
+<div><b>Vertex:</b> <a href="https://console.cloud.google.com/vertex-ai/training/custom-jobs?project=ac215-undersigned">training jobs</a> · <a href="https://console.cloud.google.com/vertex-ai/pipelines/runs?project=ac215-undersigned">pipeline runs</a></div>
+<div><b>Cloud Run:</b> <a href="https://console.cloud.google.com/run/detail/us-central1/undersigned-api/metrics?project=ac215-undersigned">undersigned-api</a> · <a href="https://console.cloud.google.com/logs/query;query=resource.type%3D%22cloud_run_revision%22%20resource.labels.service_name%3D%22undersigned-api%22?project=ac215-undersigned">request logs</a></div>
+<div><b>Evidence:</b> <a href="https://github.com/aidaneichman/AC215_Undersigned/tree/milestone3/docs/evidence/linker-train">training</a> · <a href="https://github.com/aidaneichman/AC215_Undersigned/tree/milestone3/docs/evidence/cloud-run">Cloud Run checks</a> · <a href="https://harvard-iacs.github.io/2026-AC215/">course site</a></div>
+</div>
 <h2><span class="n">1</span>What MS3 was supposed to do</h2>
 <div class="goal">
 MS2 could only place comments that cite a section number, which is <b>3.7%</b> of them. For MS3 we trained a model to link the rest: given a passage, rank the rule's sections by which one it's arguing about. Then train it on Vertex, track in W&amp;B, and put it behind the API on Cloud Run.
