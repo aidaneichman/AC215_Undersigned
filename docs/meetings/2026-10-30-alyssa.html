@@ -57,13 +57,13 @@ ol{margin:2px 0 4px 18px;padding:0} ol li{margin:2px 0}
 <tr><td>Monitoring</td><td class="ok">done</td><td>one JSON log line per request in Cloud Logging, <code>GET /stats</code> latency percentiles</td></tr>
 <tr><td>API documented and tested</td><td class="ok">done</td><td>README "The API"; <code>api-service/tests/</code> (6 files)</td></tr>
 <tr><td>Evidence screenshots</td><td class="todo">to do</td><td>W&amp;B run and a <code>curl</code> to Cloud Run (we have text logs, not screenshots)</td></tr>
-<tr><td>Multi-GPU (if applicable)</td><td class="todo">blocked</td><td>T4 quota request pending; all runs on CPU</td></tr>
+<tr><td>Multi-GPU (if applicable)</td><td class="todo">pending</td><td>T4 training quota was 0; requested 2 in us-central1 on 29 Oct. All runs so far on CPU</td></tr>
 </table>
 
 <h2>Questions for Alyssa</h2>
 <ol>
 <li><b>Access.</b> Cloud Run is private (identity token). Is granting teaching staff <code>run.invoker</code> enough, and which accounts? Or must it be public?</li>
-<li><b>CPU training.</b> GPU quota hasn't come through. Is a Vertex run on CPU acceptable, and is multi-GPU expected for us?</li>
+<li><b>CPU training.</b> T4 quota was 0; we requested 2 on 29 Oct. If it isn't granted by 12 Nov, is the CPU Vertex run enough, and is multi-GPU expected for us?</li>
 <li><b>The Sonnet cascade.</b> Today it's scored on saved Sonnet answers. Does it need to run live in the API for MS3, or is the replay enough until MS4?</li>
 <li><b>Framing.</b> Is "Sonnet-level accuracy at 7% of the cost, and works on a rule nobody labelled" the right pitch, given we don't beat Sonnet outright?</li>
 <li><b>Transfer.</b> How many held-out rules would make the +17 credible: all six, or two or three?</li>
