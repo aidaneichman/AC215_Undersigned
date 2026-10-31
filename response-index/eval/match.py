@@ -326,14 +326,15 @@ def run(data_dir: Path, cache: Path) -> dict:
 
     # Predictions for every excerpt from the ranker, with the window it would show as the answer.
     best = ranked(ex_bm25, ex_dense)
-    order = np.argsort(-best, axis=1)[:, :5]
+    order = np.argsort(-best, axis=1, kind="stable")[:, :20]
     preds = pd.DataFrame(
         {
             "entry_ids": ex["entry_ids"],
+            "excerpt": ex["excerpt"],
             "test": ex["test"],
             "answer_codes": [sorted(codes["code"][list(a)]) for a in ex["answer"]],
-            "top5_codes": [codes["code"].to_numpy()[o].tolist() for o in order],
-            "top_window": [win_text[ex_arg[i, order[i, 0]]] for i in range(len(ex))],
+            "top20_codes": [codes["code"].to_numpy()[o].tolist() for o in order],
+            "top20_windows": [[win_text[ex_arg[i, c]] for c in order[i]] for i in range(len(ex))],
         }
     )
     out = resp / "match"

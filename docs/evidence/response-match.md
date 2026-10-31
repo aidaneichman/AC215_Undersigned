@@ -77,6 +77,30 @@ hit@1, close to the test split.
 - Topic codes overlap: an excerpt's filed code alone is hit@1 for 46.1%, against 52.7% for any
   answer code. Some top-1 "misses" are a sibling code that EPA also points to elsewhere.
 
+## Opus as reranker over the top 20
+
+`response-index/eval/llm_rerank.py`. 175 held-out excerpts, the first 175 test excerpts by a hash
+of the entry id. Opus 5.5 (`claude -p --model opus`) sees the comment and the ranker's top 20
+codes, each as the title plus its best window, in hashed order. It returns up to 5 ids, best
+first. The run cost $9.92 as reported by the CLI, about $0.057 per comment.
+
+| Same 175 excerpts | hit@1 | hit@5 |
+|---|---|---|
+| ranker alone | 52.6% | 83.4% |
+| **Opus over the ranker's top 20** | **78.3%** | **93.7%** |
+| ceiling: an answer code in the top 20 | | 96.0% |
+
+Per excerpt, top 1: Opus right and the ranker wrong 62 times, the reverse 17 times, both right 75,
+both wrong 21. The bootstrap 95% interval on the gain in hit@1 is +17 to +35 points, and on Opus
+hit@1 it is 72% to 84%. Opus never answered "none". Its top-1 misses that are in the top 20 are
+mostly siblings ranked second or third: for example a schools-filtering comment filed under 18.7
+with Opus picking 18.1 then 18.7.
+
+So retrieval narrows 138 codes to 20 with 96% coverage, and the model does the reading. Without
+retrieval the model cannot be asked at all, because the 138 summaries are about 200k words. Scaling
+to all 7,889 entries at this rate would be roughly $450. Caching, a cheaper model or fewer
+candidates are the levers, and none has been measured yet.
+
 ## Example
 
 Tulsa Water and Sewer Department (entry 05412, a training-split entry; the ranker has 5
@@ -90,7 +114,6 @@ completion of full service line replacements to provide notification to the owne
 
 - **Which paragraph inside the code answers the comment.** EPA labels only the code, so the
   returned window has no label. It needs the human review queue.
-- **The same-input single-prompt baseline.** It would cost credits and was not run.
 - **The letter task over a whole letter.** It scores the best window, but does not yet say which
   passage of the letter raised which issue. The excerpt spans in `entries.parquet` are the labels
   for that.
