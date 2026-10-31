@@ -436,9 +436,12 @@ docker compose run --rm --no-deps response-index      # DOCKET_IDS from .env; sk
 |---|---|
 | `codes.parquet` | topic code: title, first page, summary response |
 | `entries.parquet` | commenter entry: code, organization, record_id, excerpt, EPA's response, the codes it points to, and the excerpt's character span in our letter |
+| `rule_diff.parquet` | paragraph of regulatory text, proposed against final: `unchanged`, `modified`, `added` or `removed`, with a word diff (`[-old-] {+new+}`) for modified ones |
 | `summary.json` | counts, coverage, sha256 of the PDF and of the letters file |
 
 LCRI, 31 Oct: 7,889 entries on 1,543 records (97.1% of our letters). 7,358 of the 7,749 entries whose record has a letter are located word for word (at least half of the excerpt's 8-word chunks found). 5,916 responses (75.0%) only point to a code ("Please see the EPA response to comment code 9.6"), so the answer to those comments is somewhere in that code's summary; 1,841 carry more than 30 words of their own. These entries are the labels the comment-to-response matcher is scored on. Notes: `docs/evidence/rtc-gate.md`.
+
+The rule diff takes the final rule and the last proposal before it that printed regulatory text, both from `data/raw/federal_register/<docket>/`, and aligns them paragraph by paragraph within each section. For LCRI (proposed 2023-26148, final 2024-23549) it covers 21 sections: 479 paragraphs modified, 174 added, 70 removed, 309 unchanged. A paragraph the proposal left as `* * *` counts as added. The households to service connections change in § 141.84(d)(5)(vi)(A) reads `replacements [-per household served-] by the water system that exceeds [-0.039,-] {+39 per 1,000 service connections,+}`.
 
 ### rule-passages
 

@@ -6,7 +6,9 @@ Reads `data/raw/<docket>/rtc/rtc.pdf` and the processed letters, and writes to
 - codes.parquet: one row per topic code, with its title, first page and summary response
 - entries.parquet: one row per commenter entry: code, organization, record_id, the excerpt, EPA's
   response to it, the codes that response refers to, and where the excerpt sits in our letter
-- summary.json: counts, coverage and the sha256 of both inputs
+- rule_diff.parquet: every paragraph of the regulatory text, proposed against final, marked
+  unchanged, modified, added or removed, with a word diff for modified ones
+- summary.json: counts, coverage and the sha256 of the inputs
 
 The span lets every link from a comment to a response be checked against the letter itself, and the
 entries are the labels the comment-to-response matcher is scored on.
@@ -28,6 +30,7 @@ import pandas as pd
 
 from locate import locate, normalize
 from parse import clean, parse, references
+from rule_diff import diff
 
 VERBATIM = 0.5  # share of 8-word chunks found for an excerpt to count as located
 
@@ -131,6 +134,44 @@ def summarize(docket, pdf, letters_path, data_dir, letters, codes, entries) -> d
     }
 
 
+def rule_pair(docket: str, data_dir: Path) -> tuple[Path, Path] | None:
+    """The final rule and the last proposal before it that printed regulatory text."""
+    rule_dir = data_dir / "raw" / "federal_register" / docket
+    docs = []
+    for meta_path in sorted(rule_dir.glob("*.json")):
+        meta = json.loads(meta_path.read_text())
+        docs.append((meta["publication_date"], meta["type"], meta_path.with_suffix(".txt")))
+    finals = sorted(d for d in docs if d[1] == "Rule")
+    if not finals:
+        return None
+    final = finals[-1]
+    proposals = sorted(
+        d
+        for d in docs
+        if d[1] == "Proposed Rule"
+        and d[0] < final[0]
+        and "PART 14" in d[2].read_text(errors="replace")
+    )
+    return (proposals[-1][2], final[2]) if proposals else None
+
+
+def write_rule_diff(docket: str, data_dir: Path, out: Path) -> dict | None:
+    pair = rule_pair(docket, data_dir)
+    if pair is None:
+        return None
+    proposed, final = pair
+    rows = diff(proposed.read_text(errors="replace"), final.read_text(errors="replace"))
+    frame = pd.DataFrame([vars(r) for r in rows])
+    frame.insert(0, "docket_id", docket)
+    frame.to_parquet(out / "rule_diff.parquet", index=False)
+    return {
+        "proposed": proposed.stem,
+        "final": final.stem,
+        "sections": int(frame["section"].nunique()),
+        "paragraphs": frame["op"].value_counts().to_dict(),
+    }
+
+
 def run(docket: str, data_dir: Path) -> dict | None:
     pdf = data_dir / "raw" / docket / "rtc" / "rtc.pdf"
     if not pdf.exists():
@@ -144,6 +185,7 @@ def run(docket: str, data_dir: Path) -> dict | None:
     codes.to_parquet(out / "codes.parquet", index=False)
     entries.to_parquet(out / "entries.parquet", index=False)
     summary = summarize(docket, pdf, letters_path, data_dir, letters, codes, entries)
+    summary["rule_diff"] = write_rule_diff(docket, data_dir, out)
     (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(
         f"[{docket}] {summary['codes']} codes, {summary['entries']} entries on "
