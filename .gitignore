@@ -20,3 +20,8 @@ data/models/
 
 # Local container state
 docker-volumes/
+
+# argument-graph eval outputs and reader sheets hold quotes from letters
+argument-graph/eval/out/
+argument-graph/eval/pack/out/
+argument-graph/eval/pack/returned/

@@ -12,7 +12,9 @@ Milestone 1 proposal: `main.tex` / `milestone1.tex`. MS1 application mock: `docs
 
 ## Milestone 3: the linker
 
-New since MS2, all on the `milestone3` branch: a trained model that links a comment passage to the section of the rule it argues about, its training on Vertex AI tracked in W&B, a Vertex AI pipeline that only promotes a model that beats what is served, the model behind a new `POST /link` endpoint, and the API on Cloud Run with request logging. The MS2 submission (`milestone2` branch) is unchanged.
+New since MS2, all on the `milestone3` branch: a trained model that links a comment passage to the section of the rule it argues about, its training on Vertex AI tracked in W&B, a Vertex AI pipeline that only promotes a model that beats what is served, the model behind a new `POST /link` endpoint, and the API on Cloud Run with request logging. The MS2 submission (`milestone2` branch) is unchanged. Also new: `argument-graph/`, the stage that
+turns cited passages into claims, issues and a review queue for the response-to-comments writer,
+with the final rule's preamble as its eval label (see [argument-graph](#argument-graph)).
 
 ### The problem it solves
 
@@ -545,6 +547,55 @@ npm run dev   # http://localhost:5173
 ```
 
 **Tests:** `cd frontend && npm test` (21 tests with Vitest and React Testing Library in a simulated browser; `fetch` is faked, so no API is needed). CI runs them and `npm run build` in the `frontend` job. Screenshot and request log: [`docs/evidence/frontend/`](docs/evidence/frontend/README.md).
+
+### argument-graph
+
+Reads the comment passages that cite a section (passage-stage's `links.parquet`, one copy per
+campaign) and writes what a response-to-comments writer needs: every claim with a verbatim quote,
+a stance, the ask and the kind of evidence offered; the claims of a section grouped into issues;
+each issue counted by distinct letters and by letters including campaign copies; and the issues
+flagged that carry new data, a legal argument or a concrete alternative. Two model steps, Fable
+through `claude -p` on a laptop or the Anthropic SDK in the container, with every call cached by
+tag and priced in a ledger. Everything else is script.
+
+- **Extractor** (`src/extract.py`). Twelve passages of one section per call with the section's
+  heading and first 150 words as context. Every claim's quote is checked by string match against
+  the passage after normalising quotes, dashes, spaces and ligatures; the failing quotes of a batch
+  get one re-ask, and a quote still failing drops the claim into the review queue. Quotes are never
+  shortened by script. A model that names a section the letter did not cite is overruled by the
+  citation, and the disagreement is logged.
+- **Pair judge** (`src/pairs.py`). bge-small embeds each claim's ask; pairs within a section above
+  cosine 0.60 (at most 10 per claim) go to the model 40 at a time: same ask, same issue from the
+  opposite side, different, or unsure. Union-find over the first two gives the issues. A component
+  that also holds a pair judged different is marked contested.
+- **Issues and significance** (`src/issues.py`). The label is a member's own ask (the one nearest
+  the centroid), counts are by distinct letters and campaigns, and `significant` is a rule on
+  `evidence_type`, listed claim by claim so it can be audited. No third model.
+- **Review queue** (`review.parquet`). Ten reasons, from a failed quote to a judge that said unsure.
+  The eval reports the review load; above 20% of claims is a failure.
+- **Eval** (`eval/`). The final rule's 35 "Summary of Public Comments and the EPA's Response"
+  blocks are cut deterministically into the points the EPA summarised (575 points in 2024-23549).
+  Each point is matched to its top-3 candidate issues by one model yes/no, checked by two readers
+  on 60 decisions. Baselines: passages as issues (B0), cosine clustering at the same issue count
+  (B1), the 12 Oct positions (B2); for significance, flag-all and top-k by letters or by passage
+  length. A reader pack (seed 215) covers 50 claims, 30 issues, 30 flags and 40 point boundaries.
+
+First run, three cited passages on § 141.90 through `claude -p --model fable`: 8 claims, 8 of 8
+quotes verified first try, 7 issues (one merged pair), 3 flagged, 2 calls, $0.20, 35 s. Evidence
+in [`docs/evidence/argument-graph/`](docs/evidence/argument-graph/README.md). The full LCRI run and
+the eval tables are the next step; the `GRAPH_MAX_USD` guard stops a run at $40.
+
+Where it fails, by design: issues are per section, so the same ask about two sections appears
+twice; the preamble omits comments the EPA judged insignificant, so point recall is a recall label
+only; the significance flag rests on an extractor field (in the first run one claim about burden
+"without a corresponding benefit" was tagged `legal`); uncited passages are out unless the linker's
+65.5% top-1 is turned on; no organisation field exists in the EPA dockets.
+
+```bash
+cd argument-graph && uv run pytest && uv run ruff check .      # 36 tests, offline
+GRAPH_BACKEND=cli DATA_DIR=../data PYTHONPATH=../rule-passages/src uv run python src/main.py all
+docker compose run --rm argument-graph                          # after passage-stage; needs ANTHROPIC_API_KEY
+```
 
 ## Evidence (MS2)
 

@@ -84,3 +84,15 @@ The processor's run on 50 development-docket records, with what it does and does
 The stage's run on the lead and copper sample, its counts and links per section are in
 [`passage-stage/`](passage-stage/README.md). The hand check of the model-made labels is in
 [`../hand-check/`](../hand-check/README.md).
+
+## argument-graph
+
+The first run of the claims-and-issues stage (MS3), three cited passages from three LCRI organisation letters through `claude -p --model fable`.
+
+| File | What it shows |
+| --- | --- |
+| `argument-graph/README.md` | Date, commit, counts and the measured cost of the run, with a reproduce block |
+| `argument-graph/run.log` | The stage's log: 3 passages, 8 claims, 8/8 quotes verified first pass, 7 issues, 3 flagged |
+| `argument-graph/summary.json` | Counts, cost by step, token totals, prompt hash, input checksums |
+| `argument-graph/ledger-excerpt.jsonl` | The two model calls with tokens, seconds and USD as the CLI reported them |
+| `argument-graph/one-claim-end-to-end.md` | One passage through its claims, the pairs the judge saw and the issue it landed in |

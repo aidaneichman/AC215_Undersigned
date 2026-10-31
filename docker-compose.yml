@@ -60,6 +60,25 @@ services:
       rule-passages:
         condition: service_completed_successfully
 
+  argument-graph:
+    image: argument-graph
+    build:
+      context: ./argument-graph
+      # Reads the rule's section headings and text with rule-passages' own chunking, one copy of that code.
+      additional_contexts:
+        rule_passages: ./rule-passages/src/rule_passages
+    container_name: argument-graph
+    env_file: .env
+    volumes:
+      - ./argument-graph/src:/app/src
+      - ./data:/app/data
+    environment:
+      CHROMA_HOST: chromadb
+      CHROMA_PORT: 8000
+    depends_on:
+      passage-stage:
+        condition: service_completed_successfully
+
   rule-passages:
     image: rule-passages
     build: ./rule-passages
