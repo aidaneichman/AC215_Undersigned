@@ -117,3 +117,29 @@ completion of full service line replacements to provide notification to the owne
 - **The letter task over a whole letter.** It scores the best window, but does not yet say which
   passage of the letter raised which issue. The excerpt spans in `entries.parquet` are the labels
   for that.
+
+## Cutting a letter into the points EPA answered
+
+`response-index/eval/segment.py`. This step would come first in a response-drafting system. We
+score it against EPA's own excerpts, which response-index located as character spans in our
+letters. An EPA excerpt counts as found when a segment overlaps it with intersection over union of
+0.5 or more. Precision applies the same test from the segments' side.
+
+**Sample.** 82 held-out letters (same campaign split), each 150 to 6,000 words with 90% or more of
+its entries located; median 658 words, 702 distinct EPA excerpts. One more letter returned no
+usable answer.
+
+**Baselines.** Our processed text has its whitespace flattened, so a paragraph baseline is not
+possible. The baselines are single sentences and blocks of sentences packed to 82 words, EPA's
+median excerpt length.
+
+| Method | EPA excerpts found | Segment precision | F1 |
+|---|---|---|---|
+| every sentence | 29.6% | 4.3% | 0.08 |
+| 82-word sentence blocks | 40.5% | 25.3% | 0.31 |
+| Opus 5.5 over numbered sentences | **72.5%** | **53.1%** | **0.61** |
+
+The Opus run cost $2.83. Cutting a letter is a real problem: the cheap baselines miss most excerpt
+boundaries. Opus doubles their F1 but still misses about a quarter of EPA's excerpts and splits
+differently from EPA about half the time. Part of that gap is a choice of grain, since EPA often
+keeps a long multi-point passage as one excerpt.
