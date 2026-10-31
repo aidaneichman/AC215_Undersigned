@@ -29,6 +29,18 @@ services:
       data-collector:
         condition: service_completed_successfully
 
+  response-index:
+    image: response-index
+    build: ./response-index
+    container_name: response-index
+    env_file: .env
+    volumes:
+      - ./response-index/src:/app/src
+      - ./data:/app/data
+    depends_on:
+      data-processor:
+        condition: service_completed_successfully
+
   campaign-builder:
     image: campaign-builder
     build: ./campaign-builder

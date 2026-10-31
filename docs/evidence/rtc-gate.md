@@ -49,3 +49,17 @@ All 7,417 entries whose Doc # has a letter after the fix: 6,948 mostly verbatim 
 Gate result: pass. EPA's response document gives about 6,900 comment-excerpt-to-response links that
 land on exact text in our letters. Everything downstream of the processor (passages, campaigns, linker
 data, the argument-graph pilot) was built on the old letters and should be rebuilt.
+
+## Downstream rebuilt and the document parsed (31 Oct)
+
+| LCRI stage | Old letters | Fixed letters |
+|---|---|---|
+| Form-letter groups (campaign-builder) | 459 letters in 48 groups | 469 in 51 |
+| Passages (passage-stage) | 5,409 | 9,059 |
+| Passages citing a rule section | 369 | 884 |
+| Sections cited | 15 | 17 |
+
+`response-index` parses the document: 138 topic codes, 7,889 entries on 1,543 records (97.1% of our
+letters), 7,358 of 7,749 excerpts located in our letters (95.0%). 5,916 entry responses (75.0%) only
+point to a code's summary response; 1,841 have more than 30 words of their own. The linker training
+data and the 30 Oct argument-graph pilot still use the old letters and passages.

@@ -246,9 +246,10 @@ Raw data lives in `data/raw/`, tracked with DVC and stored in `gs://ac215-unders
 | ---------------- | ---------------------------------- | ------------------------------------ | ------------ |
 | data-collector   | Regulations.gov / ECFS APIs        | `data/raw/<docket>/`                 | `data/raw/EPA-HQ-OW-2018-0149.dvc`; 11,444 details, 4,009 attachment files, 1 failed (403 on a .jpg) |
 | | | | `data/raw/EPA-HQ-OAR-2017-0355.dvc` (26,206 details, 9,699 attachment files, 0 failed) |
-| | | | `data/raw/EPA-HQ-OW-2022-0801.dvc` (1,589 details, 482 attachment files, 0 failed) |
+| | | | `data/raw/EPA-HQ-OW-2022-0801.dvc` (1,589 details, 482 attachment files, 0 failed, plus EPA's response-to-comments PDF in `rtc/`) |
 | data-processor   | `data/raw/<docket>/`               | `data/derived/letters/<docket>/`     | `processing_report.json` records the sha256 of the raw `.dvc` pointer it read, of the tokenizer, and of the plan |
 | campaign-builder | `data/derived/letters/<docket>/`   | `data/derived/campaigns/<docket>/`   | `summary.json` records the sha256 of the letters file it grouped |
+| response-index   | `data/raw/<docket>/rtc/rtc.pdf`, `data/derived/letters/<docket>/` | `data/derived/responses/<docket>/` | `summary.json` records the sha256 of the PDF and of the letters file |
 | passage-stage    | `data/derived/letters/`, `data/derived/campaigns/`, rule text | `data/derived/passages/<docket>/` | `summary.json` records the sha256 of the letters file and the rule documents it linked against |
 | rule-passages    | `data/raw/federal_register/<docket>/` | ChromaDB collection `rule_passages` | `data/raw/federal_register.dvc`. Chunk ids are `<document_number>:<index>` and each chunk carries a hash of its text, so a rerun re-embeds only what changed |
 
@@ -422,6 +423,22 @@ Only cited passages get links for now. Most passages cite nothing; linking those
 cd passage-stage && uv run pytest && uv run ruff check .        # 53 tests, offline
 docker compose run --rm passage-stage                            # after campaign-builder and rule-passages
 ```
+
+### response-index
+
+Reads the agency's own response-to-comments document and turns it into data. For LCRI that is EPA 815-R-24-029 (regulations.gov EPA-HQ-OW-2022-0801-2645, 3,529 pages), saved at `data/raw/EPA-HQ-OW-2022-0801/rtc/rtc.pdf`. EPA files every comment under one of 138 topic codes, opens each code with a summary response, and then quotes each commenter as `Organization (Doc. #1118, SBC-051937)`, an excerpt, and `EPA Response:`. Doc #1118 is our record EPA-HQ-OW-2022-0801-1118.
+
+```bash
+docker compose run --rm --no-deps response-index      # DOCKET_IDS from .env; skips dockets with no rtc.pdf
+```
+
+| Output in `data/derived/responses/<docket>/` | One row per |
+|---|---|
+| `codes.parquet` | topic code: title, first page, summary response |
+| `entries.parquet` | commenter entry: code, organization, record_id, excerpt, EPA's response, the codes it points to, and the excerpt's character span in our letter |
+| `summary.json` | counts, coverage, sha256 of the PDF and of the letters file |
+
+LCRI, 31 Oct: 7,889 entries on 1,543 records (97.1% of our letters). 7,358 of the 7,749 entries whose record has a letter are located word for word (at least half of the excerpt's 8-word chunks found). 5,916 responses (75.0%) only point to a code ("Please see the EPA response to comment code 9.6"), so the answer to those comments is somewhere in that code's summary; 1,841 carry more than 30 words of their own. These entries are the labels the comment-to-response matcher is scored on. Notes: `docs/evidence/rtc-gate.md`.
 
 ### rule-passages
 
