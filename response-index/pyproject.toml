@@ -13,6 +13,13 @@ dev = [
     "pytest>=8",
     "ruff>=0.6",
 ]
+# eval/match.py also needs rule-passages/src on PYTHONPATH for its tokenizer.
+eval = [
+    "fastembed>=0.7",
+    "numpy",
+    "scikit-learn>=1.5",
+    "scipy",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
