@@ -49,18 +49,31 @@ def _tok(s: str) -> list[str]:
     return re.findall(r"[a-z0-9]+(?:\.[0-9]+)?", s.lower())
 
 
+_AVAILABLE: dict[tuple, dict] = {}
+
+
 def available(data_root: Path | None = None) -> dict[str, dict]:
-    """Every built rulemaking: docket id -> its meta (title, short name, dates) and headline stats."""
+    """Every built rulemaking: docket id -> its meta (title, short name, dates) and headline stats.
+
+    Each graph.json is several MB and this is called on most requests, so the parsed result is kept
+    until a graph file is added, removed or rewritten (checked by a cheap stat of each file).
+    """
     base = (data_root or ROOT / "data/derived") / "outcomes"
+    graphs = sorted(base.glob("*/graph.json"))
+    key = (str(base), tuple((str(g), g.stat().st_mtime_ns) for g in graphs))
+    if key in _AVAILABLE:
+        return dict(_AVAILABLE[key])
     out = {}
-    for g in sorted(base.glob("*/graph.json")):
+    for g in graphs:
         with g.open() as f:
             stats = json.load(f)["stats"]
         meta = stats.get("meta") or {"title": g.parent.name, "short": g.parent.name}
         out[g.parent.name] = {**meta, "docket": g.parent.name, "asks": stats.get("asks"),
                               "comments": stats.get("comments"), "verdicts": stats.get("verdicts"),
                               "changed": stats.get("asks_with_rule_change")}  # fmt: skip
-    return out
+    _AVAILABLE.clear()
+    _AVAILABLE[key] = out
+    return dict(out)
 
 
 class Store:

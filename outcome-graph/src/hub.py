@@ -14,6 +14,7 @@ import math
 import os
 import random
 import re
+import threading
 import time
 from collections import Counter, defaultdict
 from datetime import date, datetime, timezone
@@ -57,11 +58,26 @@ def _blank() -> dict:
 
 
 # ------------------------------------------------------------------ organizations across rules
-@lru_cache(maxsize=1)
+_ORG_LOCK = threading.Lock()
+_ORG_INDEX: dict | None = None
+
+
 def org_index() -> dict:
+    """Every organization that commented on any mapped rule, built once. Concurrent first callers
+    wait for the one build instead of each running it (a cold instance gets several at once)."""
+    global _ORG_INDEX
+    if _ORG_INDEX is None:
+        with _ORG_LOCK:
+            if _ORG_INDEX is None:
+                _ORG_INDEX = _build_org_index()
+    return _ORG_INDEX
+
+
+def _build_org_index() -> dict:
     """Every organization that commented on any mapped rule, merged across rules and spellings."""
+    sts = {st.docket: st for st in stores()}
     idx: dict[str, dict] = {}
-    for st in stores():
+    for st in sts.values():
         for n in st.nodes.values():
             k = n.get("slug")
             if n["kind"] != "org" or not k:
@@ -104,7 +120,7 @@ def org_index() -> dict:
             o["group"] = "other"
         tot = _blank()
         for short, r in o["rules"].items():
-            st = _S(r["docket"])
+            st = sts[r["docket"]]
             rec = _blank()
             for a, side in r["positions"].items():
                 rec[_outcome(st.nodes[a].get("verdict"), side)] += 1

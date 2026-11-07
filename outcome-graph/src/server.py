@@ -607,6 +607,9 @@ def _startup() -> None:
 
         for r in ready_rows(available(config.DATA_ROOT)):
             db.upsert_rule(r)
+    # build the cross-rule organization index in the background, so the first search or scorecard
+    # on a new instance doesn't pay for it
+    threading.Thread(target=hub.org_index, daemon=True).start()
     if config.AGENT:  # embed asks and rule paragraphs in the background so the first coach run is quick
         def warm():
             for d in available(config.DATA_ROOT):
