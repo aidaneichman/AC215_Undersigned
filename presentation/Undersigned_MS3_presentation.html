@@ -260,8 +260,8 @@ svg.iris .ir-look{animation:ir-look 5.5s ease-in-out infinite;animation-delay:va
   <div class="mega head n92-num">9,200,000</div>
   <div class="lede n92-lede">lead pipes carrying water into American homes</div>
   <div class="src n92-src">EPA's count when it proposed the rule, 2023</div>
-  <aside><i>Before the talk: System Settings, Accessibility, Display, Reduce motion off. Open deck/index.html with no ?static=1. Press R on slide 3 to check the dots move. One person presses the keys for all five speakers. Press each [click] once and let the motion stop.</i>
-<i>Feet planted. Look at Alyssa. Let the number land, then wait 2 beats.</i>
+  <aside><i>Before the call: Aidan opens Undersigned_MS3_presentation.html in Chrome and presses F for full screen. On the Mac, System Settings, Accessibility, Display, Reduce motion off. In Meet, share that Chrome tab, not the whole screen. Press R on slide 3 to check the dots move. Aidan presses every key for all five speakers. Press each click once and let the motion stop. Everyone else: camera on, mic muted until your slide.</i>
+<i>Look into the camera, not at your slide. Let the number land, then wait 2 beats.</i>
 9.2 million. That was EPA's count, in 2023, of lead pipes carrying water into American homes. One of them could be under your lawn.</aside>
 </section>
 
@@ -327,11 +327,11 @@ svg.iris .ir-look{animation:ir-look 5.5s ease-in-out infinite;animation-delay:va
   <div class="big ask-pg ask-late">page 1,786</div>
   <div class="body ask-cap ask-late">EPA's answer comes down to one sentence.</div>
   <aside>277 commenters asked EPA for the same thing. Make the water system pay. EPA wrote back. It comes down to one sentence, buried on page 1,786. The PDF is 3,529 pages long.
-<i>Beat. Turn to her.</i>
+<i>Beat. Look into the camera.</i>
 Alyssa, your guess. Did EPA say yes?
-<i>Wait. Up to 4 seconds. Do not rescue her.</i>
+<i>Wait. Up to 6 seconds, she has to unmute. She may type in the chat instead. Do not rescue her.</i>
 Hold that. Before we finish, you will read EPA's answer yourself.
-<i>Same line for yes or no. Do not confirm. If "it depends" or "I don't know": "Fair. Nobody outside EPA knew either. Before we finish, you will read it yourself." If silence past 4 seconds: "Keep a guess in your head. You will read the answer yourself before we finish." Remember which way she guessed. Slide 17 uses it.</i></aside>
+<i>Same line for yes or no. Do not confirm. If "it depends" or "I don't know": "Fair. Nobody outside EPA knew either. Before we finish, you will read it yourself." If silence past 6 seconds: "Keep a guess in your head. You will read the answer yourself before we finish." Remember which way she guessed. Slide 17 uses it.</i></aside>
 </section>
 
 <style>
@@ -396,7 +396,7 @@ Hold that. Before we finish, you will read EPA's answer yourself.
 The linking step is a model we trained. It is what you grade today. Steps 5 and 6 do not use it yet. They read EPA's own response document.
 The spec asks for 5 things. [click] We take them in the order a model lives.
 A model needs an answer key. Nobody labeled these letters. So where did the key come from?
-<i>Step back. Look at Livia, not at the slide.</i></aside>
+<i>Livia unmutes now.</i></aside>
 </section>
 
 <style>
@@ -699,11 +699,11 @@ A model needs an answer key. Nobody labeled these letters. So where did the key 
   <div class="g-worse" data-g="worse"><span class="m">0.643<b>&lt;</b>0.649</span><span class="w">A truly worse model <b>still stays out.</b></span></div>
 
   <i class="waitdot"></i>
-  <aside>That run hit the gate. Alyssa, you are the gate. In late October our live model had a score on file. 64.9. A new model arrived a hair under that. The rule is no worse than live. Do you let it in? <i>Wait. Up to 4 seconds. Do not rescue her. Then say exactly one of these.<br>
+  <aside>That run hit the gate. Alyssa, you are the gate. In late October our live model had a score on file. 64.9. A new model arrived a hair under that. The rule is no worse than live. Do you let it in? <i>Wait. Up to 6 seconds, she has to unmute. Do not rescue her. Then say exactly one of these.<br>
 If she says no: "That is what our gate said too."<br>
 If she says yes, or "it is a tie": "You are a better gate than ours. Ours said no."<br>
 If she asks about decimals: "That is exactly the bug. Ours said no."<br>
-If silence past 4 seconds: "Our gate did not hesitate."</i> [click] Rejected. And it was wrong. [click] They were the same model. 318 right out of 490, both times. One score had been rounded when it was saved. A model lost to itself. [click] Now both sides are compared at the same precision, and 3 tests keep it that way. A model that really was worse still stays out. A model that passes goes live. Live where? <i>Click 1 after her answer. Click 2 on "They were the same model". Click 3 on "Now". If a click seems to do nothing, the slide was still moving. Press once more.<br>
+If silence past 6 seconds: "Our gate did not hesitate."</i> [click] Rejected. And it was wrong. [click] They were the same model. 318 right out of 490, both times. One score had been rounded when it was saved. A model lost to itself. [click] Now both sides are compared at the same precision, and 3 tests keep it that way. A model that really was worse still stays out. A model that passes goes live. Live where? <i>If a click seems to do nothing, the slide was still moving. Press once more.<br>
 Know the three numbers from memory: 68.5 is the live model on 232 passages, 65.5 is the same model on all 490, 64.9 was the older recipe on the 490.</i></aside>
 </section>
 
@@ -751,7 +751,7 @@ Know the three numbers from memory: 68.5 is the live model on 232 passages, 65.5
 
   <div class="note abs" style="left:160px;top:900px">Crashed at 2 GB of memory. Runs on 4.</div>
   <div class="proven" data-step="1" style="left:1290px;top:880px">Proven</div>
-  <aside>Objective 2 in the spec, our third. Serverless deployment. The API runs on Cloud Run. It is a shop that opens when someone knocks and closes when they leave. That is serverless. The door is locked, but there is no API key. Google checks who you are, the same sign-in as Vertex AI. No token: 403. With access: an answer. Our first deploy crashed at 2 gigabytes of memory. It runs on 4. [click] That's three of five. <i>If asked how staff get in: we grant your Google account the Cloud Run invoker role, one IAM command. No key to pass around. Only if access really was granted before Thursday, say: "Alyssa, your Harvard account already has it." If asked whether the terminal is real: real commands and output from 9 Nov, with the JSON condensed so it reads from a seat. Keep a real terminal open, logged in, with the same curl ready.</i></aside>
+  <aside>Objective 2 in the spec, our third. Serverless deployment. The API runs on Cloud Run. It is a shop that opens when someone knocks and closes when they leave. That is serverless. The door is locked, but there is no API key. Google checks who you are, the same sign-in as Vertex AI. No token: 403. With access: an answer. Our first deploy crashed at 2 gigabytes of memory. It runs on 4. [click] That's three of five. <i>If asked how staff get in: we grant your Google account the Cloud Run invoker role, one IAM command. No key to pass around. Only if access really was granted before Thursday, say: "Alyssa, your Harvard account already has it." If asked whether the terminal is real: real commands and output from 9 Nov, with the JSON condensed so it reads on a shared screen. Keep a real terminal open, logged in, with the same curl ready.</i></aside>
 </section>
 
 <style>
@@ -894,7 +894,7 @@ Know the three numbers from memory: 68.5 is the live model on 232 passages, 65.5
     <li><span class="n">3</span><span class="br">Going live is a manual script.<br>Pipeline trains an older recipe.</span><span class="fx">Milestone 4: <b>automate both.</b></span></li>
   </ol>
   <i class="waitdot"></i>
-  <aside>Five proofs. Now 3 ways this breaks. 1. The answer key is noisy. On the lead pipe rule itself, its first pick is right a little over half the time. So an unsure link is flagged, never forced. 2. Logs see speed and errors, not wrong answers. The model flags its own close calls. Nothing alerts us yet. 3. Going live is still a script someone runs by hand. And the pipeline trains last month's recipe, so today the gate would refuse it. Automating both is Milestone 4. <i>2 beats, then turn to Aidan.</i> Aidan, one question is still open.</aside>
+  <aside>Five proofs. Now 3 ways this breaks. 1. The answer key is noisy. On the lead pipe rule itself, its first pick is right a little over half the time. So an unsure link is flagged, never forced. 2. Logs see speed and errors, not wrong answers. The model flags its own close calls. Nothing alerts us yet. 3. Going live is still a script someone runs by hand. And the pipeline trains last month's recipe, so today the gate would refuse it. Automating both is Milestone 4. <i>2 beats.</i> Aidan, one question is still open.</aside>
 </section>
 
 <style>
@@ -962,7 +962,7 @@ Know the three numbers from memory: 68.5 is the live model on 232 passages, 65.5
 This is Oversight, our map of the lead pipe rule. Each dot is something commenters asked EPA for. The color is EPA's answer.<br><br>
 Alyssa, here is your dot.<br><br>
 [click]<br><br>
-<i>Click on "your dot". Then stop talking. Let her read it. 3 beats.</i><br><br>
+<i>After the click, stop talking. Let her read it. 3 beats. Then "Red means declined."</i><br><br>
 Red means declined.<br>
 <i>Then say exactly one of these. If she guessed yes on slide 3: "This one went the other way." If she guessed no: "You called it." If she made no guess: "Now you know."</i><br><br>
 In plain words, no. EPA said it has no authority to decide who pays. Your town can still bill you.<br><br>
@@ -1027,7 +1027,7 @@ Iris, the assistant, is built to call Claude through Vertex AI. No API key. The 
 You can look without an account. Sign in with Google, and your chats and drafts are saved in a database. Signed out, nothing is kept.<br><br>
 The map ships as files inside the app. No graph database.<br><br>
 A daily job lists new rules. It does not map them yet.<br><br>
-<i>Point at the line of code when you say "Vertex AI". The two hollow rings mean not finished yet. Say "is built to call", as the slide does, not "is live". Do not say all our LLM use goes through GCP. If asked about the builds: they ran on a laptop login, and moving them to Vertex is next. Only if one typed question to Iris works on the live site before Thursday: change the slide and the line to "calls", and take the class "ny" off that row so the ring becomes a tick. If the oversight-app branch is merged before the hash, drop "branch oversight-app" from the exhibit tab.</i></aside>
+<i>Aidan can move the mouse onto the line of code when he says "Vertex AI". The two hollow rings mean not finished yet. Say "is built to call", as the slide does, not "is live". Do not say all our LLM use goes through GCP. If asked about the builds: they ran on a laptop login, and moving them to Vertex is next. Only if one typed question to Iris works on the live site before Thursday: change the slide and the line to "calls", and take the class "ny" off that row so the ring becomes a tick. If the oversight-app branch is merged before the hash, drop "branch oversight-app" from the exhibit tab.</i></aside>
 </section>
 
 <style>
@@ -1191,7 +1191,7 @@ The pipes are still buried. The answer isn't. Thank you.<br><br>
 
   <div class="tk-names">Aidan Eichman<i>·</i>Livia Jonnatan<i>·</i>Andrew Yuan<i>·</i>Rishi Jain<i>·</i>Aadil Jamari</div>
   <div class="tk-url">outcome-graph-658318685216.us-central1.run.app</div>
-  <aside>Questions?<br><br><i>No click needed. The door opens, Iris waters the lawn, every grey bud blooms into EPA's answer, and she says hi. Then she idles for the whole Q&amp;A. Have the live site open on the red dot in a second tab.</i></aside>
+  <aside>Questions?<br><br><i>The door opens, Iris waters the lawn, every grey bud blooms into EPA's answer, and she says hi. Then she idles for the whole Q&amp;A. Have the live site open on the red dot in a second tab, ready to share.</i></aside>
 </section>
 
 <style>

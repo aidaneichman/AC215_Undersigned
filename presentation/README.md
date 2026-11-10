@@ -3,7 +3,7 @@
 | File | What it is |
 |---|---|
 | `Undersigned_MS3_presentation.html` | The deck, in one file |
-| `script.md` | Word-for-word script, who says what on each slide |
+| `script.md` | Script for Google Meet. Per slide: what to say, when Aidan clicks, notes |
 | `qa_prep.md` | Q&A prep: likely questions, who answers, numbers to know |
 
 To open the deck:
