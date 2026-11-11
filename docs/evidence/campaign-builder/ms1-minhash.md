@@ -1,22 +1,33 @@
 # Reproducing the MS1 MinHash numbers
 
-Ticket U-12 (#12). 10 Nov 2026, laptop. Development docket EPA-HQ-OW-2018-0149 at the DVC version on
+Ticket U-12 (#12). 11 Nov 2026, laptop. Development docket EPA-HQ-OW-2018-0149 at the DVC version on
 `main` (pointer a08f8f0). No letter text or signer detail is reproduced here.
 
 MS1 says: in the six largest of the 13 full-letter campaigns, 1,678 letters are *personalized* (their
 length differs from the template by over 10%), and MinHash matches 7% of them to their template at 0.8
-and 78% at 0.5. MS1 did not record the shingle size, how templates were chosen, or what "matches" means,
-and the code that produced the numbers is not in the repository. The choices made here are listed below.
+and 78% at 0.5.
 
 ## Result
 
-| | Personalized | Match at 0.8 | Match at 0.5 |
-|---|---:|---:|---:|
-| MS1 | 1,678 | 7% | 78% |
-| Pipeline MinHash, 5-word shingles (campaign-builder default) | 1,262 | 10.8% | 81.2% |
-| Pipeline MinHash, 6–8-word shingles | 1,262 | 5.7–6.4% | 77.9–80.3% |
+MS1's method, from `scripts/ms1_personalized_overlap.py` (branch `ms1-personalized-script`), rerun on
+the same PDFs:
 
-**The rates reproduce; the count is 25% lower.** Both differences are explained below.
+| | Text from | Letters | Personalized | ≥ 0.8 | ≥ 0.5 |
+|---|---|---:|---:|---:|---:|
+| MS1 (28 Sep 2026) | `pdftotext`, PDFs fetched from the API | 113,768 | 1,678 | 111 (7%) | 1,308 (78%) |
+| Rerun, 11 Nov | `pdftotext` 26.08, DVC copy | 113,768 | 1,678 | 64 (4%) | 1,306 (78%) |
+| This script | pypdf, DVC copy | 113,768 | 1,679 | 64 (3.8%) | 1,307 (77.8%) |
+| This script, pipeline MinHash | pypdf, DVC copy | | 1,679 | 40 (2.4%) | 1,273 (75.8%) |
+
+All rows except the last score exact Jaccard of 5-word shingles; the last is campaign-builder's
+MinHash (LSH proposes, exact Jaccard confirms).
+
+- **Reproduced:** the letter count, the personalized count (within one letter), and 78% at 0.5.
+- **Not reproduced:** 7% at 0.8. Two different PDF extractors on the same files both give 64 letters
+  (4%), not 111. The original ran on PDFs fetched straight from the API with an older `pdftotext`.
+  Every personalized letter is scored against one template letter, so the share at 0.8 moves with small
+  changes in extracted text. The conclusion MS1 drew holds either way: personalized letters mostly fail
+  MinHash at 0.8 (4–7%) and mostly pass at 0.5 (78%).
 
 ## Reproduce
 
@@ -37,21 +48,46 @@ The DVC version on `main` is complete: 201 records titled "Mass Comment Campaign
 comments, 92 without a sponsor, and the 66,777-comment CREDO record, all as in the re-pull. 172 of the
 201 have attachments; the other 29 list no files in the API.
 
-## Choices
+The six records are 11821 Friends of the Earth, 5220 NWF, 5508 Clean Water Action, 4424 NWF Action
+Fund, 5509 Clean Water Action and 3207 Earthworks: 115,322 copies. Earthworks' `attachment_5` is not in
+the API, about 1,000 letters.
 
-| Step | Choice | Why |
-|---|---|---|
-| Full-letter records | Attachments with at least one page per two copies | Coarse, but the six with the most copies are the same under any reasonable rule. It finds 18 records and 116,363 copies, not MS1's 13 and 117,719; the 13 / 8 / 180 split is still open |
-| The six | 11821 Friends of the Earth, 5220 NWF, 5508 Clean Water Action, 4424 NWF Action Fund, 5509 Clean Water Action, 3207 Earthworks | Largest by copies (115,322) |
-| Splitting | On each record's opening line (`OPENERS` in the script); a page without it continues the letter before; cover letters ("Attached are …") dropped | In these six, nearly every letter is one page. A long personalized letter runs onto a second page, and that page has to stay with it |
-| Templates | Lines of five or more words held by at least 0.5% of a record's letters are template lines; each common set of them is a template, shown by an unedited letter of median length | Records hold several templates: NWF 5220 has three (one is a hunters and anglers letter), Clean Water Action 5509 has three (the December and April letters). The representative keeps one signer's name and address, as each letter does |
-| A letter's template | The one whose 5-word shingles it contains most of | |
-| Personalized | Word count differs from the template's by more than 10% | MS1's rule. Counting characters or tokens instead gives 1,190–1,224 |
-| "Matches at t" | As campaign-builder groups: `MinHashLSH(threshold=t, num_perm=128)`, seed 1, proposes; exact shingle Jaccard ≥ t confirms; text through `exact_match.normalize` | This is the pipeline's MinHash, so the numbers describe what our grouping would do |
+## MS1's method
 
-## Letters per record
+As specified by its author and in the script:
 
-| Record | Copies | Letters split | Templates (letters each) | Personalized |
+| Step | MS1's choice |
+|---|---|
+| Text | Each record's PDFs in sorted file-name order, joined |
+| Letters | Split on the record's most common line longer than 40 characters (the template's first line); drop each letter's last 3 lines (signature block); collapse whitespace; lowercase |
+| Template | One per record: the letter whose length in characters is closest to the record's median |
+| Personalized | Length in characters differs from the median by more than 10% |
+| Score | Exact Jaccard of 5-word shingles against the record's template (what MinHash estimates) |
+
+| Record | Letters | Personalized |
+|---|---:|---:|
+| 11821 | 27,543 | 389 |
+| 5220 | 26,126 | 792 |
+| 5508 | 23,368 | 8 |
+| 4424 | 17,770 | 269 |
+| 5509 | 15,862 | 175 |
+| 3207 | 3,099 | 46 |
+| all | 113,768 | 1,679 |
+
+**One caveat in MS1's number.** A record holding two form letters is not handled. NWF 5220 holds a
+second one, a hunters-and-anglers letter (396 letters), about 15% longer than the main NWF letter, so
+under MS1's rule nearly all of them count as personalized although nobody edited them. They make up
+about 380 of 5220's 792. Without them MS1's count would be about 1,300.
+
+## One template per form letter
+
+The script also compares each letter with its own form letter, and scores with the pipeline's MinHash.
+It splits on each record's opening line (`OPENERS`), keeps a letter's second page with it, and drops
+cover letters. A record's form letters are the common sets of lines held by at least 0.5% of its
+letters. NWF 5220 and Clean Water Action 5509 have three each, and 4424 has two. Length is in words,
+against an unedited letter of that form.
+
+| Record | Copies | Letters split | Form letters (letters each) | Personalized |
 |---|---:|---:|---|---:|
 | 11821 | 27,588 | 27,571 | 26,370 | 350 |
 | 5220 | 26,128 | 26,126 | 18,869, 6,274, 378 | 408 |
@@ -60,10 +96,8 @@ comments, 92 without a sponsor, and the 66,777-comment CREDO record, all as in t
 | 5509 | 15,866 | 15,862 | 7,546, 4,852, 3,201 | 184 |
 | 3207 | 4,101 | 3,101 | 3,056 | 45 |
 
-Letters split come within 17 of the copy count, except Earthworks: its `attachment_5` is not in the API,
-about 1,000 letters. The 18,869 and 6,274 letters in 5220 are one text, wrapped differently by the PDF.
-
-## All variants
+In 5220, the 18,869 and 6,274 are one text wrapped differently by the PDF. The 378 are the
+hunters-and-anglers letter.
 
 | Template | Personalized | Shingle | MinHash at 0.8 | MinHash at 0.5 | Exact Jaccard ≥ 0.8 | ≥ 0.5 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -73,39 +107,14 @@ about 1,000 letters. The 18,869 and 6,274 letters in 5220 are one text, wrapped 
 | letter's own | 1,262 | 8 words | 6.2% | 78.0% | 8.6% | 80.2% |
 | letter's own | 1,262 | 9 words | 3.1% | 75.1% | 8.1% | 79.2% |
 | record's main | 1,641 | 5 words | 7.7% | 60.4% | 12.9% | 61.9% |
-| record's main | 1,641 | 6 words | 4.5% | 59.0% | 10.2% | 61.1% |
-| record's main | 1,641 | 7 words | 4.1% | 57.5% | 7.6% | 60.1% |
-| record's main | 1,641 | 8 words | 4.6% | 57.5% | 6.3% | 59.4% |
 | record's main | 1,641 | 9 words | 2.2% | 55.1% | 6.0% | 58.7% |
-| MS1 | 1,678 | not recorded | 7% | 78% | | |
 
-"Record's main" compares every letter with the record's largest template, as if each record had one.
+The script also prints 6–8-word shingles for "record's main".
 
-## The differences, explained
-
-**Match at 0.8 (10.8% against 7%).** The rate at 0.8 depends on the shingle size and on LSH, because the
-personalized letters sit right at that threshold. Most add a sentence or two to the template, so their
-exact Jaccard with it is around 0.7–0.85. LSH at threshold 0.8 is a steep S-curve centred near 0.8, and it
-misses about 40% of the pairs just above it (17.9% exact, 10.8% after LSH at 5-word shingles). Longer
-shingles lower Jaccard further. At 6–8 words our MinHash gives 5.7–6.4% and 77.9–80.3%, which brackets
-MS1, so MS1 most likely used shingles a little longer than our default of 5. The rate at 0.5 is stable:
-78–83% for every shingle size and either measure.
-
-**Personalized count (1,262 against 1,678).** Not fully explained, because MS1's splitter and template
-choice are not recorded. What the data rules in and out:
-
-- *One template per record* gives 1,641, within 2% of MS1. In that reading, letters written from a
-  record's second or third template (the 378 hunters and anglers letters in 5220, for example) count as
-  personalized. But their match rate at 0.5 then falls to 55–62%, well below MS1's 78%. MS1 cannot have
-  had both this count and that rate, unless its "template" for each letter was its own (as here) while
-  the length rule used the record's main one.
-- *Missing Earthworks letters*: about 1,000, at Earthworks' 1.5% personalized rate, so about 15 letters.
-- *Measuring length in characters or tokens* lowers the count (1,190–1,224), so that is not it.
-- *Counting campaigns by sponsor* (Clean Water Action's two records as one, so Natural Resources Council
-  of Maine becomes the sixth) adds 46 personalized letters: 1,308.
-
-The rates are what MS1 used the count for: personalized letters defeat MinHash at 0.8 and mostly survive
-at 0.5. That conclusion holds on 1,262 letters as on 1,678.
+With each letter compared with its own form letter, there are 1,262 genuinely personalized letters, and
+more of them reach 0.8 (11–18% at 5-word shingles). Most add a sentence or two, so their Jaccard with
+the template sits near 0.8. That is where LSH at threshold 0.8 is least reliable: it drops about 40%
+of the pairs just above it (17.9% exact, 10.8% after LSH).
 
 ## Not done here
 
@@ -113,4 +122,5 @@ at 0.5. That conclusion holds on 1,262 letters as on 1,678.
   that `letters.parquet` carries about 115,000 letters for these six records, is the next step for U-12.
   The splitter here keys on hand-written opening lines for six records; the processor will need a rule
   that finds them.
-- The 13 / 8 / 180 split by attachment type.
+- The 13 / 8 / 180 split by attachment type. A page-count rule finds 18 full-letter records and 116,363
+  copies, not 13 and 117,719; the six largest are the same either way.

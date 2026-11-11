@@ -2,15 +2,20 @@
 
 MS1 (milestone1.tex, "Relevance"): in the six largest of the 13 full-letter campaigns, 1,678 letters
 are personalized (length differs from the template by over 10%), and MinHash matches 7% of them to
-their template at 0.8 and 78% at 0.5. MS1 did not record the shingle size or how a template was
-chosen, so this script reports the variants; docs/evidence/campaign-builder/ms1-minhash.md says
-which reproduces MS1 and why.
+their template at 0.8 and 78% at 0.5. The script prints two things:
+
+  - MS1's own method (ms1_method below, from scripts/ms1_personalized_overlap.py on branch
+    ms1-personalized-script), run on pypdf text instead of pdftotext.
+  - Steps 1-5 below: one template per form letter rather than per record, scored with the
+    pipeline's MinHash.
+
+docs/evidence/campaign-builder/ms1-minhash.md compares them with MS1.
 
     cd campaign-builder
     uv run --with pypdf python scripts/reproduce_ms1_minhash.py \
         --raw ../data/raw/EPA-HQ-OW-2018-0149 --cache /tmp/ms1-pages.parquet
 
-Steps:
+Steps (the per-form-letter method):
   1. Campaign records are the records titled "Mass Comment Campaign". A record attaches every letter
      when its attachments have at least one page per two copies; the six with the most copies are
      the ones MS1 used. (Page count only: the 13 / 8 / 180 split by attachment type is a separate
@@ -37,6 +42,7 @@ import argparse
 import json
 import logging
 import re
+import statistics
 import sys
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
@@ -201,6 +207,29 @@ def find_templates(letters: list[str]) -> list[tuple[str, int]]:
     return templates
 
 
+def ms1_method(pages: pd.DataFrame, cid: str) -> tuple[int, list[tuple[set, set]]]:
+    """MS1's method: (letters, [(personalized letter, template) as 5-word shingle sets]).
+
+    The record's text is its PDFs in sorted file-name order, split on the most common line longer
+    than 40 characters. Each letter drops its last three lines (signature block) and is lowercased.
+    The template is the letter whose length in characters is closest to the median; a letter is
+    personalized when its length differs from that median by more than 10%. One template per
+    record, so letters of a record's second form letter count as personalized.
+    """
+    record = pages[pages.comment_id == cid].sort_values(["file", "page"])
+    text = "\n".join(record.text)
+    long_lines = [line.strip() for line in text.splitlines() if len(line.strip()) > 40]
+    anchor = Counter(long_lines).most_common(1)[0][0]
+    bodies = []
+    for part in text.split(anchor)[1:]:
+        lines = [line.strip() for line in part.splitlines() if line.strip()]
+        bodies.append(" ".join(f"{anchor} {' '.join(lines[:-3])}".split()).lower())
+    median = statistics.median(len(b) for b in bodies)
+    template = shingles(min(bodies, key=lambda b: abs(len(b) - median)), 5)
+    pairs = [(shingles(b, 5), template) for b in bodies if abs(len(b) - median) > 0.1 * median]
+    return len(bodies), pairs
+
+
 def jaccard(a: set, b: set) -> float:
     return len(a & b) / len(a | b) if a | b else 0.0
 
@@ -217,7 +246,10 @@ def match_rates(pairs, size: int, thresholds=(0.8, 0.5)) -> dict:
     for t in thresholds:
         hits = 0
         for letter, template in pairs:
-            a, b = shingles(normalize(letter), size), shingles(normalize(template), size)
+            if isinstance(letter, str):
+                a, b = shingles(normalize(letter), size), shingles(normalize(template), size)
+            else:  # already shingled
+                a, b = letter, template
             index = MinHashLSH(threshold=t, num_perm=NUM_PERM)
             index.insert("t", minhash(b))
             hits += bool(index.query(minhash(a))) and jaccard(a, b) >= t
@@ -243,6 +275,31 @@ def main() -> None:
     if sorted(six) != sorted(OPENERS):
         raise SystemExit(f"six largest differ from OPENERS: {six}")
     pages = extract(a.raw, six, a.cache, a.workers)
+
+    print("\nMS1's method (one template per record, length in characters against the median):\n")
+    print("| Record | Letters | Personalized |")
+    print("|---|---:|---:|")
+    ms1_pairs, ms1_letters = [], 0
+    for cid in six:
+        n, pairs = ms1_method(pages, cid)
+        ms1_letters += n
+        ms1_pairs += pairs
+        print(f"| {cid.rsplit('-', 1)[1]} | {n:,} | {len(pairs):,} |")
+    print(f"| all | {ms1_letters:,} | {len(ms1_pairs):,} |")
+    exact = [jaccard(x, t) for x, t in ms1_pairs]
+    lsh = match_rates(ms1_pairs, 5)
+    print("\n| Score | >= 0.8 | >= 0.5 |")
+    print("|---|---:|---:|")
+    for name, r8, r5 in (
+        ("exact Jaccard, 5-word shingles", *(sum(v >= t for v in exact) for t in (0.8, 0.5))),
+        (
+            "pipeline MinHash, 5-word shingles",
+            *(round(lsh[t] * len(ms1_pairs)) for t in (0.8, 0.5)),
+        ),
+    ):
+        n = len(ms1_pairs)
+        print(f"| {name} | {r8:,} ({r8 / n:.1%}) | {r5:,} ({r5 / n:.1%}) |")
+    print("| MS1 | 111 (7%) | 1,308 (78%) |")
 
     own, per_record = [], []  # (letter, template) pairs, two ways of choosing the template
     print("\n| Record | Copies | Letters split | Templates (letters each) | Personalized |")
