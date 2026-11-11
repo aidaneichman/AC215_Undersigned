@@ -31,3 +31,9 @@ uv run python src/exact_match.py --letters <letters.parquet> --out assignments.p
 ```
 
 `--score` prints B-cubed precision, recall and F1 against `epa_campaign_id` when the letters file has it.
+
+## MS1 MinHash reproduction (U-12)
+
+[`ms1-minhash.md`](ms1-minhash.md): the six largest full-letter campaigns split into letters, and the MS1
+claim (7% of 1,678 personalized letters matched at 0.8, 78% at 0.5) rerun with the pipeline's MinHash.
+The rates reproduce; the count is 1,262, and the difference is explained there.
