@@ -114,4 +114,11 @@ Runs the README's "Milestone 3: the linker" section cites. Each folder holds the
 
 ## cloud-run
 
-`cloud-run/link-curl.txt`: `/health`, `/link` and `/stats` against the deployed `undersigned-api` with an identity token; `cloud-run/link-check-in-pre.json`: `link_check.py` against the deployed service. `cloud-run/sections-counts.png`: `GET /rules/EPA-HQ-OW-2022-0801/sections` on revision `undersigned-api-00004-lm7` after #91 (proxy to `/docs`). `PART 141` has `citing_passages` 156 and `citing_letters` 5, not null.
+| File | What it shows |
+| --- | --- |
+| `cloud-run/link-curl.png` | Cloud Shell screenshot: `/health` and `/link` against the deployed `undersigned-api` serving `in-pre` (commit `ec9e6dc`). § 141.84 first at 0.567, § 141.81 at 0.5449, margin 0.0221 under the cutoff 0.0265, `needs_reader` true. The URL shown, `undersigned-api-ia6aogqvuq-uc.a.run.app`, is the same service's other URL form |
+| `cloud-run/link-curl.txt` | `/link` only, 28 Oct, against the previous model `in` (commit `ffa2ae3`): § 141.84 at 0.5264 against § 141.81 at 0.5263 |
+| `cloud-run/link-check.json` | `scripts/link_check.py` against the deployed service on `in`: 80 lead and copper test passages |
+| `cloud-run/link-check-in-pre.json` | The same check after `in-pre` was deployed on 29 Oct |
+| `cloud-run/sections-counts.png` | `GET /rules/EPA-HQ-OW-2022-0801/sections` on revision `undersigned-api-00004-lm7` after #91 (proxy to `/docs`). `PART 141` has `citing_passages` 156 and `citing_letters` 5, not null |
+| `linker-train/wandb-run.png` | The W&B run `in-pre-us-east1-1029-1444` on the team's CoreWeave Forge host: the Vertex AI job that trained the served model, with loss, learning rate, validation accuracy and the test predictions table |
