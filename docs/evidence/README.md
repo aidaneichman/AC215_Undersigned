@@ -104,6 +104,7 @@ Runs the README's "Milestone 3: the linker" section cites. Each folder holds the
 | Folder | What it shows |
 | --- | --- |
 | `in/`, `in-v1/`, `in-pre/` | Models trained on all six dockets' citing passages; `in-pre` is the one served. `in-pre/ctx/` adds the preamble and letter-citation scores; `in-pre/promotion.json` is the gate's decision |
+| `vertex/pipeline-graph.png` | The same run in the Vertex AI console: train, evaluate, and gate and promote, 3 of 3 succeeded |
 | `vertex/` | The pipeline's own run (train → evaluate → promote) on 28 Oct. Its `promotion.json` is the gate rejecting the run: beats hybrid search by 12.2 points, but scored 64.9% against 64.9% served and the `not_worse_than_served` check came back false, the comparison bug the gate caught on its first run |
 | `report.md`, `report.json`, `report-pre/` | The comparison tables in the README, every method on the same 490 and 232 test passages |
 | `lodo-pre-ED/` | Held out: Title IX (ED-2021-OCR-0166), trained with its preamble pairs and none of its letters. `ED-2021-OCR-0166+ctx/` adds the preamble and letter scores |
@@ -116,7 +117,8 @@ Runs the README's "Milestone 3: the linker" section cites. Each folder holds the
 
 | File | What it shows |
 | --- | --- |
-| `cloud-run/link-curl.png` | Cloud Shell screenshot: `/health` and `/link` against the deployed `undersigned-api` serving `in-pre` (commit `ec9e6dc`). § 141.84 first at 0.567, § 141.81 at 0.5449, margin 0.0221 under the cutoff 0.0265, `needs_reader` true. The URL shown, `undersigned-api-ia6aogqvuq-uc.a.run.app`, is the same service's other URL form |
+| `cloud-run/link-curl.png` | Terminal, 11 Nov: `/health` without a token (403), then `/health` and `/link` with one, against the deployed `undersigned-api` serving `in-pre` (commit `ec9e6dc`). § 141.84 first at 0.567, § 141.81 at 0.5449, margin 0.0221 under the cutoff 0.0265, `needs_reader` true |
+| `cloud-run/cloud-logging.png` | Logs Explorer, 11 Nov: the service's requests filtered on `jsonPayload.route`, one `/link` entry opened to show `route`, `status`, `method` and `latency_ms` |
 | `cloud-run/link-curl.txt` | `/link` only, 28 Oct, against the previous model `in` (commit `ffa2ae3`): § 141.84 at 0.5264 against § 141.81 at 0.5263 |
 | `cloud-run/link-check.json` | `scripts/link_check.py` against the deployed service on `in`: 80 lead and copper test passages |
 | `cloud-run/link-check-in-pre.json` | The same check after `in-pre` was deployed on 29 Oct |

@@ -109,7 +109,11 @@ Settings are in `configs/bge-small.yaml`; any can be overridden with `--set key=
 2. **evaluate**: the report above, against every saved method.
 3. **gate and promote**: export to `gs://ac215-undersigned-data/serving/linker/` only if the run beats hybrid search (lower end of the paired difference above zero) and is no worse than the served model. A rejected run writes `promotion.json` saying why. Checked on `in-v1`: it beats hybrid search by 11.6 (6.8 to 16.2) but scores 64.3% against 64.9% served, so it is not promoted.
 
-**First run, 28 to 29 Oct** (`undersigned-linker-20261028234305`, W&B run `zyqws7hu`, named `linker-1028-2343`, [evidence](docs/evidence/linker-train/vertex/)). All three steps succeeded in 5 hours on an e2-standard-16 with no GPU, 52 to 71 minutes an epoch against about 10 on the M2 Pro. The served model, `in-pre`, was not trained by the pipeline: it was its own Vertex AI custom job in us-east1, and it is the run in the screenshot above.
+**First run, 28 to 29 Oct** (`undersigned-linker-20261028234305`, W&B run `zyqws7hu`, named `linker-1028-2343`, [evidence](docs/evidence/linker-train/vertex/)). All three steps succeeded in 4 hours 36 minutes (train 4 h 27 min, evaluate 4 min, gate 5 min) on 16 CPUs and 60 GB with no GPU, the limits in `vertex/pipeline.py`, 52 to 71 minutes an epoch against about 10 on the M2 Pro. The served model, `in-pre`, was not trained by the pipeline: it was its own Vertex AI custom job in us-east1, and it is the run in the screenshot above.
+
+![Vertex AI Pipelines: run undersigned-linker-20261028234305, train, evaluate, and gate and promote all succeeded](docs/evidence/linker-train/vertex/pipeline-graph.png)
+
+*The run in the Vertex AI console: 3 of 3 steps completed, with the gate step selected.*
 
 | | Laptop (MPS) | Vertex AI (CPU) |
 |---|---|---|
@@ -199,6 +203,17 @@ curl -s -X POST "$URL/link" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: 
   "docket_id": "EPA-HQ-OW-2022-0801", "k": 3}'
 ```
 
+#### Staff access
+
+The teaching staff account `ac215harvard@gmail.com` has `roles/run.invoker` on `undersigned-api`. Log in with that account and the call above works as written:
+
+```bash
+gcloud auth login ac215harvard@gmail.com
+curl -s -H "Authorization: Bearer $(gcloud auth print-identity-token)" https://undersigned-api-658318685216.us-central1.run.app/health
+```
+
+The service scales to zero, so the first call after a quiet spell can take up to 90 seconds while it loads the models. Later calls answer in under 100 ms.
+
 Every request is logged as one JSON line (`route`, `status`, `latency_ms`, `severity`), never its body, so Cloud Logging can filter and chart by field:
 
 ```bash
@@ -209,11 +224,15 @@ gcloud logging read --project ac215-undersigned 'resource.type="cloud_run_revisi
 
 `GET /stats` gives each route's request count, server errors and p50, p90 and p99 latency for the instance. It is per instance and resets when the service scales to zero, so Cloud Logging is the durable record.
 
+Cloud Logging for the service, filtered on `jsonPayload.route`, with one `/link` request opened to show the fields:
+
+![Cloud Logging: undersigned-api requests as JSON lines with route, status, method and latency_ms](docs/evidence/cloud-run/cloud-logging.png)
+
 **Deployed** at `https://undersigned-api-658318685216.us-central1.run.app` (private; 403 without a token). The first deploy ran out of memory at 2 GiB while loading the second model (2,323 MiB used), so it has 4 GiB. Evidence in [`docs/evidence/cloud-run/`](docs/evidence/cloud-run/):
 
-![Cloud Shell: GET /health and POST /link against the Cloud Run service](docs/evidence/cloud-run/link-curl.png)
+![Terminal: GET /health without and with a token, then POST /link against the Cloud Run service](docs/evidence/cloud-run/link-curl.png)
 
-*`/health` and `/link` against Cloud Run, serving `in-pre` (commit `ec9e6dc`). § 141.84 comes first at 0.567 and § 141.81 second at 0.5449. The margin, 0.0221, is under the stored cutoff of 0.0265, so `needs_reader` is true. The screenshot uses the service's other URL form, `undersigned-api-ia6aogqvuq-uc.a.run.app`; it is the same service.*
+*11 Nov, against Cloud Run serving `in-pre` (commit `ec9e6dc`), evidence text cut to 60 characters. Without a token the service answers 403. § 141.84 comes first at 0.567 and § 141.81 second at 0.5449. The margin, 0.0221, is under the stored cutoff of 0.0265, so `needs_reader` is true.*
 
 - [`link-curl.txt`](docs/evidence/cloud-run/link-curl.txt): the same call on 28 Oct, against the previous model `in` (commit `ffa2ae3`). It ranks § 141.84 (service line inventory and replacement) first and § 141.81 (treatment steps by system size) a hair behind, 0.5264 against 0.5263, and sets `needs_reader`: the passage argues about both. The screenshot above is the current model.
 - [`link-check.json`](docs/evidence/cloud-run/link-check.json): the 80 lead and copper test passages against Cloud Run, 57.5% top-1 and 87.5% top-5, the same as the local run, 166 ms median and 294 ms at the 90th percentile from a laptop on home wifi.
@@ -711,10 +730,10 @@ docker compose run --rm argument-graph                          # after passage-
 |---|---|
 | Training tracked in W&B | [`wandb-run.png`](docs/evidence/linker-train/wandb-run.png), the run for the served model `in-pre` |
 | Training on Vertex AI | [`docs/evidence/linker-train/in-pre/`](docs/evidence/linker-train/in-pre/) (Vertex job id in `config.json`), [`vertex/`](docs/evidence/linker-train/vertex/), [`lodo-pre-*`](docs/evidence/README.md#linker-train-milestone-3) |
-| Pipeline run and the promotion gate | [`vertex/promotion.json`](docs/evidence/linker-train/vertex/promotion.json) (pipeline run, refused), [`in-pre/promotion.json`](docs/evidence/linker-train/in-pre/promotion.json) (promoted), [The pipeline](#the-pipeline) |
+| Pipeline run and the promotion gate | [`pipeline-graph.png`](docs/evidence/linker-train/vertex/pipeline-graph.png), [`vertex/promotion.json`](docs/evidence/linker-train/vertex/promotion.json) (pipeline run, refused), [`in-pre/promotion.json`](docs/evidence/linker-train/in-pre/promotion.json) (promoted), [The pipeline](#the-pipeline) |
 | Model results | [`report-pre/report.md`](docs/evidence/linker-train/report-pre/report.md), [`docs/linker-results.md`](docs/linker-results.md) |
-| API on Cloud Run | [`link-curl.png`](docs/evidence/cloud-run/link-curl.png), [`link-check-in-pre.json`](docs/evidence/cloud-run/link-check-in-pre.json) |
-| Request logging | The `gcloud logging read` commands in [Deployment and monitoring](#deployment-and-monitoring) |
+| API on Cloud Run | [`link-curl.png`](docs/evidence/cloud-run/link-curl.png), [`link-check-in-pre.json`](docs/evidence/cloud-run/link-check-in-pre.json), [Staff access](#staff-access) |
+| Request logging | [`cloud-logging.png`](docs/evidence/cloud-run/cloud-logging.png), the `gcloud logging read` commands in [Deployment and monitoring](#deployment-and-monitoring) |
 | API docs | [The API: `POST /link`](#the-api-post-link), [api-service endpoints](#api-service) |
 | Tests | `api-service/tests/test_link.py` (8), `linker-train/tests/` (5); counts per container in each section above |
 
