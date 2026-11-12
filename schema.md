@@ -125,7 +125,7 @@ One row per **letter**. The processor expands campaign records into their indivi
 
 | column | type | notes |
 | --- | --- | --- |
-| `letter_id` | string | `<record_id>` for an individual comment; `<record_id>#<n>` for a letter inside a campaign attachment, where `n` is the letter's position in the attachment in page order (not a running count from the splitter, so a splitter change shifts no ids) |
+| `letter_id` | string | `<record_id>` for an individual comment; `<record_id>#<n>` for a letter inside a campaign attachment, where `n` is the letter's position in the attachment in page order (not a running count from the splitter, so a splitter change shifts no ids). When a campaign's letters span several attachments it is `<record_id>#<a>.<n>`, where `a` is the attachment's number in its file name (`attachment_3.pdf`), since page positions repeat across files |
 | `text_sha1` | string | SHA-1 of `text`. Hand labels record it alongside `letter_id`, so a label can be checked against the text it was made on; a splitter change then shows up as a mismatch instead of silently relabeling |
 | `record_id` | string | joins to the raw layer |
 | `docket_id` | string | |
