@@ -135,12 +135,64 @@ more of them reach 0.8 (11–18% at 5-word shingles). Most add a sentence or two
 the template sits near 0.8. That is where LSH at threshold 0.8 is least reliable: it drops about 40%
 of the pairs just above it (17.9% exact, 10.8% after LSH).
 
+## From the pipeline's own letters
+
+The sections above split the PDFs inside the script. Here the data-processor splits them, and the MS1
+numbers are computed from its `letters.parquet`.
+
+1. `data-processor/src/campaign_plan.py` drafts the plan: the page range of every letter, with the
+   hash of its text. A page holding the record's header lines starts a letter; one without continues
+   the letter before. In these PDFs a letter takes one page (a long personalized one runs onto a
+   second), not several letters to a page.
+2. The processor splits along the plan (`--plan`, `--workers 16`). Five of the six records spread their
+   letters over several PDFs, so their letter ids are `<record_id>#<attachment>.<page>`.
+3. `campaign-builder/scripts/ms1_from_letters.py` applies MS1's rules to those letters.
+
+```bash
+cd data-processor
+uv run python src/campaign_plan.py --data-root ../data --records <the six ids> --out <plan.json>
+uv run python src/main.py --data-root ../data --plan <plan.json> --record-ids-file <six ids> --workers 16
+cd ../campaign-builder
+uv run python scripts/ms1_from_letters.py \
+    --letters ../data/derived/letters/EPA-HQ-OW-2018-0149/letters.parquet
+```
+
+The processor took 9 minutes on 16 cores. It made 113,814 letters (MS1: 113,768), no record failed,
+and every letter's text matched its hash in the plan.
+
+| Letters scored | Personalized | Exact ≥ 0.8 | Exact ≥ 0.5 | MinHash ≥ 0.8 | MinHash ≥ 0.5 |
+|---|---:|---:|---:|---:|---:|
+| MS1 | 1,678 | | | 111 (7%) | 1,308 (78%) |
+| As the processor stores them | 1,510 | 2.0% | 39.9% | 0.7% | 39.1% |
+| Cut to the template body | 1,299 | 21.2% | 83.4% | 14.1% | 53.3% |
+| Cut, without the 372 hunters-and-anglers copies | 927 | 29.7% | 76.7% | 19.7% | 74.8% |
+
+**As stored, the letters do not reproduce MS1.** MS1 cut each letter's own lines before comparing:
+those above the template's opening line and the last three, which hold the signer's name and address.
+The processor keeps the whole page. On a letter of about 250 words those lines lower the Jaccard with
+the template a lot: in NWF Action Fund 4424, an unedited letter scores a median 0.49 against the
+template as stored and 1.00 with MS1's cuts.
+
+**Cut to the template body, the 0.5 rate reproduces.** The processor's text is one line, so the script
+cuts by words, not lines: each letter is kept from the first to the last 5-word run that at least 10%
+of its record's letters share (`trim_to_template`). That removes the signer's text before and after the
+template and keeps edits inside it. 10% is low enough for each of Clean Water Action 5509's three form
+letters (20–48% of its letters each).
+
+- Exact Jaccard: 83.4% at 0.5, against MS1's 78%.
+- Pipeline MinHash: 53.3%. The gap is one pair. 372 of the personalized letters are identical
+  copies of NWF 5220's hunters-and-anglers letter (see the caveat above), which score about 0.55
+  against the main template. LSH at 0.5 misses that pair, so it misses all 372 together. Without them,
+  MinHash gives 74.8% and exact Jaccard 76.7%.
+- At 0.8 the pipeline's letters score higher than MS1 (14–30% against 4–7%). Whether a letter clears 0.8
+  depends on the few words cut from each end, so this rate moves with the cut more than anything else on
+  this page.
+
+**For the team:** the processor's campaign letters carry each signer's name and address in `text`,
+which also leaves personal details in `letters.parquet`. Cutting them in the processor (marked per
+letter in the plan) would make the pipeline's letters match MS1's without a script-side cut.
+
 ## Not done here
 
-- The data-processor still makes one letter per record. Splitting these PDFs inside the processor, so
-  that `letters.parquet` carries about 115,000 letters for these six records, is the next step for U-12.
-  `data-processor/src/campaign_plan.py` drafts the page ranges the processor splits on. In these PDFs
-  a letter takes one page (a long personalized one runs onto a second), not several letters to a page:
-  the page split finds 27,587 letters in Friends of the Earth's 27,588 copies.
 - The 13 / 8 / 180 split by attachment type. A page-count rule finds 18 full-letter records and 116,363
   copies, not 13 and 117,719; the six largest are the same either way.
