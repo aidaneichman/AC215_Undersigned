@@ -29,6 +29,25 @@ MinHash (LSH proposes, exact Jaccard confirms).
   changes in extracted text. The conclusion MS1 drew holds either way: personalized letters mostly fail
   MinHash at 0.8 (4–7%) and mostly pass at 0.5 (78%).
 
+## Choices made
+
+MS1 defines the 1,678 personalized letters and the 10% length rule, but not the shingles or what a
+threshold means. These are the choices used on this page.
+
+| Choice | Value |
+|---|---|
+| Shingle | 5 consecutive words; a word is a run of characters between spaces |
+| Text before shingling, MS1's method | Lowercased, whitespace collapsed, punctuation kept |
+| Text before shingling, pipeline MinHash | campaign-builder's `normalize`: lowercased, punctuation removed, whitespace collapsed |
+| Similarity | Jaccard of the two letters' sets of distinct shingles |
+| "Matches at 0.8" | The letter's Jaccard with its template is **at least** 0.8 (same for 0.5) |
+| MinHash | datasketch, 128 permutations, seed 1, as in campaign-builder |
+| MinHash match | An LSH index at the threshold proposes the template **and** exact Jaccard confirms it is at least the threshold, as campaign-builder groups. LSH can miss a pair that is above the threshold, so MinHash rates are at most the exact rates |
+| Personalized | Length in characters differs from the record's median letter by more than 10% (MS1's method); in words against an unedited letter of the same form (one template per form letter) |
+| Template | The letter closest to the median length: one per record (MS1's method), or one per form letter |
+
+Shingle sizes 6 to 9 are shown only as a sensitivity check; the headline numbers use 5.
+
 ## Reproduce
 
 ```bash
@@ -120,7 +139,8 @@ of the pairs just above it (17.9% exact, 10.8% after LSH).
 
 - The data-processor still makes one letter per record. Splitting these PDFs inside the processor, so
   that `letters.parquet` carries about 115,000 letters for these six records, is the next step for U-12.
-  The splitter here keys on hand-written opening lines for six records; the processor will need a rule
-  that finds them.
+  `data-processor/src/campaign_plan.py` drafts the page ranges the processor splits on. In these PDFs
+  a letter takes one page (a long personalized one runs onto a second), not several letters to a page:
+  the page split finds 27,587 letters in Friends of the Earth's 27,588 copies.
 - The 13 / 8 / 180 split by attachment type. A page-count rule finds 18 full-letter records and 116,363
   copies, not 13 and 117,719; the six largest are the same either way.
