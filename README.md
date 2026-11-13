@@ -239,6 +239,42 @@ Cloud Logging for the service, filtered on `jsonPayload.route`, with one `/link`
 - [`link-check-in-pre.json`](docs/evidence/cloud-run/link-check-in-pre.json): the same 80 passages after `in-pre` was promoted and redeployed on 29 Oct (revision `undersigned-api-00003-jc5`): 57.5% top-1, 88.8% top-5, 26% flagged for the reader, 172 ms median.
 - [`sections-counts.png`](docs/evidence/cloud-run/sections-counts.png): `GET /rules/EPA-HQ-OW-2022-0801/sections` after #91 (revision `undersigned-api-00004-lm7`). `PART 141` has 156 citing passages from 5 letters, not null.
 
+#### Alerts and dashboard
+
+[`monitoring/`](monitoring/) builds alerts and a dashboard as code, from the same JSON log lines and from Cloud Run's own request count:
+
+| What | File | Rule |
+|---|---|---|
+| Log-based metrics | `monitoring/metrics/` | Requests the app served, counted per route; `latency_ms` of answered requests (4xx rejections left out) as a distribution per route |
+| Alert: server errors | `monitoring/alerts/server-errors.yaml` | Any 5xx in 5 minutes. It reads Cloud Run's request count, not the app's log, so it also catches crashes, timeouts and 503s that never reach the app. At our traffic one error is already a large share, so it counts errors instead of taking a rate |
+| Alert: `/link` latency | `monitoring/alerts/link-latency.yaml` | p95 over 1 s across 10 minutes. A typical answer takes under 0.2 s. At our traffic the p95 of 10 minutes is close to the slowest request, so in practice one answer over 1 s fires it |
+| Dashboard `undersigned-api` | `monitoring/dashboard.json` | Requests per minute by route; 5xx as a share of all responses, from Cloud Run; p95 latency by route; average instances. Rates and averages are taken over each point, so the charts stay true when zoomed out |
+
+Latency is timed inside the app, so a cold start is not in the latency chart and does not trigger the alert. [`scripts/latency_check.sh`](scripts/latency_check.sh) measures what a caller waits instead. From a laptop on 12 Nov, network included ([output](docs/evidence/cloud-run/latency-check.txt)):
+
+| Warm | p50 | p95 | Requests |
+|---|---|---|---|
+| `GET /health` | 120 ms | 147 ms | 50, all 200 |
+| `POST /link` | 156 ms | 205 ms | 50, all 200 |
+
+Cold: the first request after the service had scaled to zero took 112 s. Cloud Run's request log has 5 cold starts in the last 30 days, 90 to 112 s each, mostly spent loading the models. Requests after that are warm.
+
+Alerts email the team. Set it all up, or apply an edited file, with gcloud logged in and its alpha and beta components installed:
+
+```bash
+ALERT_EMAILS="you@example.com,teammate@example.com" monitoring/setup.sh
+```
+
+The addresses stay out of the repo. `setup.sh` prints the links to the dashboard and the alert policies in the Cloud Console. What this does not catch is a wrong answer: a wrong section comes back as a 200 like a right one, and the only signal for those is the model's own `needs_reader` flag.
+
+![Cloud Monitoring: the undersigned-api dashboard with requests, error rate, p95 latency and instances](docs/evidence/cloud-run/monitoring-dashboard.png)
+
+The dashboard during a 21-minute load test from a laptop on 12 Nov: about 2,800 requests, 1 to 8 at a time, all returning 200.
+
+To check that the emails arrive, a one-off test alert was fired on purpose the same day, by a request to `/health?alert_test=1`, and then deleted. The email the team received:
+
+![Google Cloud alert email for the test alert on undersigned-api](docs/evidence/cloud-run/monitoring-alert-email.png)
+
 ## Architecture
 
 ![The design, and where each part stands](docs/architecture/design-and-status.png)
@@ -734,6 +770,7 @@ docker compose run --rm argument-graph                          # after passage-
 | Model results | [`report-pre/report.md`](docs/evidence/linker-train/report-pre/report.md), [`docs/linker-results.md`](docs/linker-results.md) |
 | API on Cloud Run | [`link-curl.png`](docs/evidence/cloud-run/link-curl.png), [`link-check-in-pre.json`](docs/evidence/cloud-run/link-check-in-pre.json), [Staff access](#staff-access) |
 | Request logging | [`cloud-logging.png`](docs/evidence/cloud-run/cloud-logging.png), the `gcloud logging read` commands in [Deployment and monitoring](#deployment-and-monitoring) |
+| Alerts and dashboard | [`monitoring-dashboard.png`](docs/evidence/cloud-run/monitoring-dashboard.png), [`monitoring-alert-email.png`](docs/evidence/cloud-run/monitoring-alert-email.png), [`monitoring/`](monitoring/), [Alerts and dashboard](#alerts-and-dashboard) |
 | API docs | [The API: `POST /link`](#the-api-post-link), [api-service endpoints](#api-service) |
 | Tests | `api-service/tests/test_link.py` (8), `linker-train/tests/` (5); counts per container in each section above |
 
