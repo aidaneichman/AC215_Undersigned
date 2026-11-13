@@ -265,7 +265,20 @@ It keeps receipts. Objective 4 in the spec, our fifth and last. Production monit
 
 - Only if asked about timings: slash stats shows the typical and the slowest times, and it resets when the service scales to zero. Cloud Logging is the record.
 
-## 16 · Aadil · Three ways this breaks
+## 16 · Aadil · A dashboard, and alerts that email us
+
+**Say (Aadil)**
+
+Cloud Monitoring does. This is our monitoring dashboard, redrawn from the real one. We simulated 2,083 requests from a laptop in 14 minutes. Requests peaked at 320 a minute. Server errors: zero, the whole time. The slowest 5% of slash link calls stayed under a quarter of a second, well below the one-second alert line. One instance handled all of it, out of the 2 we allow.
+
+And if something does break, it emails us. Two alerts: any server error, or slash link slowing down. We set one off on purpose, and this is the email it sent to all five of us. The dashboard and alerts are code, in our monitoring folder, and one script sets them all up.
+
+**Clicks (Aidan)**
+
+- Click 1 after "...out of the 2 we allow."
+- Next slide after "...one script sets them all up."
+
+## 17 · Aadil · Three ways this breaks
 
 **Say (Aadil)**
 
@@ -280,7 +293,7 @@ Five proofs. Now 3 ways this breaks. 1. The answer key is noisy. On the lead pip
 
 - 2 beats before "Aidan, one question is still open."
 
-## 17 · Aidan · The answer
+## 18 · Andrew · The answer
 
 **Say (Aidan)**
 
@@ -309,30 +322,22 @@ One note on the color. It is not from our model. Claude read EPA's response docu
 - Then say: "Here it is."
 - If the oversight-app branch is merged before the hash, drop "Its code is on its own branch, not in today's commit". Do not read EPA's sentence aloud. She has just read it. If you must quote it, start mid-sentence as on screen: "...the final rule does not prohibit cost sharing or mandate how water systems must pay for customer-side service line replacements." Drop the voice for "In plain words, no." Never say EPA wants families to pay. If a double press skips this slide, press the left arrow once. It comes back with the reveal showing.
 
-## 18 · Aidan · On 6 November you asked
+## 19 · Aidan · Help people before they write
 
 **Say (Aidan)**
 
-On 6 November you gave us a list. First, the one you marked important.
+Next we help people before they write.
 
-Iris, the assistant, is built to call Claude through Vertex AI. No API key. The ring is hollow for one reason. On 6 November our Vertex quota for Claude was 0, and we have not confirmed a live answer since. The 5 graded pieces call no language model at all.
+More rules, at 13 to 27 dollars each in model calls. When a new rule opens, show what EPA gave way on before. And put it in front of real commenters.
 
-You can look without an account. Sign in with Google, and your chats and drafts are saved in a database. Signed out, nothing is kept.
-
-The map ships as files inside the app. No graph database.
-
-A daily job lists new rules. It does not map them yet.
+And the fix Aadil promised. Put the live recipe in the pipeline, and make deploy automatic.
 
 **Clicks (Aidan)**
 
 - No clicks on this slide
-- Next slide after "…It does not map them yet."
+- Next slide after "…the pipeline, and make deploy automatic."
 
-**Notes**
-
-- Aidan can move the mouse onto the line of code when he says "Vertex AI". The two hollow rings mean not finished yet. Say "is built to call", as the slide does, not "is live". Do not say all our LLM use goes through GCP. If asked about the builds: they ran on a laptop login, and moving them to Vertex is next. Only if one typed question to Iris works on the live site before Thursday: change the slide and the line to "calls", and take the class "ny" off that row so the ring becomes a tick. If the oversight-app branch is merged before the hash, drop "branch oversight-app" from the exhibit tab.
-
-## 19 · Aidan · The answer isn't buried
+## 20 · Aidan · The answer isn't buried
 
 **Say (Aidan)**
 
@@ -354,7 +359,7 @@ The pipes are still buried. The answer isn't. Thank you.
 - 2 beats before "The pipes are still buried."
 - Next slide stays up for questions.
 
-## 20 · Aidan · Thank you. Questions?
+## 21 · Aidan · Thank you. Questions?
 
 **Say (Aidan)**
 
