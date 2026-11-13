@@ -269,6 +269,12 @@ The addresses stay out of the repo. `setup.sh` prints the links to the dashboard
 
 ![Cloud Monitoring: the undersigned-api dashboard with requests, error rate, p95 latency and instances](docs/evidence/cloud-run/monitoring-dashboard.png)
 
+The dashboard during a 21-minute load test from a laptop on 12 Nov: about 2,800 requests, 1 to 8 at a time, all returning 200.
+
+To check that the emails arrive, a one-off test alert was fired on purpose the same day, by a request to `/health?alert_test=1`, and then deleted. The email the team received:
+
+![Google Cloud alert email for the test alert on undersigned-api](docs/evidence/cloud-run/monitoring-alert-email.png)
+
 ## Architecture
 
 ![The design, and where each part stands](docs/architecture/design-and-status.png)
@@ -764,7 +770,7 @@ docker compose run --rm argument-graph                          # after passage-
 | Model results | [`report-pre/report.md`](docs/evidence/linker-train/report-pre/report.md), [`docs/linker-results.md`](docs/linker-results.md) |
 | API on Cloud Run | [`link-curl.png`](docs/evidence/cloud-run/link-curl.png), [`link-check-in-pre.json`](docs/evidence/cloud-run/link-check-in-pre.json), [Staff access](#staff-access) |
 | Request logging | [`cloud-logging.png`](docs/evidence/cloud-run/cloud-logging.png), the `gcloud logging read` commands in [Deployment and monitoring](#deployment-and-monitoring) |
-| Alerts and dashboard | [`monitoring-dashboard.png`](docs/evidence/cloud-run/monitoring-dashboard.png), [`monitoring/`](monitoring/), [Alerts and dashboard](#alerts-and-dashboard) |
+| Alerts and dashboard | [`monitoring-dashboard.png`](docs/evidence/cloud-run/monitoring-dashboard.png), [`monitoring-alert-email.png`](docs/evidence/cloud-run/monitoring-alert-email.png), [`monitoring/`](monitoring/), [Alerts and dashboard](#alerts-and-dashboard) |
 | API docs | [The API: `POST /link`](#the-api-post-link), [api-service endpoints](#api-service) |
 | Tests | `api-service/tests/test_link.py` (8), `linker-train/tests/` (5); counts per container in each section above |
 
