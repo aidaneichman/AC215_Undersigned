@@ -61,11 +61,7 @@ In October 2024, a rule to replace them became law. Nearly every one has to come
 
 277 commenters asked EPA for the same thing. Make the water system pay. EPA wrote back. It comes down to one sentence, buried on page 1,786. The PDF is 3,529 pages long.
 
-Alyssa, your guess. Did EPA say yes?
-
-(Pause for her answer.)
-
-Hold that. Before we finish, you will read EPA's answer yourself.
+By the end of this, you will read that sentence yourself.
 
 **Clicks (Aidan)**
 
@@ -306,7 +302,7 @@ One note on the color. It is not from our model. Claude read EPA's response docu
 **Notes**
 
 - After the click, stop talking. Let her read it. 3 beats. Then "Red means declined."
-- Then say exactly one of these. If she guessed yes on slide 3: "This one went the other way." If she guessed no: "You called it." If she made no guess: "Now you know."
+- Then say: "Here it is."
 - If the oversight-app branch is merged before the hash, drop "Its code is on its own branch, not in today's commit". Do not read EPA's sentence aloud. She has just read it. If you must quote it, start mid-sentence as on screen: "...the final rule does not prohibit cost sharing or mandate how water systems must pay for customer-side service line replacements." Drop the voice for "In plain words, no." Never say EPA wants families to pay. If a double press skips this slide, press the left arrow once. It comes back with the reveal showing.
 
 ## 18 · Aidan · On 6 November you asked
@@ -332,20 +328,21 @@ A daily job lists new rules. It does not map them yet.
 
 - Aidan can move the mouse onto the line of code when he says "Vertex AI". The two hollow rings mean not finished yet. Say "is built to call", as the slide does, not "is live". Do not say all our LLM use goes through GCP. If asked about the builds: they ran on a laptop login, and moving them to Vertex is next. Only if one typed question to Iris works on the live site before Thursday: change the slide and the line to "calls", and take the class "ny" off that row so the ring becomes a tick. If the oversight-app branch is merged before the hash, drop "branch oversight-app" from the exhibit tab.
 
-## 19 · Aidan · Help people before they write
+## 19 · Rishi · On 6 November you asked
 
-**Say (Aidan)**
+**Say (Rishi)**
 
-Next we help people before they write.
+Alyssa, last week you gave us a list of questions. The one you flagged most: do we call language models through GCP? Yes. Iris, the assistant in our app, is built to call Claude through Vertex AI, with no API key. To be clear, the five graded pieces you just saw call no language model at all.
 
-More rules, at 13 to 27 dollars each in model calls. When a new rule opens, show what EPA gave way on before. And put it in front of real commenters.
+And new rules? A daily job finds them, but doesn't map them yet. That's the trigger for the retraining pipeline in MS5.
 
-And the fix Aadil promised. Put the live recipe in the pipeline, and make deploy automatic.
+**Clicks (Rishi)**
 
-**Clicks (Aidan)**
+- Next slide after "...retraining pipeline in MS5."
 
-- No clicks on this slide
-- Next slide after "…the pipeline, and make deploy automatic."
+**Notes**
+
+- Say "is built to call", not "calls". The Vertex quota for Claude was 0 on 6 Nov. If asked: the path is wired and deployed, we are waiting on Google to raise the quota.
 
 ## 20 · Aidan · The answer isn't buried
 
