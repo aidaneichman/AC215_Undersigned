@@ -867,6 +867,93 @@ Know the three numbers from memory: 68.5 is the live model on 232 passages, 65.5
 </section>
 
 <style>
+/* dash: the Cloud Monitoring dashboard, re-drawn. Tiles are DOM, chart marks are drawn by ANIMS.dash on the canvas
+   in front of them. Tile positions here and TILE in G_dash.js must match. */
+[data-id="dash"] .dash-ex{left:160px;top:384px;width:1600px;height:560px;transition:opacity .3s ease}
+[data-id="dash"] .tile{position:absolute;width:764px;height:244px;border-radius:10px;background:var(--panel-2);
+  box-shadow:0 0 0 1px var(--line-soft)}
+[data-id="dash"] .t1{left:24px;top:24px} [data-id="dash"] .t2{left:812px;top:24px}
+[data-id="dash"] .t3{left:24px;top:292px} [data-id="dash"] .t4{left:812px;top:292px}
+[data-id="dash"] .tt{position:absolute;left:22px;top:20px;font:500 19px/1 var(--mono);letter-spacing:.1em;
+  text-transform:uppercase;color:var(--ink-3);white-space:nowrap}
+[data-id="dash"] .kpi{position:absolute;right:22px;top:10px;font:700 44px/1 var(--sans);letter-spacing:-.03em;
+  color:var(--ink-hi);white-space:nowrap}
+[data-id="dash"] .kpi small{font:400 20px/1 var(--sans);letter-spacing:0;color:var(--ink-3);margin-left:8px}
+[data-id="dash"] .kpi.ok{color:var(--yes)}
+[data-id="dash"] .lg{position:absolute;display:flex;gap:22px;font:400 17px/1 var(--mono);color:var(--ink-2);white-space:nowrap}
+[data-id="dash"] .lg i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:8px;vertical-align:-1px;background:var(--c)}
+[data-id="dash"] .lg.ln i{height:4px;border-radius:2px;vertical-align:4px;width:20px}
+[data-id="dash"] .under{position:absolute;left:160px;top:972px;white-space:nowrap}
+/* click 1: the alert email comes forward, the dashboard steps back */
+[data-id="dash"][data-at="1"] .dash-ex,[data-id="dash"][data-at="1"] canvas.fx{opacity:.22}
+[data-id="dash"] canvas.fx{transition:opacity .3s ease}
+[data-id="dash"] .mail{left:470px;top:446px;width:980px;z-index:3;padding:34px 44px 30px;
+  transform:translateY(18px);transition:opacity .2s ease-out,transform .35s cubic-bezier(.2,.9,.3,1)}
+[data-id="dash"] .mail.on{transform:none}
+[data-id="dash"] .mail .chips{display:flex;gap:14px}
+[data-id="dash"] .mail .chip{padding:9px 16px 8px;border-radius:4px;font:500 24px/1 var(--mono);background:var(--panel-2);color:var(--ink-2)}
+[data-id="dash"] .mail .chip.fired{background:rgba(255,107,107,.16);color:var(--no)}
+[data-id="dash"] .mail .chip.fired::before{content:"";display:inline-block;width:14px;height:14px;border-radius:50%;
+  background:var(--no);margin-right:12px;vertical-align:0}
+[data-id="dash"] .mail .ttl{margin-top:26px;font:600 44px/1.15 var(--sans);letter-spacing:-.02em;color:var(--ink-hi)}
+[data-id="dash"] .mail .kv{margin-top:22px;display:grid;grid-template-columns:170px 1fr;row-gap:12px;font:400 28px/1.3 var(--sans);color:var(--ink-2)}
+[data-id="dash"] .mail .kv span:nth-child(odd){font:500 22px/1.6 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+[data-id="dash"] .mail .kv code{font-size:26px}
+[data-id="dash"] .mail .to{margin-top:28px;padding-top:24px;border-top:1px solid var(--line);display:flex;align-items:center;gap:14px;
+  font:600 36px/1 var(--sans);color:var(--ink-hi)}
+[data-id="dash"] .mail .to i{display:block;width:22px;height:22px;border-radius:50%;background:var(--yes);opacity:.15;
+  transform:scale(.6);transition:opacity .2s ease-out,transform .25s cubic-bezier(.2,.9,.3,1)}
+[data-id="dash"] .mail .to span{margin-left:14px}
+[data-id="dash"] .mail.on .to i{opacity:1;transform:none}
+[data-id="dash"] .mail.on .to i:nth-child(1){transition-delay:.30s} [data-id="dash"] .mail.on .to i:nth-child(2){transition-delay:.42s}
+[data-id="dash"] .mail.on .to i:nth-child(3){transition-delay:.54s} [data-id="dash"] .mail.on .to i:nth-child(4){transition-delay:.66s}
+[data-id="dash"] .mail.on .to i:nth-child(5){transition-delay:.78s}
+.static [data-id="dash"] *{transition:none!important}
+</style>
+<section class="slide" data-id="dash" data-speaker="Aadil" data-title="A dashboard, and alerts that email us" data-anim="dash">
+  <div class="kicker">Spec objective 4 <b>· Production monitoring</b></div>
+  <div class="objs" data-done="5"><i></i><i></i><i></i><i></i><i></i></div>
+  <h1 class="head">8 at a time. Not one error.</h1>
+
+  <div class="exhibit dash-ex">
+    <div class="tab"><b>EXHIBIT</b> · Cloud Monitoring dashboard, undersigned-api · re-drawn</div>
+    <div class="tile t1">
+      <div class="tt">Requests per minute</div>
+      <div class="kpi"><span class="v" data-to="320">320</span><small>per min at peak</small></div>
+      <div class="lg" style="right:92px;top:74px"><span><i style="--c:var(--ink-2)"></i>/retrieve</span><span><i style="--c:var(--ours)"></i>/link</span><span><i style="--c:var(--waiting)"></i>/health</span></div>
+    </div>
+    <div class="tile t2">
+      <div class="tt">Server errors (5xx)</div>
+      <div class="kpi ok">0<small>the whole time</small></div>
+    </div>
+    <div class="tile t3">
+      <div class="tt">p95 latency, inside the app</div>
+      <div class="kpi"><span class="v" data-to="237">237</span><small>ms, /link at worst</small></div>
+      <div class="lg ln" style="left:40px;top:118px"><span><i style="--c:var(--ink-2)"></i>/retrieve</span><span><i style="--c:var(--ours)"></i>/link</span><span><i style="--c:var(--waiting)"></i>/health</span></div>
+    </div>
+    <div class="tile t4">
+      <div class="tt">Instances running</div>
+      <div class="kpi">1<small>of 2 allowed</small></div>
+    </div>
+  </div>
+
+  <div class="src strong under" data-until="1">load test from a laptop · 12 Nov, 19:20 to 19:34 ET · same window as the README screenshot</div>
+  <div class="src strong under" data-step="1">live alerts: any server error in 5 min · /link p95 over 1 s for 10 min · code in monitoring/</div>
+
+  <div class="exhibit mail" data-step="1">
+    <div class="tab"><b>EXHIBIT</b> · the alert email, 12 Nov, 19:45 ET · re-typeset</div>
+    <div class="chips"><span class="chip fired">Log alert fired</span><span class="chip">No severity</span></div>
+    <div class="ttl">undersigned-api TEST alert</div>
+    <div class="kv">
+      <span>Condition</span><span>A request to <code>/health?alert_test=1</code></span>
+      <span>Note</span><span>A one-off test that undersigned-api alert emails reach the team. Nothing is wrong and no action is needed.</span>
+    </div>
+    <div class="to"><i></i><i></i><i></i><i></i><i></i><span>Sent to all 5 of us.</span></div>
+  </div>
+  <aside>It keeps receipts. Now something reads them. This is our Cloud Monitoring dashboard, re-drawn from the real one. We load-tested the API from a laptop, up to 8 requests at a time: 2,083 requests in these 14 minutes. Requests per minute, top left. Server errors, top right: zero, the whole time. Response time, bottom left: the slowest 5% of slash link calls stayed under a quarter of a second. The dashed line is where an alert fires, at one second. And one instance handled all of it, out of the 2 we allow. [click] If it breaks, it emails us. Two alerts: any server error, or slash link getting slow. We fired a test alert on purpose, and this is the email it sent to all five of us. The dashboard and the alerts are code, in the monitoring folder. One script sets them up. <i>Only if asked about cold starts: they are not in this chart, which times requests inside the app. The first request after the service scales to zero takes 90 to 112 seconds, measured from outside by scripts/latency_check.sh. Only if asked where the numbers come from: requests and latency from our own log line per request, errors and instances from Cloud Run's own metrics.</i></aside>
+</section>
+
+<style>
 [data-id="risks"] .cols{position:absolute;left:160px;top:356px;width:1600px}
 [data-id="risks"] .cols .label{position:absolute;top:0}
 [data-id="risks"] .rk{position:absolute;left:160px;top:400px;width:1600px;list-style:none}
@@ -2265,6 +2352,138 @@ window.DATA = {"colors":{"a":"#3ddc97","p":"#f5c451","r":"#a98bff","e":"#8b9bb4"
       draw(section, T_IDLE + .3);                                     // the end of the story, nothing mid-motion
       if (!isStatic()) loop(section, performance.now() - (T_IDLE + .3) * 1000);
     },
+  };
+})();
+
+/* G_dash.js */
+/* dash: the Cloud Monitoring dashboard for undersigned-api, re-drawn from the same data as
+   docs/evidence/cloud-run/monitoring-dashboard.png (load test, 12 Nov 2026, 19:20 to 19:35 ET).
+   Numbers read back from the Cloud Monitoring API for that window, not traced from the picture:
+   requests from the log-based metric undersigned_api_requests (per minute, by route),
+   p95 from undersigned_api_latency (5-minute windows, plotted at each window's end like the dashboard),
+   errors from run.googleapis.com/request_count (2xx only, no 5xx), instances from container/instance_count (1 active). */
+(function () {
+  const L = window.LIB;
+  const C = { link: L.C.ours, retrieve: L.C.ink2, health: '#7f8aa2' /* --waiting */, grid: 'rgba(255,255,255,.08)',
+              axis: L.C.ink3, ok: L.C.a, alert: L.C.d };
+  // minute starting at 19:20, 19:21, ... 19:33
+  const REQ = {
+    retrieve: [32, 54, 67, 67, 29, 35, 46, 18, 14, 16, 7, 10, 8, 0],
+    link:     [121, 228, 215, 220, 134, 117, 109, 71, 74, 69, 38, 34, 33, 2],
+    health:   [23, 34, 30, 33, 21, 20, 17, 7, 6, 9, 4, 4, 7, 0],
+  };
+  // p95 in ms of the 5 minutes ending at 19:20, 19:25, 19:30, 19:35
+  const P95 = { retrieve: [185, 343, 236, 117], link: [110, 237, 148, 72], health: [9, 94, 75, 5] };
+  const SPAN = 15;                                   // the x axis: 19:20 to 19:35, in minutes
+  const TILE = { t1: [184, 408], t2: [972, 408], t3: [184, 676], t4: [972, 676] };   // = .dash-ex + .t1..t4 in CSS
+  const plot = t => ({ x: TILE[t][0] + 22, y: TILE[t][1] + 66, w: 672, h: 142 });
+
+  function axes(ctx, p, ticks) {                     // ticks: [[value as 0..1 of the height, label], ...]
+    ctx.lineWidth = 1; ctx.font = '400 16px ' + L.MONO; ctx.textBaseline = 'middle';
+    ticks.forEach(([k, label]) => {
+      const y = Math.round(p.y + p.h - k * p.h) + 0.5;
+      ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(p.x, y); ctx.lineTo(p.x + p.w, y); ctx.stroke();
+      ctx.fillStyle = C.axis; ctx.textAlign = 'left'; ctx.fillText(label, p.x + p.w + 10, y);
+    });
+    ctx.textBaseline = 'top'; ctx.textAlign = 'center';
+    ['19:20', '19:25', '19:30', '19:35'].forEach((s, i) => ctx.fillText(s, p.x + (i * 5 / SPAN) * p.w, p.y + p.h + 10));
+    ctx.textAlign = 'left';
+  }
+
+  function dashDraw(section, t) {
+    const ctx = L.canvas(section, { front: true });
+    const E = L.ease;
+
+    // 1 · requests per minute, stacked by route: bars rise left to right
+    let p = plot('t1');
+    const yMax = 400, mw = p.w / SPAN, bw = mw * 0.7;
+    axes(ctx, p, [[0, '0'], [0.25, '100'], [0.5, '200'], [0.75, '300'], [1, '400']]);
+    for (let i = 0; i < REQ.link.length; i++) {
+      const k = E.out(L.seg(t, 0.04 + i * 0.03, 0.34 + i * 0.03));
+      if (k <= 0) continue;
+      let base = p.y + p.h;
+      const x = p.x + i * mw + (mw - bw) / 2;
+      ['retrieve', 'link', 'health'].forEach(r => {
+        const h = REQ[r][i] / yMax * p.h * k;
+        ctx.fillStyle = C[r]; ctx.fillRect(x, base - h, bw, h);
+        base -= h;
+      });
+    }
+    // the 3 minutes at 8 requests at a time
+    const a8 = E.out(L.seg(t, 0.62, 0.8));
+    if (a8 > 0) {
+      ctx.globalAlpha = a8;
+      const x0 = p.x + 1 * mw + 4, x1 = p.x + 4 * mw - 4, y = p.y + p.h - 330 / yMax * p.h - 8;
+      ctx.strokeStyle = C.axis; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(x0, y + 5); ctx.lineTo(x0, y); ctx.lineTo(x1, y); ctx.lineTo(x1, y + 5); ctx.stroke();
+      ctx.fillStyle = L.C.ink; ctx.font = '500 17px ' + L.MONO; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText('8 at a time', (x0 + x1) / 2, y - 6);
+      ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+    }
+
+    // 2 · server errors as a share of responses: a flat line at 0 %, drawn left to right
+    p = plot('t2');
+    axes(ctx, p, [[0, '0 %'], [1, '1 %']]);
+    const e = E.inOut(L.seg(t, 0.12, 0.62));
+    if (e > 0) {
+      const xe = p.x + (14 / SPAN) * p.w * e, y0 = p.y + p.h;
+      ctx.strokeStyle = C.ok; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(p.x, y0); ctx.lineTo(xe, y0); ctx.stroke();
+      L.drawDot(ctx, xe, y0, 6, C.ok);
+    }
+
+    // 3 · p95 latency by route, with the /link alert line at 1 s
+    p = plot('t3');
+    const lMax = 1100, Y = v => p.y + p.h - v / lMax * p.h;
+    axes(ctx, p, [[0, '0'], [500 / lMax, '500 ms']]);
+    const al = E.out(L.seg(t, 0.08, 0.3));
+    if (al > 0) {
+      ctx.globalAlpha = al; ctx.strokeStyle = C.alert; ctx.lineWidth = 2; ctx.setLineDash([10, 8]);
+      const y = Math.round(Y(1000)) + 0.5;
+      ctx.beginPath(); ctx.moveTo(p.x, y); ctx.lineTo(p.x + p.w, y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = C.alert; ctx.font = '500 16px ' + L.MONO; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+      ctx.fillText('/link alert at 1 s', p.x, y - 7);
+      ctx.globalAlpha = 1;
+    }
+    ['health', 'retrieve', 'link'].forEach((r, ri) => {
+      const f = E.inOut(L.seg(t, 0.3 + ri * 0.06, 0.82 + ri * 0.06));
+      if (f <= 0) return;
+      const pts = P95[r].map((v, j) => [p.x + (j * 5 / SPAN) * p.w, Y(v)]);
+      const xEnd = p.x + f * p.w;
+      ctx.strokeStyle = C[r]; ctx.lineWidth = r === 'link' ? 4 : 2.5; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let j = 1; j < pts.length; j++) {
+        const [xa, ya] = pts[j - 1], [xb, yb] = pts[j];
+        if (xb <= xEnd) { ctx.lineTo(xb, yb); continue; }
+        if (xEnd > xa) ctx.lineTo(xEnd, ya + (yb - ya) * (xEnd - xa) / (xb - xa));
+        break;
+      }
+      ctx.stroke();
+      pts.forEach(([x, y]) => { if (x <= xEnd + 0.5) L.drawDot(ctx, x, y, r === 'link' ? 5.5 : 4.5, C[r]); });
+    });
+
+    // 4 · instances: 1 active the whole window, out of the 2 allowed
+    p = plot('t4');
+    axes(ctx, p, [[0, '0'], [0.5, '1'], [1, '2']]);
+    const n = E.inOut(L.seg(t, 0.18, 0.66));
+    if (n > 0) {
+      const x1 = p.x + (14 / SPAN) * p.w * n, y1 = p.y + p.h / 2;
+      ctx.fillStyle = 'rgba(170,179,197,.16)'; ctx.fillRect(p.x, y1, x1 - p.x, p.h / 2);
+      ctx.strokeStyle = C.retrieve; ctx.lineWidth = 3; ctx.lineCap = 'butt';
+      ctx.beginPath(); ctx.moveTo(p.x, y1); ctx.lineTo(x1, y1); ctx.stroke();
+    }
+
+    // the two counted numbers follow their charts
+    section.querySelectorAll('.kpi .v').forEach((el, i) => {
+      const k = E.out(L.seg(t, i ? 0.3 : 0.06, i ? 0.86 : 0.62));
+      el.textContent = String(Math.round(+el.dataset.to * k));
+    });
+  }
+
+  window.ANIMS.dash = {
+    enter(section, api) { dashDraw(section, 0); api.run(t => dashDraw(section, t), 2600, L.ease.linear); },
+    step(section) { dashDraw(section, 1); },      // click 1 is CSS only: the email comes forward
+    final(section) { dashDraw(section, 1); },
   };
 })();
 
