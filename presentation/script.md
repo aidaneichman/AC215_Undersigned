@@ -8,6 +8,22 @@ About 10 min 56 s at a calm pace (1574 words). Aidan 231 s · Livia 182 s · And
 
 -----
 
+## Intro · Aidan · Two of 9.2 million (unnumbered, after the cover)
+
+**Say (Aidan)**
+
+Half a kilometer from the SEC, on Hooker Street, Boston replaced its half of a lead pipe. The half under the lawn is still lead. Right by the Harvard T, Cambridge lists the Coop's water line as lead. Two of 9.2 million.
+
+**Clicks (Aidan)**
+
+- The SEC draws itself. Let it finish, about 3 seconds
+- Click 1 as you start talking: the map and the 470 m line come in
+- Next slide after "Two of 9.2 million."
+
+**Notes**
+
+- Sources: Boston Water and Sewer Commission service line inventory; Cambridge Water Department service inventory, May 2025. Do not say the Hooker St house number.
+
 ## 1 · Aidan · 9.2 million
 
 **Say (Aidan)**
@@ -21,7 +37,7 @@ About 10 min 56 s at a calm pace (1574 words). Aidan 231 s · Livia 182 s · And
 
 **Notes**
 
-- Before the call: Aidan opens Undersigned_MS3_presentation.html in Chrome and presses F for full screen. On the Mac, System Settings, Accessibility, Display, Reduce motion off. In Meet, share that Chrome tab, not the whole screen. Press R on slide 3 to check the dots move. Aidan presses every key for all five speakers. Press each click once and let the motion stop. Everyone else: camera on, mic muted until your slide.
+- Before the call: Aidan opens Undersigned_MS3_presentation.html in Chrome and presses F for full screen. The deck opens on a cover (slide 0); leave it up while screen sharing starts, then click once for the 9.2 million count. On the Mac, System Settings, Accessibility, Display, Reduce motion off. In Meet, share that Chrome tab, not the whole screen. Press R on slide 3 to check the dots move. Aidan presses every key for all five speakers. Press each click once and let the motion stop. Everyone else: camera on, mic muted until your slide.
 - Look into the camera, not at your slide. Let the number land, then wait 2 beats.
 
 ## 2 · Aidan · It is law. Who pays?
@@ -32,12 +48,12 @@ In October 2024, a rule to replace them became law. Nearly every one has to come
 
 **Clicks (Aidan)**
 
-- No clicks on this slide
+- Click 1 on "The pipe runs from the street": the pipe draws in and "Who pays?" appears
 - Next slide after "…who pays to dig it up?"
 
 **Notes**
 
-- The drawing and the question appear by themselves. No click. Do not say "the water company's pipe". Who owns that stretch is the whole dispute.
+- The street, lawn and house draw by themselves. The pipe and the question wait for the click. Do not say "the water company's pipe". Who owns that stretch is the whole dispute.
 
 ## 3 · Aidan · 277 asked. One answer.
 
