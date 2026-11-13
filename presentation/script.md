@@ -8,17 +8,17 @@ About 10 min 56 s at a calm pace (1574 words). Aidan 231 s · Livia 182 s · And
 
 -----
 
-## Intro · Aidan · Two of 9.2 million (unnumbered, after the cover)
+## Intro · Aadil · Two of 9.2 million (unnumbered, after the cover)
 
-**Say (Aidan)**
+**Say (Aadil)**
 
-Half a kilometer from the SEC, on Hooker Street, Boston replaced its half of a lead pipe. The half under the lawn is still lead. Right by the Harvard T, Cambridge lists the Coop's water line as lead. Two of 9.2 million.
+Half a kilometer from the SEC, on Hooker Street, Boston replaced its half of a lead pipe. The half under the lawn is still lead. Right by the Harvard T, Cambridge lists the Coop's water line as lead. So that's two. Aidan, how many more are there?
 
 **Clicks (Aidan)**
 
 - The SEC draws itself. Let it finish, about 3 seconds
 - Click 1 as you start talking: the map and the 470 m line come in
-- Next slide after "Two of 9.2 million."
+- Next slide after "Aidan, how many more are there?"
 
 **Notes**
 
@@ -26,19 +26,23 @@ Half a kilometer from the SEC, on Hooker Street, Boston replaced its half of a l
 
 ## 1 · Aidan · 9.2 million
 
-**Say (Aidan)**
+**Say**
 
-9.2 million. That was EPA's count, in 2023, of lead pipes carrying water into American homes. One of them could be under your lawn.
+Aadil (end of the intro slide): So that's two. Aidan, how many more are there?
+
+Aidan: A few.
+
+9.2 million. That's EPA's 2023 count of lead pipes still carrying water in this country. One of them could be under your lawn, and most people living with one have no idea.
 
 **Clicks (Aidan)**
 
-- No clicks on this slide
-- Next slide after "…them could be under your lawn."
+- Click as Aadil finishes "how many more are there?": the counter starts at 2 and climbs to 9,200,000 in about 2 seconds
+- Say "A few." while it climbs; wait for it to land before "9.2 million"
+- Next slide after "...have no idea."
 
 **Notes**
 
 - Before the call: Aidan opens Undersigned_MS3_presentation.html in Chrome and presses F for full screen. The deck opens on a cover (slide 0); leave it up while screen sharing starts, then click once for the 9.2 million count. On the Mac, System Settings, Accessibility, Display, Reduce motion off. In Meet, share that Chrome tab, not the whole screen. Press R on slide 3 to check the dots move. Aidan presses every key for all five speakers. Press each click once and let the motion stop. Everyone else: camera on, mic muted until your slide.
-- Look into the camera, not at your slide. Let the number land, then wait 2 beats.
 
 ## 2 · Aidan · It is law. Who pays?
 

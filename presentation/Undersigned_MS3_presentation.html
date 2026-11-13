@@ -562,7 +562,7 @@ Half a kilometer from the SEC, on Hooker Street, Boston replaced its half of a l
 <!-- NEAR:END -->
 
 <style>
-[data-id="n92"] .n92-num{top:286px;white-space:nowrap}
+[data-id="n92"] .n92-num{top:286px;white-space:nowrap;transform-origin:0 70%}
 [data-id="n92"] .n92-d{display:inline-block;width:.62em;text-align:center}
 [data-id="n92"] .n92-lede{position:absolute;left:var(--mx);top:644px;white-space:nowrap}
 [data-id="n92"] .n92-src{position:absolute;left:var(--mx);top:738px}
@@ -570,11 +570,13 @@ Half a kilometer from the SEC, on Hooker Street, Boston replaced its half of a l
 <section class="slide" data-id="n92" data-speaker="Aidan" data-title="9.2 million" data-anim="n92">
   <div class="kicker">Undersigned <b>· Milestone 3</b></div>
   <div class="mega head n92-num">9,200,000</div>
-  <div class="lede n92-lede">lead pipes carrying water into American homes</div>
+  <div class="lede n92-lede">lead pipes still carrying water in the US</div>
   <div class="src n92-src">EPA's count when it proposed the rule, 2023</div>
   <aside><i>Before the call: Aidan opens Undersigned_MS3_presentation.html in Chrome and presses F for full screen. On the Mac, System Settings, Accessibility, Display, Reduce motion off. In Meet, share that Chrome tab, not the whole screen. Press R on slide 3 to check the dots move. Aidan presses every key for all five speakers. Press each click once and let the motion stop. Everyone else: camera on, mic muted until your slide.</i>
-<i>Look into the camera, not at your slide. Let the number land, then wait 2 beats.</i>
-9.2 million. That was EPA's count, in 2023, of lead pipes carrying water into American homes. One of them could be under your lawn.</aside>
+<i>Aadil ends the slide before: "So that's two. Aidan, how many more are there?" Click on his question. The counter starts at 2 and climbs.</i>
+A few.
+<i>Beat. Let it land on 9,200,000 and the line fade in.</i>
+9.2 million. That's EPA's 2023 count of lead pipes still carrying water in this country. One of them could be under your lawn, and most people living with one have no idea.</aside>
 </section>
 
 <style>
@@ -1867,19 +1869,29 @@ window.DATA = {"colors":{"a":"#3ddc97","p":"#f5c451","r":"#a98bff","e":"#8b9bb4"
 (function () {
   const L = window.LIB;
 
-  /* ---------- 1 · n92: the last digits settle from 9,000,000 to 9,200,000 ---------- */
+  /* ---------- 1 · n92: counts up from 2 (the two pipes on the slide before) to 9,200,000 ----------
+     Exponential, so it lingers on 2, 3, 5, 12 for a beat ("A few."), then runs through the thousands
+     and lands on 9,200,000. The line under it fades in once the number lands. */
+  const N92 = { from: 2, to: 9200000, ms: 2300 };
   function n92Draw(section, t) {
     const el = section.querySelector('.n92-num');
     if (!el) return;
-    const v = t >= 1 ? 9200000 : Math.round(L.lerp(9000000, 9200000, t));
-    // one fixed-width cell per digit so the number does not shake while it counts
+    const u = t * t * (3 - 2 * t);                          // smoothstep on the exponent: slow start, slow landing
+    const v = t >= 1 ? N92.to : Math.round(N92.from * Math.pow(N92.to / N92.from, u));
     const txt = v.toLocaleString('en-US');
-    if (el.dataset.txt === txt) return;
-    el.dataset.txt = txt;
-    el.innerHTML = txt.replace(/\d/g, d => '<span class="n92-d">' + d + '</span>');
+    if (el.dataset.txt !== txt) {
+      el.dataset.txt = txt;
+      // one fixed-width cell per digit so the number does not shake while it counts
+      el.innerHTML = txt.replace(/\d/g, d => '<span class="n92-d">' + d + '</span>');
+    }
+    const land = L.seg(t, 0.86, 1);
+    el.style.transform = 'scale(' + (1 + 0.035 * Math.sin(Math.PI * land)) + ')';
+    section.querySelectorAll('.n92-lede, .n92-src').forEach((e, i) => {
+      e.style.opacity = String(L.ease.out(L.seg(t, 0.9 + i * 0.04, 1)));
+    });
   }
   window.ANIMS.n92 = {
-    enter(section, api) { n92Draw(section, 0); api.run(t => n92Draw(section, t), 1100); },
+    enter(section, api) { n92Draw(section, 0); api.run(t => n92Draw(section, t), N92.ms, L.ease.linear); },
     final(section) { n92Draw(section, 1); },
   };
 
