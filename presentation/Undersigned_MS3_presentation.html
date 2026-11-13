@@ -1373,6 +1373,7 @@ One note on the color. It is not from our model. Claude read EPA's response docu
 </section>
 
 <style>
+[data-id="journey"].backup .objs{display:none}
 [data-id="journey"] .qa{position:absolute;left:160px;top:296px;width:1600px;list-style:none}
 [data-id="journey"] .qa li{position:relative;display:flex;align-items:center;height:96px;border-top:1px solid var(--line)}
 [data-id="journey"] .qa li:last-child{border-bottom:1px solid var(--line)}
@@ -1389,41 +1390,7 @@ One note on the color. It is not from our model. Claude read EPA's response docu
 [data-id="journey"] .code pre i{font-style:normal;color:var(--ink-3)}
 [data-id="journey"] .fine{position:absolute;left:160px;top:690px;font:400 28px/1.3 var(--mono);color:var(--ink);white-space:nowrap}
 </style>
-<section class="slide" data-id="journey" data-speaker="Rishi" data-title="On 6 November you asked">
-  <div class="kicker">Your list <b>· 6 November</b></div>
-  <div class="objs" data-done="5"><i></i><i></i><i></i><i></i><i></i></div>
-  <h1 class="head">You asked. Where it stands.</h1>
 
-  <ul class="qa">
-    <li><span class="q">LLM through GCP?</span><i class="ck ny"></i><span class="a"><b>Iris is built to call Claude through Vertex AI.</b> No API key.</span></li>
-    <li><span class="q">New rules?</span><i class="ck ny"></i><span class="a"><b>A daily job lists them.</b> Not mapped yet.</span></li>
-  </ul>
-
-  <div class="exhibit code">
-    <div class="tab"><b>EXHIBIT</b> · outcome-graph/src/agent.py · branch oversight-app</div>
-    <pre>AsyncAnthropicVertex<i>(</i>project_id=config.GCP_PROJECT<i>,</i> region=config.VERTEX_REGION<i>)</i></pre>
-  </div>
-  <div class="fine">One-time builds ran offline. The graded MS3 stack calls no LLM at all.</div>
-
-  <svg class="abs iris" style="left:1684px;top:906px" width="76" height="99" viewBox="0 0 100 130" aria-hidden="true">
-    <defs><linearGradient id="journey-iw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e4f2ff"/><stop offset=".5" stop-color="#9cc8ff"/><stop offset="1" stop-color="#4f86ea"/></linearGradient></defs>
-    <path d="M50 4C50 4 12 58 12 86a38 38 0 0 0 76 0C88 58 50 4 50 4Z" fill="url(#journey-iw)"/>
-    <path d="M44 27C36 41 25 60 23 76" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="5" stroke-linecap="round"/>
-    <circle cx="50" cy="80" r="21" fill="#fff"/>
-    <g transform="rotate(-90 50 80)" fill="none" stroke-width="9">
-      <circle cx="50" cy="80" r="10" stroke="var(--yes)" stroke-dasharray="13.82 62.83"/>
-      <circle cx="50" cy="80" r="10" stroke="var(--partly)" stroke-dasharray="3.77 62.83" stroke-dashoffset="-13.82"/>
-      <circle cx="50" cy="80" r="10" stroke="var(--already)" stroke-dasharray="4.4 62.83" stroke-dashoffset="-17.59"/>
-      <circle cx="50" cy="80" r="10" stroke="var(--explained)" stroke-dasharray="10.68 62.83" stroke-dashoffset="-21.99"/>
-      <circle cx="50" cy="80" r="10" stroke="var(--no)" stroke-dasharray="30.16 62.83" stroke-dashoffset="-32.67"/>
-    </g>
-    <circle cx="50" cy="80" r="6.2" fill="#05070d"/><circle cx="53.4" cy="76.4" r="2.5" fill="#fff"/>
-    <path d="M43 110Q50 116 57 110" fill="none" stroke="#0b1a3d" stroke-width="3" stroke-linecap="round"/>
-  </svg>
-  <aside>Alyssa, last week you gave us a list of questions. The one you flagged most: do we call language models through GCP? Yes. Iris, the assistant in our app, is built to call Claude through Vertex AI, with no API key. To be clear, the five graded pieces you just saw call no language model at all.
-And new rules? A daily job finds them, but doesn't map them yet. That's the trigger for the retraining pipeline in MS5. [click]
-<i>Say "is built to call", not "calls": the Vertex quota for Claude was 0 on 6 Nov and no live answer has been confirmed since. If asked: the path is wired and deployed, we are waiting on Google to raise the quota.</i></aside>
-</section>
 
 <style>
 [data-id="next"] .nx{position:absolute;left:160px;top:360px;width:1600px;list-style:none}
@@ -1730,6 +1697,41 @@ The pipes are still buried. The answer isn't. Thank you.<br><br>
     <tr><td>Aadil Jamari</td><td>Objective 4, the three risks</td></tr>
   </table>
   <aside><i>Backup. Notes, not lines.</i> No "led" roles. This slide lists who presents, not who built. A "built" column comes back only with items each person has confirmed. Git shows no commits from Andrew or Aadil since Milestone 2, so ask each of them what they did off git first. Do not promise that any of us can take any part. Each of us can walk through the part we showed.</aside>
+</section>
+<section class="slide backup" data-id="journey" data-speaker="Rishi" data-title="On 6 November you asked">
+  <div class="kicker">Your list <b>· 6 November</b></div>
+  <div class="objs" data-done="5"><i></i><i></i><i></i><i></i><i></i></div>
+  <h1 class="head">You asked. Where it stands.</h1>
+
+  <ul class="qa">
+    <li><span class="q">LLM through GCP?</span><i class="ck ny"></i><span class="a"><b>Iris is built to call Claude through Vertex AI.</b> No API key.</span></li>
+    <li><span class="q">New rules?</span><i class="ck ny"></i><span class="a"><b>A daily job lists them.</b> Not mapped yet.</span></li>
+  </ul>
+
+  <div class="exhibit code">
+    <div class="tab"><b>EXHIBIT</b> · outcome-graph/src/agent.py · branch oversight-app</div>
+    <pre>AsyncAnthropicVertex<i>(</i>project_id=config.GCP_PROJECT<i>,</i> region=config.VERTEX_REGION<i>)</i></pre>
+  </div>
+  <div class="fine">One-time builds ran offline. The graded MS3 stack calls no LLM at all.</div>
+
+  <svg class="abs iris" style="left:1684px;top:906px" width="76" height="99" viewBox="0 0 100 130" aria-hidden="true">
+    <defs><linearGradient id="journey-iw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e4f2ff"/><stop offset=".5" stop-color="#9cc8ff"/><stop offset="1" stop-color="#4f86ea"/></linearGradient></defs>
+    <path d="M50 4C50 4 12 58 12 86a38 38 0 0 0 76 0C88 58 50 4 50 4Z" fill="url(#journey-iw)"/>
+    <path d="M44 27C36 41 25 60 23 76" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="50" cy="80" r="21" fill="#fff"/>
+    <g transform="rotate(-90 50 80)" fill="none" stroke-width="9">
+      <circle cx="50" cy="80" r="10" stroke="var(--yes)" stroke-dasharray="13.82 62.83"/>
+      <circle cx="50" cy="80" r="10" stroke="var(--partly)" stroke-dasharray="3.77 62.83" stroke-dashoffset="-13.82"/>
+      <circle cx="50" cy="80" r="10" stroke="var(--already)" stroke-dasharray="4.4 62.83" stroke-dashoffset="-17.59"/>
+      <circle cx="50" cy="80" r="10" stroke="var(--explained)" stroke-dasharray="10.68 62.83" stroke-dashoffset="-21.99"/>
+      <circle cx="50" cy="80" r="10" stroke="var(--no)" stroke-dasharray="30.16 62.83" stroke-dashoffset="-32.67"/>
+    </g>
+    <circle cx="50" cy="80" r="6.2" fill="#05070d"/><circle cx="53.4" cy="76.4" r="2.5" fill="#fff"/>
+    <path d="M43 110Q50 116 57 110" fill="none" stroke="#0b1a3d" stroke-width="3" stroke-linecap="round"/>
+  </svg>
+  <aside>Alyssa, last week you gave us a list of questions. The one you flagged most: do we call language models through GCP? Yes. Iris, the assistant in our app, is built to call Claude through Vertex AI, with no API key. To be clear, the five graded pieces you just saw call no language model at all.
+And new rules? A daily job finds them, but doesn't map them yet. That's the trigger for the retraining pipeline in MS5. [click]
+<i>Say "is built to call", not "calls": the Vertex quota for Claude was 0 on 6 Nov and no live answer has been confirmed since. If asked: the path is wired and deployed, we are waiting on Google to raise the quota.</i></aside>
 </section>
 
 </div>

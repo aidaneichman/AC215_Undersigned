@@ -332,23 +332,7 @@ A daily job lists new rules. It does not map them yet.
 
 - Aidan can move the mouse onto the line of code when he says "Vertex AI". The two hollow rings mean not finished yet. Say "is built to call", as the slide does, not "is live". Do not say all our LLM use goes through GCP. If asked about the builds: they ran on a laptop login, and moving them to Vertex is next. Only if one typed question to Iris works on the live site before Thursday: change the slide and the line to "calls", and take the class "ny" off that row so the ring becomes a tick. If the oversight-app branch is merged before the hash, drop "branch oversight-app" from the exhibit tab.
 
-## 19 · Rishi · On 6 November you asked
-
-**Say (Rishi)**
-
-Alyssa, last week you gave us a list of questions. The one you flagged most: do we call language models through GCP? Yes. Iris, the assistant in our app, is built to call Claude through Vertex AI, with no API key. To be clear, the five graded pieces you just saw call no language model at all.
-
-And new rules? A daily job finds them, but doesn't map them yet. That's the trigger for the retraining pipeline in MS5.
-
-**Clicks (Rishi)**
-
-- Next slide after "...retraining pipeline in MS5."
-
-**Notes**
-
-- Say "is built to call", not "calls". The Vertex quota for Claude was 0 on 6 Nov. If asked: the path is wired and deployed, we are waiting on Google to raise the quota.
-
-## 20 · Aidan · The answer isn't buried
+## 19 · Aidan · The answer isn't buried
 
 **Say (Aidan)**
 
@@ -370,7 +354,7 @@ The pipes are still buried. The answer isn't. Thank you.
 - 2 beats before "The pipes are still buried."
 - Next slide stays up for questions.
 
-## 21 · Aidan · Thank you. Questions?
+## 20 · Aidan · Thank you. Questions?
 
 **Say (Aidan)**
 
@@ -400,3 +384,18 @@ Questions?
 
 **27 · Who presents what.** No "led" roles. This slide lists who presents, not who built. A "built" column comes back only with items each person has confirmed. Git shows no commits from Andrew or Aadil since Milestone 2, so ask each of them what they did off git first. Do not promise that any of us can take any part. Each of us can walk through the part we showed.
 
+## Backup · Rishi · On 6 November you asked (only if asked)
+
+**Say (Rishi)**
+
+Alyssa, last week you gave us a list of questions. The one you flagged most: do we call language models through GCP? Yes. Iris, the assistant in our app, is built to call Claude through Vertex AI, with no API key. To be clear, the five graded pieces you just saw call no language model at all.
+
+And new rules? A daily job finds them, but doesn't map them yet. That's the trigger for the retraining pipeline in MS5.
+
+**Clicks (Rishi)**
+
+- Next slide after "...retraining pipeline in MS5."
+
+**Notes**
+
+- Say "is built to call", not "calls". The Vertex quota for Claude was 0 on 6 Nov. If asked: the path is wired and deployed, we are waiting on Google to raise the quota.
