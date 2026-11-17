@@ -3,7 +3,6 @@
 # No secrets mount, no .env; the rule comes from the Federal Register API, which needs no key.
 services:
   rule-passages:
-    env_file: []
     volumes: !override
       - ./data:/app/data
     environment:
@@ -11,7 +10,6 @@ services:
       CHROMA_HOST: chromadb
       CHROMA_PORT: 8000
   api-service:
-    env_file: []
     volumes: !override
       - ./data/derived/passages:/app/data/derived/passages:ro
     depends_on: !override

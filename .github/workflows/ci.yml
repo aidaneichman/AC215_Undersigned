@@ -72,6 +72,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: mkdir -p data/derived/passages
+      - run: touch .env   # compose validates env_file for every service, even ones not started
       - name: Bring up ChromaDB, fill it, start the API and frontend
         run: |
           docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build chromadb rule-passages api-service frontend
