@@ -64,3 +64,40 @@ jobs:
       - run: npm run lint                                                   # Added
       - run: npm test
       - run: npm run build
+
+  integration:
+    runs-on: ubuntu-24.04
+    needs: [test]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: mkdir -p data/derived/passages
+      - name: Bring up ChromaDB, fill it, start the API and frontend
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build chromadb rule-passages api-service frontend
+      - name: Wait for the API
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8000/health && exit 0
+            sleep 5
+          done
+          docker compose logs api-service rule-passages
+          exit 1
+      - name: Frontend answers on 3000 and proxies /api
+        run: |
+          curl -sf http://localhost:3000/ | grep -q "<div id=\"root\""
+          curl -sf http://localhost:3000/api/health | grep -q '"status":"ok"'
+      - run: uv sync --frozen
+        working-directory: api-service
+      - run: uv run pytest tests/integration -v --junitxml=junit-integration.xml
+        working-directory: api-service
+        env:
+          API_URL: http://localhost:8000
+      - uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: integration
+          path: api-service/junit-integration.xml
+          reporter: java-junit
+      - if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v

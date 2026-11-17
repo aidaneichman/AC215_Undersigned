@@ -21,12 +21,13 @@ dev = [
     "ruff>=0.6",
     "httpx2>=2.13",  # FastAPI's TestClient sends requests through it without starting a server
     "pytest-cov>=5",
+    "httpx>=0.28",
 ]
 
 [tool.pytest.ini_options]
-# The retrieval code lives in rule-passages; tests import it from there so there is one copy.
 pythonpath = ["src", "../rule-passages/src"]
 testpaths = ["tests"]
+addopts = "--ignore=tests/integration"
 
 [tool.coverage.run]
 source = ["src"]

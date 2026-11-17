@@ -1,0 +1,21 @@
+# docker compose -f docker-compose.yml -f docker-compose.ci.yml up ...
+# Only what the integration test needs: ChromaDB, rule-passages to fill it, the API, the frontend.
+# No secrets mount, no .env; the rule comes from the Federal Register API, which needs no key.
+services:
+  rule-passages:
+    env_file: []
+    volumes: !override
+      - ./data:/app/data
+    environment:
+      RULE_DOCKETS: EPA-HQ-OW-2022-0801
+      CHROMA_HOST: chromadb
+      CHROMA_PORT: 8000
+  api-service:
+    env_file: []
+    volumes: !override
+      - ./data/derived/passages:/app/data/derived/passages:ro
+    depends_on: !override
+      chromadb:
+        condition: service_started
+      rule-passages:
+        condition: service_completed_successfully

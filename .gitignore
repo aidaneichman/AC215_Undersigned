@@ -27,5 +27,6 @@ argument-graph/eval/pack/out/
 argument-graph/eval/pack/returned/
 
 junit.xml
+junit-integration.xml
 coverage.xml
 .coverage
