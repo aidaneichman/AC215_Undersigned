@@ -26,6 +26,7 @@ track = ["wandb"]
 [dependency-groups]
 dev = [
     "pytest>=8",
+    "pytest-cov>=5",
     "ruff>=0.6",
 ]
 
@@ -33,6 +34,13 @@ dev = [
 # Rule chunking and the Chroma store live in rule-passages; tests import them from there, one copy.
 pythonpath = ["src", "../rule-passages/src", "eval"]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["src"]
+
+[tool.coverage.report]
+show_missing = true
+skip_empty = true
 
 [tool.ruff]
 line-length = 100

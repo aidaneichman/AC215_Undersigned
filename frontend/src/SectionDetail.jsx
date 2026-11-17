@@ -70,7 +70,7 @@ function CitingPassages({ docket, section }) {
   }, [docket, ref, cited]);
 
   if (cited === null) {
-    return <p className="muted">Not counted yet: the passage stage has not run on this docket's letters.</p>;
+    return <p className="muted">Not counted yet: the passage stage has not run on this docket&apos;s letters.</p>;
   }
   if (cited === 0) return <p className="muted">No comment passage cites this section by number.</p>;
   if (!state) return <p className="muted">Loading passages…</p>;
@@ -80,7 +80,7 @@ function CitingPassages({ docket, section }) {
   // Counts come from links.parquet and the list from passages.parquet; the API sends null when
   // only the first exists.
   if (passages === null) return <p className="muted">The passage text for this docket is not available.</p>;
-  if (passages.length === 0) return <p className="muted">The linked passages are not in this docket's passage file.</p>;
+  if (passages.length === 0) return <p className="muted">The linked passages are not in this docket&apos;s passage file.</p>;
   return (
     <>
       <ul className="citing">

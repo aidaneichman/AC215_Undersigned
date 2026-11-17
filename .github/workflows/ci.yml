@@ -5,8 +5,13 @@ name: ci
 # frontend: runs the React tests (Vitest, fetch faked, no API needed) and checks the build.
 on:
   push:
-    branches: [main]
+    branches: [main, milestone4]         # Added: run on the working branch too
   pull_request:
+
+permissions:                             # Added: test-reporter needs these
+  contents: read
+  checks: write
+  pull-requests: write
 
 jobs:
   test:
@@ -29,8 +34,19 @@ jobs:
         if: steps.has.outputs.run == 'true'
       - run: uv run ruff check .
         if: steps.has.outputs.run == 'true'
-      - run: uv run pytest -q
+      - run: uv run pytest -q --cov --cov-report=xml --junitxml=junit.xml   # Added
         if: steps.has.outputs.run == 'true'
+      - uses: dorny/test-reporter@v1                                        # Added
+        if: always() && steps.has.outputs.run == 'true'
+        with:
+          name: pytest ${{ matrix.container }}
+          path: ${{ matrix.container }}/junit.xml
+          reporter: java-junit
+      - uses: actions/upload-artifact@v4                                    # Added
+        if: always() && steps.has.outputs.run == 'true'
+        with:
+          name: coverage-${{ matrix.container }}
+          path: ${{ matrix.container }}/coverage.xml
 
   frontend:
     runs-on: ubuntu-24.04
@@ -45,5 +61,6 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - run: npm run lint                                                   # Added
       - run: npm test
       - run: npm run build

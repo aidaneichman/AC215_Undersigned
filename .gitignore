@@ -25,3 +25,7 @@ docker-volumes/
 argument-graph/eval/out/
 argument-graph/eval/pack/out/
 argument-graph/eval/pack/returned/
+
+junit.xml
+coverage.xml
+.coverage
