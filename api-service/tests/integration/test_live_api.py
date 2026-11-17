@@ -50,8 +50,10 @@ def test_retrieve_finds_rule_text_with_the_real_embedder(client, docket):
 
 
 def test_both_retrievers_answer_on_real_text(client, docket):
-    hits = client.post("/retrieve", json={"text": "lead service line", "k": 2, "docket_id": docket}).json()["hits"]
-    assert [(h["retriever"], h["rank"]) for h in hits] == [("bm25", 1), ("bm25", 2), ("dense", 1), ("dense", 2)]
+    body = {"text": "lead service line", "k": 2, "docket_id": docket}
+    hits = client.post("/retrieve", json=body).json()["hits"]
+    expected = [("bm25", 1), ("bm25", 2), ("dense", 1), ("dense", 2)]
+    assert [(h["retriever"], h["rank"]) for h in hits] == expected
 
 
 def test_unknown_docket_is_a_404_naming_the_real_one(client, docket):
