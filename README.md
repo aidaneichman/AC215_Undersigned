@@ -306,6 +306,7 @@ docker-compose.yml One service per container plus ChromaDB
 schema.md          Every file and field the pipeline reads and writes, raw through labels, and why
 docs/setup.md      Running it from a fresh clone: the demo, the full data, every .env setting, troubleshooting
 docs/decisions.md  Why each part is built the way it is, and what it was picked over
+docs/testing.md    Test tools, the three layers, coverage, and how to run every test locally
 ```
 
 Each Python container (data-collector, data-processor, campaign-builder, passage-stage, rule-passages, response-index, api-service, argument-graph, linker-train) has its own `Dockerfile`, `pyproject.toml` and `uv.lock` (managed with `uv`), and `src/main.py`. The frontend is a Node build pinned by `package-lock.json`: its `Dockerfile` runs `npm ci` and `npm run build`, and nginx serves the result. The root `pyproject.toml` is the template new containers copy from.

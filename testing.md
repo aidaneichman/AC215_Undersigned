@@ -1,0 +1,121 @@
+# Testing
+
+How Undersigned is tested, what each layer covers, and how to run it yourself. CI runs all of it on every push to `main` and `milestone4` and on every pull request (`.github/workflows/ci.yml`).
+
+## Tools
+
+| Tool | Where | What for |
+|---|---|---|
+| [pytest](https://docs.pytest.org/) | every Python container | unit and integration tests |
+| [pytest-cov](https://pytest-cov.readthedocs.io/) | every Python container | line coverage; the 50% floor is enforced on `api-service` |
+| [Ruff](https://docs.astral.sh/ruff/) | every Python container | linting (`E`, `F`, `I`, `UP`, `B`, `SIM`), 100-column lines |
+| [httpx](https://www.python-httpx.org/) | `api-service` | the integration tests call the running API over HTTP |
+| FastAPI `TestClient` | `api-service` | the unit tests call the app in-process, no server |
+| [Vitest](https://vitest.dev/) + [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/) + jsdom | `frontend` | render the page in a simulated browser with `fetch` faked |
+| [ESLint](https://eslint.org/) (flat config, `eslint-plugin-react`, `eslint-plugin-react-hooks`) | `frontend` | linting |
+| Docker Compose | CI `integration` job | brings up ChromaDB, rule-passages, the API and the frontend for the integration tests |
+| GitHub Actions | `.github/workflows/ci.yml` | runs everything above; `dorny/test-reporter` puts the per-test results in the run summary |
+
+Every container pins its tools in `pyproject.toml` (`[dependency-groups] dev`) and `uv.lock`, so `uv sync --frozen` installs the same versions locally and in CI.
+
+## The three layers
+
+### Unit tests: one container, no network, no Docker
+
+Each Python container has a `tests/` folder next to its `src/`. They run offline: the Regulations.gov and Federal Register clients are stubbed, ChromaDB is an in-memory `EphemeralClient`, and the embedder is a fake that builds vectors from keyword counts so search results are predictable (`api-service/tests/conftest.py`, same approach in `rule-passages`). No model is downloaded.
+
+| Container | Tests | What they pin |
+|---|---|---|
+| `data-collector` | 18 | the Regulations.gov client with a stubbed API: paging, checkpoints, attachment downloads |
+| `data-processor` | 47 | one record per letter, PDF text and OCR, tokenization, attachment selection, pointer regressions |
+| `campaign-builder` | 51 | exact-match and MinHash grouping, containment for personalized letters, the B-cubed scorer on hand-worked examples, the saved pipeline contract |
+| `passage-stage` | 46 | the citation reader (three families, lists, what it must not match), sentence splitting, glyph repair, the stage end to end |
+| `rule-passages` | 91 | Federal Register collection, chunking that never crosses a section, the ChromaDB store, BM25 and dense retrieval, merged ranking, the eval scorer, config |
+| `response-index` | 12 | parsing the response-to-comments layout, aligning proposed and final rule text, the stage end to end |
+| `api-service` | 44 | every endpoint through FastAPI's `TestClient`: `/health`, `/retrieve`, `/link` (with and without a model), `/rules/{docket}/sections`, `/rules/{docket}/passages`, section counts from `links.parquet`, and the 422s for bad bodies |
+| `linker-train` | 5 | the contrastive trainer's batch logic and the promotion gate |
+| `argument-graph` | 46 | the extractor harness, quote check, candidate pairs and union-find, issue counts, the LLM call wrapper (cache, re-ask, budget guard), the preamble label parser, the stage end to end on a fake backend |
+| `frontend` | 21 | the rule page in jsdom: sections listed in reading order, loading and error states, the docket picked from the address or from `/health`, the section panel and its passages; `fetch` is faked per route |
+
+Two of these cross a container boundary and are closer to integration tests: `data-processor/tests/test_downstream.py` runs the real `campaign-builder` CLI on the processor's output when both are installed, and `passage-stage/tests/test_main.py` runs that stage end to end on letters and groups at the schema's paths.
+
+### Integration tests: the real API, a real ChromaDB, the real model
+
+`api-service/tests/integration/test_live_api.py` calls a running API over HTTP. Behind it is a ChromaDB server that `rule-passages` filled from the Federal Register (the lead and copper rule, `EPA-HQ-OW-2022-0801`) using the real `bge-small-en-v1.5` embedder. The tests check:
+
+- `/health` reports the indexed docket and a non-empty collection
+- `/rules/{docket}/sections` returns the rule's sections in reading order with ascending pages
+- `/retrieve` with `method=merged` returns `k` distinct ranked hits from that docket, and a query about lead service lines finds the text that says so
+- `/retrieve` with the default method returns one ranked list per retriever (BM25, then dense), so the real embedder is exercised
+- an unknown docket is a 404 that names the real one
+- `/link` answers 503 when no model is mounted, with the setting that would turn it on
+
+These tests are skipped unless `API_URL` is set, and `uv run pytest` in `api-service` ignores the `tests/integration` folder (`addopts` in `pyproject.toml`), so the unit run stays offline.
+
+The CI job also checks the documented local URLs: `http://localhost:3000/` serves the page and `http://localhost:3000/api/health` is forwarded by nginx to the API.
+
+The stack for this comes up from a clean clone with no `.env` and no secrets: `docker-compose.ci.yml` overrides `docker-compose.yml` to drop the secrets mount and the dependency on the batch chain, and the Federal Register API needs no key.
+
+### System tests - UPDATE ONCE BUILT
+
+Planned, not built: a browser test (Playwright) that opens the rule page in the same compose stack, picks a section, and reads its passages. The two `curl` checks above cover the page loading and the proxy; the click-through is the gap.
+
+## Coverage
+
+`--cov` is configured per container in `pyproject.toml` (`[tool.coverage.run] source = ["src"]`). CI writes `coverage.xml` for each container and uploads it as an artifact named `coverage-<container>`. The 50% threshold applies to `api-service` (`[tool.coverage.report] fail_under = 50`); the other containers report without failing. As of 17 Nov 2026, `api-service` is at 94% (309 statements, 18 missed).
+
+## Run them yourself
+
+All commands from the repository root. Each container needs [uv](https://docs.astral.sh/uv/); the frontend needs Node 22.
+
+**One Python container, with coverage** (what CI's `test` job runs):
+
+```bash
+cd api-service          # or any other container
+uv sync --frozen
+uv run ruff check .
+uv run pytest -q --cov
+```
+
+Leave off `--cov` for a faster run. `uv run pytest tests/test_retrieve.py -v` runs one file; `-k name` runs tests matching a name.
+
+**Every Python container at once:**
+
+```bash
+for c in rule-passages data-collector data-processor campaign-builder passage-stage response-index api-service linker-train argument-graph; do
+  (cd $c && uv sync --frozen && uv run ruff check . && uv run pytest -q --cov) || echo "FAILED: $c"
+done
+```
+
+**Frontend:**
+
+```bash
+cd frontend
+npm ci
+npm run lint
+npm test             # vitest run
+npm run build
+```
+
+`npx vitest` (without `run`) watches files and reruns on save.
+
+**Integration tests** (needs Docker; about 4 minutes the first time while images build and the model downloads):
+
+```bash
+touch .env                                   # compose validates env_file even for services it does not start
+mkdir -p data/derived/passages
+docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build chromadb rule-passages api-service frontend
+curl http://localhost:8000/health            # wait until this answers {"status":"ok",...}
+cd api-service
+API_URL=http://localhost:8000 uv run pytest tests/integration -v
+cd ..
+docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v
+```
+
+If you already have the full stack up from `docker compose up`, skip the compose lines: the tests only need an API on port 8000 whose collection is not empty.
+
+## Reading CI
+
+Open the run under Actions. The job list shows one `test (<container>)` job per container, `frontend`, and `integration`. Below the graph, the summary has a `tests` section per job with every test name, its outcome and duration (from `dorny/test-reporter`), and an Artifacts box with the nine `coverage-<container>` files. A container's coverage table is in its pytest step's log.
+
+A `test` job turns red for a lint error, a failing test, or (for `api-service`) coverage under 50%. `integration` waits for all `test` jobs and is skipped if any fails.
