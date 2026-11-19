@@ -15,6 +15,7 @@ How Undersigned is tested, what each layer covers, and how to run it yourself. C
 | [ESLint](https://eslint.org/) (flat config, `eslint-plugin-react`, `eslint-plugin-react-hooks`) | `frontend` | linting |
 | Docker Compose | CI `integration` job | brings up ChromaDB, rule-passages, the API and the frontend for the integration tests |
 | GitHub Actions | `.github/workflows/ci.yml` | runs everything above; `dorny/test-reporter` puts the per-test results in the run summary |
+| [pre-commit]() | repo root | runs the linters and file checks before each commit |
 
 Every container pins its tools in `pyproject.toml` (`[dependency-groups] dev`) and `uv.lock`, so `uv sync --frozen` installs the same versions locally and in CI.
 
@@ -63,6 +64,12 @@ Planned, not built: a browser test (Playwright) that opens the rule page in the 
 ## Coverage
 
 `--cov` is configured per container in `pyproject.toml` (`[tool.coverage.run] source = ["src"]`). CI writes `coverage.xml` for each container and uploads it as an artifact named `coverage-<container>`. The 50% threshold applies to `api-service` (`[tool.coverage.report] fail_under = 50`); the other containers report without failing. As of 17 Nov 2026, `api-service` is at 94% (309 statements, 18 missed).
+
+## Before you commit
+
+`.pre-commit-config.yaml` runs on every `git commit`, in seconds, on the files you changed: file checks (YAML, JSON, TOML, merge markers, files over 2 MB, private keys), Ruff lint and format for Python, and ESLint for the frontend. A failure stops the commit until it is fixed. CI runs the same linters again after the push, so `--no-verify` only moves the failure to GitHub. Install once with `uv tool install pre-commit && pre-commit install`; `pre-commit run --all-files` checks everything by hand.
+
+Ruff reads each container’s `pyproject.toml`; `scripts/` and `status/` use the root one, which selects the same rules with line length relaxed because their long lines are HTML and CSS templates. The whitespace fixers skip `docs/evidence/`, `linker-train/logs/` and test fixtures, which are captured output.
 
 ## Run them yourself
 

@@ -54,7 +54,7 @@ The pipeline turns a docket's public record into files on disk (`./data`) and ve
 | LLM stages | Anthropic API, `claude-fable-5-1` by default (`GRAPH_MODEL_ID`) | `argument-graph` only. A budget guard and a cache in front of every call |
 | Containers | one Dockerfile per service, `uv` lockfiles, `docker-compose.yml` | batch stages chained with `depends_on: service_completed_successfully` |
 | Cloud | Cloud Run (API), Vertex AI (training, pipeline), GCS + DVC (data), Artifact Registry (images), Cloud Monitoring (dashboard and two alerts) | `api-service/cloudrun/`, `linker-train/vertex/`, `monitoring/` |
-| CI | GitHub Actions: Ruff, pytest with coverage, ESLint, Vitest, a compose-based integration job | `.github/workflows/ci.yml` |
+| CI | pre-commit (Ruff, ESLint, file checks) locally; GitHub Actions: Ruff, pytest with coverage, ESLint, Vitest, a compose-based integration job | `.github/workflows/ci.yml` |
 
 Design patterns the code follows:
 
