@@ -94,7 +94,9 @@ def score(pred: list[tuple[int, int]], gold: list[tuple[int, int]]) -> dict:
 
 def gold_spans(entries: pd.DataFrame) -> list[tuple[int, int]]:
     """EPA's excerpts in one letter, an excerpt filed under several codes counted once."""
-    spans = sorted({(int(s), int(e)) for s, e in zip(entries["span_start"], entries["span_end"], strict=True)})
+    spans = sorted(
+        {(int(s), int(e)) for s, e in zip(entries["span_start"], entries["span_end"], strict=True)}
+    )
     out: list[tuple[int, int]] = []
     for sp in spans:
         if out and iou(out[-1], sp) >= 0.9:
@@ -194,11 +196,15 @@ def main() -> int:
         numbered = "\n".join(
             f"[{i}] {' '.join(r['text'][s:e].split())}" for i, (s, e) in enumerate(sents, 1)
         )
-        return r, backend.complete("segment", SYSTEM, "", PROMPT.format(sentences=numbered), {}, None)
+        return r, backend.complete(
+            "segment", SYSTEM, "", PROMPT.format(sentences=numbered), {}, None
+        )
 
     todo = iter([r for r in letters if r["letter_id"] not in done])
     with out_path.open("a") as f, ThreadPoolExecutor(args.workers) as pool:
-        pending = {pool.submit(call, r) for r in [next(todo, None) for _ in range(args.workers)] if r}
+        pending = {
+            pool.submit(call, r) for r in [next(todo, None) for _ in range(args.workers)] if r
+        }
         while pending:
             fut = next(as_completed(pending))
             pending.remove(fut)
@@ -207,7 +213,9 @@ def main() -> int:
             rec = {
                 "letter_id": r["letter_id"],
                 "model": res.model,
-                "segments": parse(res.text, len(sents_of[r["letter_id"]])) if not res.error else None,
+                "segments": parse(res.text, len(sents_of[r["letter_id"]]))
+                if not res.error
+                else None,
                 "error": res.error,
                 "usd": res.usd,
             }

@@ -146,8 +146,9 @@ def build_docket(
         )
     elif (out / "pairs.parquet").exists():
         pairs = pd.read_parquet(out / "pairs.parquet")
-        more, pstats = _read_json(work / "review_pairs.json", []), _read_json(
-            work / "stats_pairs.json", {}
+        more, pstats = (
+            _read_json(work / "review_pairs.json", []),
+            _read_json(work / "stats_pairs.json", {}),
         )
     else:
         pairs = pd.DataFrame(columns=pairs_mod.PAIR_COLUMNS)
@@ -173,8 +174,9 @@ def build_docket(
     else:
         issues = pd.read_parquet(out / "issues.parquet")
         claim_issues = pd.read_parquet(out / "claim_issues.parquet")
-        more, istats = _read_json(work / "review_issues.json", []), _read_json(
-            work / "stats_issues.json", {}
+        more, istats = (
+            _read_json(work / "review_issues.json", []),
+            _read_json(work / "stats_issues.json", {}),
         )
     review += more
     stats.update(istats)

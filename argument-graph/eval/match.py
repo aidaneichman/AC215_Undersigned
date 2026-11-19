@@ -124,10 +124,16 @@ def main() -> int:
     ap.add_argument("--per-call", type=int, default=10)
     ap.add_argument("--threads", type=int, default=8)
     ap.add_argument("--out", default=str(HERE / "out"))
-    ap.add_argument("--reuse", action="store_true",
-                    help="keep the previous point set and verdicts where candidates are unchanged")
-    ap.add_argument("--dry-run", action="store_true",
-                    help="report what would go to the model, call nothing, write nothing")
+    ap.add_argument(
+        "--reuse",
+        action="store_true",
+        help="keep the previous point set and verdicts where candidates are unchanged",
+    )
+    ap.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="report what would go to the model, call nothing, write nothing",
+    )
     a = ap.parse_args()
 
     graph_dir = Path(a.graph_dir)

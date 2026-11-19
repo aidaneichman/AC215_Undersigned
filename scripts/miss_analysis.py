@@ -49,7 +49,7 @@ def main():
         raise SystemExit(f"no text field in test.json; keys are {list(test[0])}")
     passage = {p["qid"]: p for p in test if p["docket"] == a.docket}
 
-    rows = [json.loads(l) for l in Path(a.predictions).read_text().splitlines()]
+    rows = [json.loads(line) for line in Path(a.predictions).read_text().splitlines()]
     rows = [r for r in rows if r["split"] == "test" and r["docket"] == a.docket]
     misses = [r for r in rows if r["rank"] != 1]
     n = len(rows)
@@ -58,7 +58,9 @@ def main():
     rank_buckets = Counter()
     for r in misses:
         rk = r["rank"]
-        rank_buckets["2" if rk == 2 else "3-5" if rk <= 5 else "6-10" if rk <= 10 else ">10 (not in top10)"] += 1
+        rank_buckets[
+            "2" if rk == 2 else "3-5" if rk <= 5 else "6-10" if rk <= 10 else ">10 (not in top10)"
+        ] += 1
 
     # 2. what kind of wrong pick
     kinds = Counter()
@@ -69,7 +71,13 @@ def main():
             continue
         same_part = pick.split(".")[0] == true.split(".")[0]
         adjacent = abs(pos.get(pick, -99) - pos.get(true, 99)) == 1
-        kinds["adjacent section" if adjacent else "same part, not adjacent" if same_part else "different part"] += 1
+        kinds[
+            "adjacent section"
+            if adjacent
+            else "same part, not adjacent"
+            if same_part
+            else "different part"
+        ] += 1
 
     # 3. sections that absorb picks, and sections the model never gets
     absorb = Counter(r["top10"][0] for r in misses)
@@ -89,14 +97,18 @@ def main():
     m_miss = med([r["margin"] for r in misses])
 
     out = []
-    out.append(f"# Misses on {a.docket} ({len(misses)} of {n} test passages, {100 * (n - len(misses)) / n:.1f}% top-1)\n")
+    out.append(
+        f"# Misses on {a.docket} ({len(misses)} of {n} test passages, {100 * (n - len(misses)) / n:.1f}% top-1)\n"
+    )
     out.append("## Where the true section ranked\n")
     out += [f"- rank {k}: {v}" for k, v in sorted(rank_buckets.items())]
     out.append("\n## What was picked instead\n")
     out += [f"- {k}: {v}" for k, v in kinds.most_common()]
     out.append(f"\n## Confidence\n\nmedian margin on hits {m_hit:.3f}, on misses {m_miss:.3f}\n")
     out.append("## Sections that absorb wrong picks\n")
-    out += [f"- {s} ({heading.get(s, '?')}): picked wrongly {c} times" for s, c in absorb.most_common(8)]
+    out += [
+        f"- {s} ({heading.get(s, '?')}): picked wrongly {c} times" for s, c in absorb.most_common(8)
+    ]
     out.append("\n## Sections the model gets least often (true count >= 3)\n")
     out += [
         f"- {s} ({heading.get(s, '?')}): {hit_counts[s]}/{true_counts[s]}"
@@ -104,7 +116,10 @@ def main():
         if true_counts[s] >= 3
     ][:10]
     out.append("\n## Most common confusions (true -> picked)\n")
-    out += [f"- {t} -> {p}: {c}   [{heading.get(t, '?')} -> {heading.get(p, '?')}]" for (t, p), c in pairs.most_common(10)]
+    out += [
+        f"- {t} -> {p}: {c}   [{heading.get(t, '?')} -> {heading.get(p, '?')}]"
+        for (t, p), c in pairs.most_common(10)
+    ]
     out.append(f"\n## {a.examples} example misses\n")
     for r in sorted(misses, key=lambda r: -r["margin"])[: a.examples]:
         p = passage.get(r["qid"])

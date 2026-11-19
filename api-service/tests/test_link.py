@@ -11,8 +11,9 @@ INFO = {"run": "test", "commit": "abc1234", "margin_cutoff": 0.05, "query_prefix
 
 
 def lead(index, text, ref, heading, procedural=False):
-    return make_chunk(index, text, docket=LEAD, doc="2023-26148", ref=ref, heading=heading,
-                      procedural=procedural)
+    return make_chunk(
+        index, text, docket=LEAD, doc="2023-26148", ref=ref, heading=heading, procedural=procedural
+    )
 
 
 @pytest.fixture

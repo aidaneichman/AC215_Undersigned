@@ -9,6 +9,7 @@ import main as m
 
 # --------------------------------------------------------------------------- shards
 
+
 def test_shards_partition_the_index():
     ids = list(range(10))
     parts = [[i for i in ids if m.in_shard(i, (k, 3))] for k in (1, 2, 3)]
@@ -27,6 +28,7 @@ def test_parse_shard():
 
 
 # --------------------------------------------------------------------------- #27: window dates
+
 
 def test_filter_date_is_eastern_time_with_backoff():
     # April: EDT is UTC-4. 00:37 UTC -> 20:37 the previous evening, minus one minute.
@@ -53,6 +55,7 @@ def test_index_marked_complete_when_count_matches(tmp_path):
 
 
 # --------------------------------------------------------------------------- MAX_RECORDS
+
 
 def test_trim_index_keeps_first_n(tmp_path):
     p = tmp_path / "comments_index.jsonl"
@@ -99,6 +102,7 @@ def test_capped_pass_then_uncapped_pass_rebuilds_index(tmp_path, monkeypatch):
 
 # --------------------------------------------------------------------------- keys
 
+
 def test_key_pool_round_robins_and_skips_resting_keys():
     pool = m.KeyPool(["a", "b", "c"])
     assert [pool.next() for _ in range(4)] == ["a", "b", "c", "a"]
@@ -118,6 +122,7 @@ def test_key_pool_rests_key_when_remaining_is_low():
 
 
 # --------------------------------------------------------------------------- resumability
+
 
 def test_fetch_details_skips_records_already_on_disk(tmp_path):
     out = tmp_path
@@ -144,6 +149,7 @@ def test_fetch_details_skips_records_already_on_disk(tmp_path):
 
 
 # --------------------------------------------------------------------------- RECORD_IDS_FILE
+
 
 def test_read_record_ids_skips_comments_blanks_and_repeats(tmp_path):
     p = tmp_path / "ids.txt"

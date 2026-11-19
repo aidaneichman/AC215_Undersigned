@@ -80,11 +80,15 @@ def mine(scorer: SectionScorer, rules: dict[str, Rule], passages: list[dict], n_
                     best_other[s] = int(j)
                 if len(best_other) == n_neg:
                     break
-            out.append(Example(
-                query_text(p), rule.windows[pos].text,
-                [rule.windows[j].text for j in best_other.values()], (d, p["section"]),
-                [(d, rule.sections[s]) for s in best_other],
-            ))
+            out.append(
+                Example(
+                    query_text(p),
+                    rule.windows[pos].text,
+                    [rule.windows[j].text for j in best_other.values()],
+                    (d, p["section"]),
+                    [(d, rule.sections[s]) for s in best_other],
+                )
+            )
     return out
 
 
@@ -158,8 +162,9 @@ def fit(data: LinkingSet, train: list[dict], val: list[dict], cfg: TrainConfig, 
     history.append({"epoch": 0, "val": base})
     log(f"epoch 0  val acc@1 {base['acc@1'][0]:.3f}  acc@5 {base['acc@5'][0]:.3f}")
     if run:
-        run.log({"epoch": 0, "val/acc@1": base["acc@1"][0], "val/acc@5": base["acc@5"][0],
-                 "val/mrr": base["mrr"]})
+        run.log(
+            {"epoch": 0, "val/acc@1": base["acc@1"][0], "val/acc@5": base["acc@5"][0], "val/mrr": base["mrr"]}
+        )
 
     if cfg.limit_train:
         train = random.Random(cfg.seed).sample(train, min(cfg.limit_train, len(train)))
@@ -189,19 +194,38 @@ def fit(data: LinkingSet, train: list[dict], val: list[dict], cfg: TrainConfig, 
             sched.step()
             step += 1
             if run and step % 10 == 0:
-                run.log({"train/loss": float(np.mean(losses[-10:])), "train/lr": sched.get_last_lr()[0],
-                         "step": step})
+                run.log(
+                    {
+                        "train/loss": float(np.mean(losses[-10:])),
+                        "train/lr": sched.get_last_lr()[0],
+                        "step": step,
+                    }
+                )
         model.eval()
         with torch.no_grad():
             v = evaluate(scorer, data, val)
-        rec = {"epoch": epoch, "loss": float(np.mean(losses)), "seconds": round(time.time() - t0, 1),
-               "val": v}
+        rec = {
+            "epoch": epoch,
+            "loss": float(np.mean(losses)),
+            "seconds": round(time.time() - t0, 1),
+            "val": v,
+        }
         history.append(rec)
-        log(f"epoch {epoch}  loss {rec['loss']:.4f}  val acc@1 {v['acc@1'][0]:.3f}  "
-            f"acc@5 {v['acc@5'][0]:.3f}  {rec['seconds']}s")
+        log(
+            f"epoch {epoch}  loss {rec['loss']:.4f}  val acc@1 {v['acc@1'][0]:.3f}  "
+            f"acc@5 {v['acc@5'][0]:.3f}  {rec['seconds']}s"
+        )
         if run:
-            run.log({"epoch": epoch, "train/epoch_loss": rec["loss"], "val/acc@1": v["acc@1"][0],
-                     "val/acc@5": v["acc@5"][0], "val/mrr": v["mrr"], "step": step})
+            run.log(
+                {
+                    "epoch": epoch,
+                    "train/epoch_loss": rec["loss"],
+                    "val/acc@1": v["acc@1"][0],
+                    "val/acc@5": v["acc@5"][0],
+                    "val/mrr": v["mrr"],
+                    "step": step,
+                }
+            )
         if v["acc@1"][0] > best_acc:
             best_acc = v["acc@1"][0]
             best_state = {k: t.detach().cpu().clone() for k, t in model.state_dict().items()}

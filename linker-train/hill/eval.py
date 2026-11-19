@@ -86,8 +86,7 @@ def check_shape(model_dir: Path) -> str | None:
         mods_raw = json.loads((model_dir / "modules.json").read_text())
         mods = [m["type"].rsplit(".", 1)[-1] for m in mods_raw]
         pool = (
-            json.loads((model_dir / mods_raw[1]["path"] / "config.json").read_text())
-            if len(mods) > 1 else {}
+            json.loads((model_dir / mods_raw[1]["path"] / "config.json").read_text()) if len(mods) > 1 else {}
         )
     except (OSError, ValueError, KeyError) as e:
         return f"model/ is not a saved SentenceTransformer folder ({e})"
@@ -97,7 +96,8 @@ def check_shape(model_dir: Path) -> str | None:
     if mods != MODULES:
         return f"modules must be exactly Transformer, Pooling, Normalize; got {mods}"
     cls = pool.get("pooling_mode") == "cls" or (  # s-t 6 writes pooling_mode; older versions, flags
-        pool.get("pooling_mode_cls_token") and not pool.get("pooling_mode_mean_tokens"))
+        pool.get("pooling_mode_cls_token") and not pool.get("pooling_mode_mean_tokens")
+    )
     if not cls:
         return "pooling must stay CLS-token pooling, as bge-small and the API's ONNX export use"
     return None

@@ -339,8 +339,11 @@ def create_app(
         if app.state.linker is None:
             log.info("No LINKER_MODEL_DIR, so /link is off")
         else:
-            log.info("Linker %s ready for %s", app.state.linker.info.get("run"),
-                     ", ".join(app.state.linker.dockets))
+            log.info(
+                "Linker %s ready for %s",
+                app.state.linker.info.get("run"),
+                ", ".join(app.state.linker.dockets),
+            )
         yield
 
     app = FastAPI(title="Undersigned API", lifespan=lifespan)

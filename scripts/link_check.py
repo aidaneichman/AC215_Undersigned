@@ -46,10 +46,17 @@ def main() -> None:
         reader += out["needs_reader"]
     lat.sort()
     n = len(test)
-    summary = {"api": args.api, "docket": args.docket, "n": n, "top1": round(top1 / n, 4),
-               "top5": round(top5 / n, 4), "needs_reader_share": round(reader / n, 4),
-               "latency_ms_p50": round(lat[n // 2], 1), "latency_ms_p90": round(lat[int(0.9 * n)], 1),
-               "model": out["model"]}
+    summary = {
+        "api": args.api,
+        "docket": args.docket,
+        "n": n,
+        "top1": round(top1 / n, 4),
+        "top5": round(top5 / n, 4),
+        "needs_reader_share": round(reader / n, 4),
+        "latency_ms_p50": round(lat[n // 2], 1),
+        "latency_ms_p90": round(lat[int(0.9 * n)], 1),
+        "model": out["model"],
+    }
     Path(args.out).write_text(json.dumps(summary, indent=1))
     print(json.dumps(summary, indent=1))
 

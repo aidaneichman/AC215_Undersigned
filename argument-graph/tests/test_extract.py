@@ -33,7 +33,9 @@ def test_batches_group_by_primary_section(data_dir):
 
 def test_partition_check_and_section_resolution():
     assert extract.partition_check(["a", "b"], {"passages": [{"passage_id": "a"}]}) == (
-        ["b"], [], []
+        ["b"],
+        [],
+        [],
     )
     assert extract.partition_check(
         ["a"], {"passages": [{"passage_id": "a"}, {"passage_id": "a"}, {"passage_id": "z"}]}

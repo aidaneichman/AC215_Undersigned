@@ -98,5 +98,6 @@ def test_leveller_tells_letters_from_numerals():
     ]  # fmt: skip
     lv = pp.Leveller()
     assert [lv.level(e) for e in ("1", "a", "b", "c", "d", "e", "f", "g", "h", "i", "j")][-2:] == [
-        "lower", "lower"
+        "lower",
+        "lower",
     ]

@@ -20,15 +20,19 @@ class SectionScorer:
     def window_vectors(self, rule: Rule) -> np.ndarray:
         if rule.docket not in self._windows:
             self._windows[rule.docket] = self.model.encode(
-                [w.text for w in rule.windows], batch_size=self.batch_size,
-                normalize_embeddings=True, convert_to_numpy=True,
+                [w.text for w in rule.windows],
+                batch_size=self.batch_size,
+                normalize_embeddings=True,
+                convert_to_numpy=True,
             )
         return self._windows[rule.docket]
 
     def query_vectors(self, passages: list[dict]) -> np.ndarray:
         return self.model.encode(
-            [query_text(p) for p in passages], batch_size=self.batch_size,
-            normalize_embeddings=True, convert_to_numpy=True,
+            [query_text(p) for p in passages],
+            batch_size=self.batch_size,
+            normalize_embeddings=True,
+            convert_to_numpy=True,
         )
 
     def window_scores(self, rule: Rule, passages: list[dict]) -> np.ndarray:

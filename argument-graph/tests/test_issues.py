@@ -34,7 +34,9 @@ def test_counts_significance_and_edges():
     assert merged["section_ref"] == S84 and merged["n_claims"] == 2
     # L1 and L2 wrote the two claims; L2 is a campaign of 3 letters.
     assert (merged["n_letters"], merged["n_campaigns"], merged["n_letters_incl_copies"]) == (
-        2, 1, 4
+        2,
+        1,
+        4,
     )
     assert json.loads(merged["stances"]) == {"oppose": 1, "support": 1}
     assert merged["significant"] and list(merged["significance_from"]) == ["C000001"]

@@ -161,6 +161,6 @@ def failing_fixtures(tmp_path: Path) -> Path:
     dst = tmp_path / "fixtures_failing"
     shutil.copytree(FIXTURES, dst)
     (dst / "extract_141.84_000.json").write_text(
-        json.dumps({"results": ["Sorry, I cannot help with that.", "{\"passages\": 7}"]})
+        json.dumps({"results": ["Sorry, I cannot help with that.", '{"passages": 7}']})
     )
     return dst

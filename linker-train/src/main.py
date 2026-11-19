@@ -217,8 +217,11 @@ def cmd_train(args):
         run = wandb_run(args.name or "in", cfgd, group, ["in", *args.tag])
         model, hist = fit(data, train, val, cfg, run)
         scorer = SectionScorer(model)
-        preds = (predictions(scorer, data, test, "test") + predictions(scorer, data, unc, "uncited")
-                 + predictions(scorer, data, val, "val"))
+        preds = (
+            predictions(scorer, data, test, "test")
+            + predictions(scorer, data, unc, "uncited")
+            + predictions(scorer, data, val, "val")
+        )
         m = write_run(out, cfgd, hist, preds)
         model.save(str(out / "model"))
         log_final(run, m, preds)
@@ -241,9 +244,11 @@ def cmd_train(args):
         run = wandb_run(f"lodo-{d}", cfgd, group, ["lodo", *args.tag])
         model, hist = fit(data, train, val, cfg, run)
         scorer = SectionScorer(model)
-        preds = predictions(scorer, data, [p for p in test if p["docket"] == d], "test") + predictions(
-            scorer, data, [p for p in unc if p["docket"] == d], "uncited"
-        ) + predictions(scorer, data, val, "val")
+        preds = (
+            predictions(scorer, data, [p for p in test if p["docket"] == d], "test")
+            + predictions(scorer, data, [p for p in unc if p["docket"] == d], "uncited")
+            + predictions(scorer, data, val, "val")
+        )
         m = write_run(out / d, cfgd, hist, preds)
         if args.holdout:
             model.save(str(out / d / "model"))

@@ -128,8 +128,12 @@ def b2(reading: dict, docket: str) -> pd.DataFrame:
         )  # fmt: skip
         rows.append(
             issue_row(
-                f"B2-{p['id']}", docket, f"PART {p['section'].split('.')[0]}/§ {p['section']}",
-                p["statement"], members, {},
+                f"B2-{p['id']}",
+                docket,
+                f"PART {p['section'].split('.')[0]}/§ {p['section']}",
+                p["statement"],
+                members,
+                {},
             )  # fmt: skip
         )
     return pd.DataFrame(rows, columns=ISSUE_COLUMNS)

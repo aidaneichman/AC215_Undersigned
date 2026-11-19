@@ -16,3 +16,13 @@ dependencies = [
 dev = [
     "dvc[gs]>=3.67.1",
 ]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*" = ["E501"]
+"status/*" = ["E501"]

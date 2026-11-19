@@ -133,9 +133,13 @@ def run(
     claims = claims.copy()
     claims["linker_rank"] = pd.array(ranks, dtype="Int64")
     agree = sum(r is not None for r in ranks)
-    return claims, review, {
-        "linker_checked": True,
-        "linker_agree": agree,
-        "linker_claims": int(len(claims)),
-        "linker_agree_share": round(agree / len(claims), 4),
-    }
+    return (
+        claims,
+        review,
+        {
+            "linker_checked": True,
+            "linker_agree": agree,
+            "linker_claims": int(len(claims)),
+            "linker_agree_share": round(agree / len(claims), 4),
+        },
+    )

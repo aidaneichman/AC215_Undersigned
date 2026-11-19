@@ -141,9 +141,7 @@ class LLM:
 
     # -- one call ---------------------------------------------------------------------------------
 
-    def call(
-        self, tag: str, step: str, system: str, static: str, user: str, schema: dict
-    ) -> dict:
+    def call(self, tag: str, step: str, system: str, static: str, user: str, schema: dict) -> dict:
         """Validated JSON for a tag. Cached: raw/<tag>.json exists -> parse and return, no call."""
         raw_path = self.out / "raw" / f"{tag}.json"
         # A tag names a batch position, not its content: a smoke run with GRAPH_MAX_PASSAGES or a
@@ -205,9 +203,15 @@ class LLM:
             if ok:
                 raw_path.write_text(
                     json.dumps(
-                        {"tag": tag, "model": r.model, "stop_reason": r.stop_reason,
-                         "usage": r.usage, "usd": usd, "user_sha1": user_sha1,
-                         "result": r.text}
+                        {
+                            "tag": tag,
+                            "model": r.model,
+                            "stop_reason": r.stop_reason,
+                            "usage": r.usage,
+                            "usd": usd,
+                            "user_sha1": user_sha1,
+                            "result": r.text,
+                        }
                     )  # fmt: skip
                 )
                 self._check_budget()  # after the answer is on disk, so the paid call is kept

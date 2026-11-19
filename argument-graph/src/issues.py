@@ -100,9 +100,7 @@ def build(
     docket: str,
 ) -> tuple[pd.DataFrame, pd.DataFrame, list[dict]]:  # fmt: skip
     judged = pairs[pairs["verdict"].notna()] if "verdict" in pairs else pairs.iloc[0:0]
-    edges = [
-        (p.claim_a, p.claim_b) for p in judged.itertuples() if p.verdict in EDGE_VERDICTS
-    ]
+    edges = [(p.claim_a, p.claim_b) for p in judged.itertuples() if p.verdict in EDGE_VERDICTS]
     roots = union_find(list(claims["claim_id"]), edges)
     campaign_sizes = dict(
         zip(campaigns["campaign_id"], campaigns["n_letters"].astype(int), strict=True)
@@ -129,15 +127,15 @@ def build(
         ids = set(members["claim_id"])
         m = medoid(idx, vecs)
         label_row = claims.iloc[m]
-        label = label_row["ask"] if isinstance(label_row["ask"], str) and label_row["ask"] else (
-            label_row["quote"]
+        label = (
+            label_row["ask"]
+            if isinstance(label_row["ask"], str) and label_row["ask"]
+            else (label_row["quote"])
         )
         sig, sig_from = significance(members)
         contested = any(a in ids and b in ids for a, b in different)
         ref = members.iloc[0]["section_ref"]
-        giant = (
-            section_size[ref] >= GIANT_MIN_CLAIMS and len(idx) > GIANT_SHARE * section_size[ref]
-        )
+        giant = section_size[ref] >= GIANT_MIN_CLAIMS and len(idx) > GIANT_SHARE * section_size[ref]
         issues.append(
             {
                 "issue_id": iid,

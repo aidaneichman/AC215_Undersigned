@@ -28,9 +28,7 @@ def _resample_counts(groups: np.ndarray, n_groups: int, draws: int, seed: int) -
     return per_group[:, groups]
 
 
-def accuracy(
-    ranks: list[int], comments: list[str], ks=KS, draws: int = 2000, seed: int = 0
-) -> dict:
+def accuracy(ranks: list[int], comments: list[str], ks=KS, draws: int = 2000, seed: int = 0) -> dict:
     """Share of passages whose labelled section is ranked k or better, with a 95% interval."""
     r = np.asarray(ranks)
     names, groups = _by_comment(comments)
@@ -45,7 +43,11 @@ def accuracy(
 
 
 def paired(
-    ranks_a: list[int], ranks_b: list[int], comments: list[str], k: int = 1, draws: int = 2000,
+    ranks_a: list[int],
+    ranks_b: list[int],
+    comments: list[str],
+    k: int = 1,
+    draws: int = 2000,
     seed: int = 0,
 ) -> list[float]:
     """Accuracy at k of A minus B on the same passages, in points, with a 95% interval."""

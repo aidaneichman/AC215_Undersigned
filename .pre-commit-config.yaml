@@ -1,0 +1,48 @@
+# Checks that run on your machine before each commit. CI runs the same linters
+# again after the push (`.github/workflows/ci.yml`), so skipping these with --no-verify only
+# moves the failure to GitHub.
+#
+#   uv tool install pre-commit     # once
+#   pre-commit install             # once per clone
+#   pre-commit run --all-files     # the first time, or to check everything by hand
+#
+# Each hook runs only on the files you changed, from the repository root.
+
+repos:
+  # Housekeeping: file formats, stray whitespace, and the two things that must never be committed.
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-yaml
+        exclude: ^(docker-compose.*\.yml|linker-train/vertex/job\.yaml)$   # compose's !override tag is not plain YAML
+      - id: check-json
+        exclude: ^frontend/tsconfig.*$
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: [--maxkb=2000]               # data goes through DVC, not git
+      - id: detect-private-key
+      - id: end-of-file-fixer
+        exclude: ^(docs/evidence/|linker-train/logs/)|\.(parquet|dvc|lock|log|tex)$
+      - id: trailing-whitespace
+        exclude: ^(docs/evidence/|linker-train/logs/|.*/tests/fixtures/)|\.(parquet|dvc|lock|log|md|tex|txt)$  # markdown uses two trailing spaces for line breaks
+
+  # Python: the same Ruff rules every container's pyproject.toml selects. Ruff reads the nearest
+  # pyproject.toml for each file, so a file in api-service/ is checked with api-service's settings.
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.0                           # keep in step with ruff in the containers' uv.lock
+    hooks:
+      - id: ruff
+        args: [--fix]
+      - id: ruff-format
+
+  # Frontend: ESLint, through the repo's own install so the rules are the ones in
+  # frontend/eslint.config.js. Runs only when a file under frontend/src changes.
+  - repo: local
+    hooks:
+      - id: eslint
+        name: eslint (frontend)
+        entry: bash -c 'cd frontend && npx eslint "${@#frontend/}"' --
+        language: system
+        files: ^frontend/.*\.(js|jsx)$
+        exclude: ^frontend/dist/

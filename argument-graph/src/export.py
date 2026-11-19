@@ -68,15 +68,30 @@ def graph(
             for ref in sorted(set(claims["section_ref"]))
         ],
         "letter": [
-            {"letter_id": r.letter_id, "kind": r.kind, "state": r.state,
-             "campaign_id": campaign_of.get(r.letter_id), "org_id": None}
+            {
+                "letter_id": r.letter_id,
+                "kind": r.kind,
+                "state": r.state,
+                "campaign_id": campaign_of.get(r.letter_id),
+                "org_id": None,
+            }
             for r in letter_rows.itertuples()
         ],  # fmt: skip
         "campaign": _records(campaigns[campaigns["campaign_id"].isin(used_campaigns)]),
         "claim": _records(
             claims[
-                ["claim_id", "letter_id", "passage_id", "section_ref", "quote", "stance", "ask",
-                 "evidence_type", "needs_review", "linker_rank"]
+                [
+                    "claim_id",
+                    "letter_id",
+                    "passage_id",
+                    "section_ref",
+                    "quote",
+                    "stance",
+                    "ask",
+                    "evidence_type",
+                    "needs_review",
+                    "linker_rank",
+                ]
             ]
         ),  # fmt: skip
         "issue": _records(issues),
@@ -89,7 +104,8 @@ def graph(
         "claim_issue": _records(claim_issues),
         "letter_campaign": [
             {"letter_id": lid, "campaign_id": cid}
-            for lid, cid in campaign_of.items() if isinstance(cid, str) and cid
+            for lid, cid in campaign_of.items()
+            if isinstance(cid, str) and cid
         ],  # fmt: skip
     }
     return {"docket_id": docket, "nodes": nodes, "edges": edges}
@@ -141,8 +157,11 @@ def run(
     review = review_frame(review_rows)
     review.to_parquet(out / "review.parquet", index=False)
     (out / "graph.json").write_text(
-        json.dumps(graph(docket, letters, campaigns, claims, issues, claim_issues, ctx), indent=1,
-                   default=str)  # fmt: skip
+        json.dumps(
+            graph(docket, letters, campaigns, claims, issues, claim_issues, ctx),
+            indent=1,
+            default=str,
+        )  # fmt: skip
     )
     by_reason = {k: int(v) for k, v in review["reason"].value_counts().items()}
     totals = ledger_totals(ledger_rows)
