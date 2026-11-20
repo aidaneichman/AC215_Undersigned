@@ -1,0 +1,41 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Undersigned</title><link rel="stylesheet" href="fonts.css"><style>html,body{margin:0;width:1600px;height:900px;overflow:hidden}#stage{position:relative;width:1600px;height:900px;overflow:hidden}</style><script src="lib.js"></script></head><body><div id="stage"><canvas id="c"></canvas></div><script>
+const T={bg:'#F1EBDD',s1:'#E2DAC8',s2:'#CEC5B0',s3:'#B9AF99',s4:'#A59B85',sh:'#CFC6B1',line:C.red,thread:'rgba(200,69,45,.6)',fig:C.navy,t1:C.navy,t2:C.red};
+document.fonts.load("800 70px Inter").then(()=>{seed(7);const g=hi('c');
+g.fillStyle=T.bg;g.fillRect(0,0,1600,900);
+const ex=[.95,.20], ey=[-.60,.30];
+const O=[236,812]; const W=300,D=250,H=730;
+const pt=(x,y,z)=>[O[0]+x*ex[0]+y*ey[0], O[1]+x*ex[1]+y*ey[1]-z];
+const poly=(pts,fill)=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.fillStyle=fill;g.fill()};
+function bars(o,w,rows,skip,red){g.save();g.transform(ex[0],ex[1],ey[0],ey[1],o[0],o[1]);
+ g.fillStyle=C.gray;for(let r=0;r<rows;r++){if(r==skip)continue;let y=30+r*27;let x=28;while(x<w-40){let ww=R(34,90);if(x+ww>w-26)ww=w-26-x;g.fillRect(x,y,ww,12);x+=ww+11}}
+ if(red){g.fillStyle=T.line;g.fillRect(24,30+skip*27-6,w-48,24)}g.restore()}
+function block(z0,z1,top){
+ const t=3.4;let z=z0;while(z<z1-.1){const zz=Math.min(z+t,z1);const big=rnd()<.07;const j=big?R(-9,12):R(-2.5,2.5),k=big?R(-9,12):R(-2.5,2.5);
+  const lite=rnd()<.5;
+  poly([pt(0,D+k,z),pt(W+j,D+k,z),pt(W+j,D+k,zz),pt(0,D+k,zz)],lite?T.s1:T.s2);
+  poly([pt(W+j,D+k,z),pt(W+j,0,z),pt(W+j,0,zz),pt(W+j,D+k,zz)],lite?T.s3:T.s4);
+  poly([pt(0,0,zz),pt(W+j,0,zz),pt(W+j,D+k,zz),pt(0,D+k,zz)],rnd()<.3?'#4A4638':'#8F8672');
+  z=zz}
+ poly([pt(0,0,z1),pt(W,0,z1),pt(W,D,z1),pt(0,D,z1)],C.paper);
+ if(top){g.save();g.transform(ex[0],ex[1],ey[0],ey[1],pt(0,0,z1)[0],pt(0,0,z1)[1]);g.fillStyle=C.navy;g.fillRect(28,28,W-56,26);g.restore();bars(pt(0,40,z1),W,7,-1,false)}
+}
+const zp=H*(1-1786/3529);
+poly([pt(-6,D+16,0),pt(W+26,D+16,0),pt(W+26,-6,0),pt(-6,-6,0)],T.sh);
+block(0,zp,false);
+const S=262,zq=zp+3; const o=pt(S,0,zq);
+poly([pt(S,0,zq-9),pt(S+W,0,zq-9),pt(S+W,D,zq-9),pt(S,D,zq-9)],T.sh);
+poly([pt(S,0,zq),pt(S+W,0,zq),pt(S+W,D,zq),pt(S,D,zq)],C.paper);
+bars(o,W,8,4,true);
+const A=pt(S+W-24,30+4*27+6,zq);
+// 277 figures: hex lattice, the 277 nearest the centre, so the group is one solid disc
+const cx=1222,cy=560,s=35.5;let L=[];
+for(let r=-14;r<=14;r++)for(let q=-14;q<=14;q++){const x=(q+(r&1)*.5)*s,y=r*s*.866;L.push([x,y,x*x+y*y+ (x*.001+y*.0007)])}
+L.sort((a,b)=>a[2]-b[2]);const P=L.slice(0,277).map(p=>[cx+p[0],cy+p[1]]);
+g.strokeStyle=T.thread;g.lineWidth=1.4;
+for(const p of P){g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(p[0],p[1]);g.stroke()}
+for(const p of P)asker(g,p[0],p[1],27,T.fig);
+block(zp+7,H,true);
+g.font='800 70px Inter';g.textAlign='left';g.fillStyle=T.t1;g.fillText('277 asked.',600,108);g.fillStyle=T.t2;g.fillText('One answer: declined.',600,190);
+document.title='n='+P.length;
+grain(.05);});
+</script></body></html>

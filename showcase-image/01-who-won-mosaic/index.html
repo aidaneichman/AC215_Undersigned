@@ -1,0 +1,34 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:1600px;height:900px;overflow:hidden}svg{display:block;position:absolute;left:0;top:0}</style></head><body><svg id="S" width="1600" height="900" viewBox="0 0 1600 900"><defs id="defs"></defs><g id="g"></g><g id="top"></g><rect id="gr" width="1600" height="900" opacity="0.10" style="mix-blend-mode:multiply"/></svg><script>
+const NS='http://www.w3.org/2000/svg';
+function E(par,tag,at){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);(typeof par=='string'?document.getElementById(par):par).appendChild(e);return e}
+let seed=19;function R(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+const INK='#141B2E',CREAM='#F2ECDD',PAPER='#FFFBF1',GREEN='#2E9461',OCHRE='#E3A92B',SLATE='#8C97B0',RED='#E2492D',STONE='#B9B2A3';
+// real counts of 2,720 asks
+const COUNTS={adopted:468,partly:178,nochange:775,declined:1299};
+function segDist(px,py,a,b,c,d){const vx=c-a,vy=d-b,l=vx*vx+vy*vy;let t=((px-a)*vx+(py-b)*vy)/l;t=Math.max(0,Math.min(1,t));return Math.hypot(px-a-t*vx,py-b-t*vy)}
+function check(p,cx,cy,s,col,sw){return E(p,'path',{d:`M${cx-s*.5},${cy+s*.02} L${cx-s*.14},${cy+s*.36} L${cx+s*.5},${cy-s*.38}`,fill:'none',stroke:col,'stroke-width':sw,'stroke-linecap':'butt','stroke-linejoin':'miter'})}
+function cross(p,cx,cy,s,col,sw){return E(p,'path',{d:`M${cx-s*.4},${cy-s*.4} L${cx+s*.4},${cy+s*.4} M${cx+s*.4},${cy-s*.4} L${cx-s*.4},${cy+s*.4}`,fill:'none',stroke:col,'stroke-width':sw,'stroke-linecap':'butt'})}
+const GRAIN=`<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .2  0 0 0 0 .15  0 0 0 0 .1  0 0 0 -1.6 1.05"/></filter>`;
+
+document.getElementById("defs").innerHTML=GRAIN;document.getElementById("gr").setAttribute("filter","url(#grain)");
+E('g','rect',{width:1600,height:900,fill:CREAM});
+const C=80,Rw=34,cs=17.5,pad=24,gut=9;const bw=C*cs+3*gut+pad*2,bh=Rw*cs+pad*2,bx=(1600-bw)/2,by=36;
+E('g','path',{d:`M${bx+26},${by} h${bw-52} a26 26 0 0 1 26 26 v${bh-52} a26 26 0 0 1 -26 26 h${-(bw-272)} l-150,128 l22,-128 h-92 a26 26 0 0 1 -26 -26 v${-(bh-52)} a26 26 0 0 1 26 -26z`,fill:INK});
+const T=[['#2E9461','#37A06C','#268A58'],['#E3A92B','#EBB540','#D99E20'],['#8C97B0','#98A3BA','#808BA5'],['#E2492D','#EA573A','#D63F24']];
+const DK=['#1C6E44','#B47C0C','#606C88','#A92C15'];
+// one tile per real ask, column by column: adopted, partly, no change, declined
+const band=[];[COUNTS.adopted,COUNTS.partly,COUNTS.nochange,COUNTS.declined].forEach((n,k)=>{for(let i=0;i<n;i++)band.push(k)});
+const bandAt=(c,r)=>(c<0||r<0||c>=C||r>=Rw)?-1:band[c*Rw+r];
+function glyph(c,r){const b=bandAt(c,r);
+ if(b==0)return (c>=4&&c<=12&&r+c>=22&&r+c<=25)||(c>=1&&c<=4&&r-c>=14&&r-c<=17);
+ if(b==1)return (c>=15&&c<=18&&r+c>=32&&r+c<=33)||(c>=14&&c<=15&&r-c>=2&&r-c<=3);
+ if(b==2)return c>=24&&c<=36&&((r>=11&&r<=13)||(r>=19&&r<=21));
+ if(b==3){const dc=Math.abs(c-60.5),dr=Math.abs(r-16.5);return Math.abs(dc-dr)<=2&&Math.max(dc,dr)<=12.5}
+ return false}
+const ox=bx+pad,oy=by+pad;
+for(let i=0;i<2720;i++){const c=Math.floor(i/Rw),r=i%Rw,b=band[i];const px=ox+c*cs+b*gut+cs/2,py=oy+r*cs+cs/2;
+ const on=glyph(c,r),sh=!on&&b!=1&&bandAt(c-1,r-1)==b&&glyph(c-1,r-1);
+ const f=on?PAPER:sh?DK[b]:T[b][Math.floor(R()*3)];const sz=cs-3.2+(R()-.5)*1.6;
+ E('g','rect',{x:px-sz/2+(R()-.5)*1.2,y:py-sz/2+(R()-.5)*1.2,width:sz,height:sz,rx:2.5,fill:f,'data-b':b,transform:`rotate(${(R()-.5)*9} ${px} ${py})`});}
+const t=E('top','text',{x:bx+bw-4,y:852,'text-anchor':'end','font-family':'Georgia, serif','font-weight':'700','font-size':110,fill:INK,'letter-spacing':'-2'});t.textContent='2,720 asks. Who won?';
+</script></body></html>
