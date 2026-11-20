@@ -41,12 +41,12 @@ async function main() {
     </section>
 
     <section class="sec"><div class="sec-head"><h2>Spot checks by people</h2><span class="sub">A random ask, checked against EPA's paragraph</span></div>
-      <div class="acc">
+      ${rv.n ? `<div class="acc">
         <div class="tile"><b>${rv.n ? pct(rv.verdict.rate) : "–"}</b><span>verdicts judged right${rv.n ? ` · 95% range ${pct(rv.verdict.ci[0])} to ${pct(rv.verdict.ci[1])}` : ""}</span></div>
         <div class="tile"><b>${rv.n ? pct(rv.ask.rate) : "–"}</b><span>asks judged stated fairly${rv.n ? ` · 95% range ${pct(rv.ask.ci[0])} to ${pct(rv.ask.ci[1])}` : ""}</span></div>
         <div class="tile"><b>${fmt(rv.n)}</b><span>checks by ${fmt(rv.people || 0)} ${rv.people === 1 ? "person" : "people"} · ${fmt(rv.reports || 0)} problem reports</span></div>
-      </div>
-      ${rv.n < 30 ? `<p class="sub" style="margin-top:10px">${rv.n ? "Too few checks for a firm number yet; the range above shows how uncertain it is." : "No checks yet."} Each one takes about a minute. Check one below.</p>` : ""}
+      </div>` : ""}
+      ${rv.n < 30 ? `<p class="sub" style="margin-top:10px">${rv.n ? "Too few checks for a firm number yet; the range above shows how uncertain it is." : "People's spot checks start here."} Each one takes about a minute. Check one below.</p>` : ""}
       <div class="card review" id="review"></div>
     </section>
 

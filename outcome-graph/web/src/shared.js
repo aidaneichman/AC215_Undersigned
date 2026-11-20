@@ -159,8 +159,10 @@ export function reportProblem({ docket, node_id, label }) {
 }
 
 // ------------------------------------------------------------------ boot
+const BEAT_PAGE = { rule: "map", landing: "home" };
 export function initShared(page, { keys = true } = {}) {
   track(`view:${page}`);
+  if (page !== "team") import("./team-client.js").then(({ beat, beaten }) => beaten() || beat({ page: BEAT_PAGE[page] || page, label: document.title.replace(/\s*·\s*Oversight\s*$/, "") || page })).catch(() => {});
   if (keys) addEventListener("keydown", (e) => {
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); }

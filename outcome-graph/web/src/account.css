@@ -23,3 +23,8 @@
 .acct-who span { display: block; }
 .acct-who a.acct-edit { display: inline; padding: 0; color: #8fb6ff; }
 .acct-in:disabled, .pitch-in:disabled { opacity: .7; cursor: progress; }
+
+.acct-me { overflow: hidden; padding: 0; }
+.acct-me img { width: 100%; height: 100%; object-fit: cover; display: block; }
+a.acct-who { display: block; text-decoration: none; border-radius: 7px 7px 0 0; }
+a.acct-who:hover { background: rgba(255,255,255,0.04); }

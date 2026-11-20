@@ -200,6 +200,71 @@ def org(slug: str) -> dict:
                               "rule_list": rules}  # fmt: skip
 
 
+_SIDES: dict | None = None
+
+
+def _sides() -> dict:
+    """(docket, ask id) -> {org slug: "for" | "against"}, from the merged organization index."""
+    global _SIDES
+    if _SIDES is None:
+        m: dict = defaultdict(dict)
+        for k, o in org_index()["orgs"].items():
+            for r in o["rules"].values():
+                for a, side in r["positions"].items():
+                    m[(r["docket"], a)][k] = side
+        _SIDES = m
+    return _SIDES
+
+
+@router.get("/api/org/{slug}/allies")
+def org_allies(slug: str) -> dict:
+    """Who argued on the same side as this organization, who against, and which state agencies and
+    advocacy groups won asks on the topics where it lost (backers that predict adoption, see /heard)."""
+    ix = org_index()
+    o = ix["orgs"].get(slug) or ix["orgs"].get(ix["acronyms"].get(slug.lower(), ""))
+    if not o:
+        raise HTTPException(404, "No organization by that name in the mapped rules")
+    sides, orgs = _sides(), ix["orgs"]
+    ally, foe = Counter(), Counter()
+    ally_won = Counter()
+    lost_topics: dict[tuple, list] = defaultdict(list)
+    for r in o["rules"].values():
+        st = _S(r["docket"])
+        for a, side in r["positions"].items():
+            n = st.nodes[a]
+            out = _outcome(n.get("verdict"), side)
+            for k, s2 in sides[(r["docket"], a)].items():
+                if k == o["slug"]:
+                    continue
+                if s2 == side:
+                    ally[k] += 1
+                    ally_won[k] += out in ("won", "partly")
+                else:
+                    foe[k] += 1
+            if out == "lost" and side == "for":
+                lost_topics[(r["docket"], n.get("code"))].append(n["label"])
+    bring: Counter = Counter()
+    example: dict[str, dict] = {}
+    for (docket, code), labels in lost_topics.items():
+        st = _S(docket)
+        for (d2, a), who in sides.items():
+            if d2 != docket or st.nodes[a].get("code") != code or st.nodes[a].get("verdict") not in ("adopted", "partly_adopted"):
+                continue
+            for k, s2 in who.items():
+                if s2 == "for" and k != o["slug"] and orgs[k]["group"] in ("state", "local", "advocacy") \
+                        and foe[k] <= ally[k]:  # only groups that sided with them at least as often as against
+                    bring[k] += 1
+                    example.setdefault(k, {"won": st.nodes[a]["label"], "lost": labels[0], "rule": st.short, "ask": a})
+    def card(k: str, n: int, **kw) -> dict:
+        x = orgs[k]
+        return {"slug": k, "name": x["name"], "acronym": x["acronym"], "group": x["group"],
+                "group_label": GROUP.get(x["group"], x["group"]), "n": n, **kw}
+    return {"name": o["name"], "lost_for": sum(len(v) for v in lost_topics.values()),
+            "allies": [card(k, n, won=ally_won[k]) for k, n in ally.most_common(8)],
+            "opponents": [card(k, n) for k, n in foe.most_common(8)],
+            "bring": [card(k, n, example=example[k], opposed=foe[k], allied=ally[k]) for k, n in bring.most_common(6)]}
+
+
 @router.get("/og/org/{slug}.png")
 def og_org(slug: str) -> Response:
     """A share card for an organization's scorecard (1200x630), drawn with Pillow."""

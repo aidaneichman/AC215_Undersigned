@@ -36,6 +36,7 @@ from mcp_server import build as build_tools
 from store import Store, _outcome, available
 import hub
 import mcp_remote
+import teams
 
 HERE = Path(__file__).resolve().parent
 WEB = HERE.parent / "web" / "dist"
@@ -242,13 +243,37 @@ class Profile(BaseModel):
     name: str | None = None
     org_type: str | None = None
     org_name: str | None = None
+    profile: dict | None = None  # title, location, bio, linkedin, website, org_slug
+
+
+PROFILE_KEYS = {"title": 120, "location": 80, "bio": 400, "linkedin": 200, "website": 200, "org_slug": 120}
+
+
+def _clean_profile(p: dict | None) -> dict | None:
+    if p is None:
+        return None
+    out = {k: str(p.get(k) or "").strip()[:n] for k, n in PROFILE_KEYS.items() if str(p.get(k) or "").strip()}
+    for k in ("linkedin", "website"):  # links must be plain https URLs; LinkedIn must be linkedin.com
+        v = out.get(k, "")
+        if v and not v.startswith(("http://", "https://")):
+            v = "https://" + v
+        if v and not re.match(r"^https?://[\w.-]+\.[a-z]{2,}(/[^\s<>\"]*)?$", v, re.I):
+            v = ""
+        if k == "linkedin" and v and not re.match(r"^https?://([\w-]+\.)?linkedin\.com/", v, re.I):
+            v = ""
+        if v:
+            out[k] = v
+        else:
+            out.pop(k, None)
+    return out
 
 
 def _me(c: Caller) -> dict:
     u = c.user
     used = db.used(c.who)
     return {
-        "user": {k: u[k] for k in ("id", "email", "name", "org_type", "org_name")} | {"id": str(u["id"])},
+        "user": {k: u[k] for k in ("id", "email", "name", "org_type", "org_name")} | {"id": str(u["id"])}
+        | {"profile": u.get("profile") or {}, "since": str(u.get("created_at") or "")[:10]},
         "follows": db.follows(u["id"]),
         "org_follows": hub.org_follows(u["id"]),
         "drafts": len(db.drafts(u["id"])),
@@ -264,7 +289,7 @@ def me(c: Caller = Depends(require_user)) -> dict:
 
 @app.put("/api/me")
 def update_me(body: Profile, c: Caller = Depends(require_user)) -> dict:
-    db.update_profile(c.user["id"], body.org_type, body.org_name, body.name)
+    db.update_profile(c.user["id"], body.org_type, body.org_name, body.name, _clean_profile(body.profile))
     c.user = db.one("SELECT * FROM users WHERE id = %s", c.user["id"])
     return _me(c)
 
@@ -350,6 +375,9 @@ def iris_system(st: Store, c: Caller) -> str:
         lines = [f"Name: {u.get('name') or 'not given'}"]
         if u.get("org_type") or u.get("org_name"):
             lines.append(f"Organization: {u.get('org_name') or ''} ({u.get('org_type') or 'type not given'})")
+        pr = u.get("profile") or {}
+        if pr.get("title"):
+            lines.append(f"Role: {pr['title'][:120]}")
         if follows:
             lines.append("Follows: " + ", ".join(follows))
         if recent:
@@ -543,6 +571,15 @@ COACH_TOOLS = ["find_similar_asks", "search_rule_text", "get_node", "search_comm
 ASK_RE = re.compile(r"\b(?:[A-Z]{2,6}/)?ask:[\d.]+:\d+\b")
 
 
+def _coach_prompt(text: str) -> str:
+    """The draft plus a hard word budget for the rewrite: about the draft's length, never a wall of text."""
+    words = len(text.split())
+    cap = max(60, round(words * 1.2))
+    return (f"DRAFT COMMENT ({words} words):\n{text}\n\nWORD LIMIT: \"improved\" must be at most {cap} words, "
+            "counting [your data] markers as words. Fit it by cutting background, hedges and repetition, "
+            "not by dropping any of their asks. Count before you answer.")
+
+
 @app.post("/api/coach")
 async def coach_draft(body: Draft, request: Request) -> StreamingResponse:
     """The coach as an agent: it decides which past asks, rule paragraphs and comments to read,
@@ -567,7 +604,7 @@ async def coach_draft(body: Draft, request: Request) -> StreamingResponse:
         done = None
         try:
             async for ev in agent.run(
-                system=agent_system(co.s, available(config.DATA_ROOT)), history=[], prompt="DRAFT COMMENT:\n" + text,
+                system=agent_system(co.s, available(config.DATA_ROOT)), history=[], prompt=_coach_prompt(text),
                 srv=tools(co.s.docket), docket=co.s.docket, allowed=COACH_TOOLS, ui=False, max_turns=16,
             ):  # fmt: skip
                 if ev["type"] == "visit":
@@ -603,6 +640,7 @@ async def coach_draft(body: Draft, request: Request) -> StreamingResponse:
 def _startup() -> None:
     if db.enabled():
         db.migrate()
+        teams.migrate()
         from jobs.watch_rules import ready_rows
 
         for r in ready_rows(available(config.DATA_ROOT)):
@@ -621,6 +659,7 @@ def _startup() -> None:
 
 hub.setup(store, coach)
 app.include_router(hub.router)
+app.include_router(teams.router)
 app.mount("/mcp", MCP.streamable_http_app())
 
 
@@ -676,6 +715,27 @@ if WEB.exists():
     @app.get("/prepare/{docket}")
     def prepare_page(docket: str):
         return _page("prepare", "Prepare a comment · Oversight", "What EPA adopted and declined when commenters made similar points before.")
+
+    for _tool, _title, _desc in (
+        ("alliances", "Alliance map", "Which organizations fight side by side on EPA drinking-water rules, and which fight each other."),
+        ("odds", "Odds lab", "What if a state agency had backed it? A what-if simulator for getting heard by EPA."),
+        ("rewrite", "The rewrite", "Watch a federal rule change from proposal to final, and see who pushed each change."),
+        ("rematch", "The rematch", "The same asks, made to EPA in 2021 and again in 2024. Which ones won the second time."),
+        ("verdict", "Beat the model", "Guess how EPA answered real public comments, against our model."),
+    ):
+        app.add_api_route(f"/{_tool}", (lambda t=_tool, ti=_title, d=_desc: _page(t, f"{ti} · Oversight", d)), methods=["GET"], include_in_schema=False)
+
+    @app.get("/team")
+    def team_page():
+        return _page("team", "My team · Oversight", "Work on EPA rules together: see what your teammates are doing and share what you find.")
+
+    @app.get("/heard")
+    def heard_page():
+        return _page("heard", "Who gets heard · Oversight", "Across 1,021 asks on two EPA rules: who backs an ask predicts whether EPA adopts it. How it is written does not, and more signers, if anything, goes with less.")
+
+    @app.get("/profile")
+    def profile_page():
+        return _page("profile", "Your profile · Oversight")
 
     @app.get("/admin")
     def admin_page():

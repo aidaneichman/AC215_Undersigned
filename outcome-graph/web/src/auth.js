@@ -45,6 +45,7 @@ export async function initAuth() {
 export const config = () => S.cfg;
 export const me = () => S.me;
 export const signedIn = () => !!S.me;
+export const photo = () => S.user?.photoURL || "";
 export function onMe(f) { S.subs.push(f); }
 
 // A random id this browser keeps, so signed-out limits are per browser, not per network: a whole
@@ -128,9 +129,13 @@ export function accountWidget(el, { compact = false } = {}) {
     }
     const u = m.user;
     const initial = (u.name || u.email || "?").trim()[0].toUpperCase();
-    el.innerHTML = `<button class="acct-me" type="button" title="${esc(u.email)}">${esc(initial)}</button>
+    const pic = photo();
+    const role = [u.profile?.title || (u.org_type ? ORG_TYPES[u.org_type] : ""), (u.org_name || "")].filter(Boolean).join(" at ");
+    el.innerHTML = `<button class="acct-me" type="button" title="${esc(u.email)}">${pic ? `<img src="${esc(pic)}" alt="" referrerpolicy="no-referrer">` : esc(initial)}</button>
       <div class="acct-menu">
-        <div class="acct-who"><b>${esc(u.name || u.email)}</b><span>${esc(u.email)}</span>${u.org_type ? `<span>${esc(ORG_TYPES[u.org_type])}${u.org_name ? " at " + esc(u.org_name) : ""} · <a href="/#yours" class="acct-edit">Edit</a></span>` : ""}</div>
+        <a class="acct-who" href="/profile"><b>${esc(u.name || u.email)}</b><span>${esc(role || u.email)}</span></a>
+        <a href="/profile">Your profile</a>
+        <a href="/profile?edit=1">Edit profile</a>
         <a href="/#yours">Your chats and drafts</a>
         <div class="acct-left">${m.left.ask} questions and ${m.left.coach} comment checks left today</div>
         <button type="button" class="acct-out">Sign out</button>

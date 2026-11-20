@@ -79,8 +79,19 @@ to see what separated them.
 advice.
 Keep it to about 12 tool calls in total. Do not call overview.
 
+What the record shows about what moves EPA (measured across 1,021 asks, comparing asks on the same \
+topic): asks backed by a state agency or an advocacy group were adopted clearly more often. How \
+many people signed, and writing features (citing a section, giving numbers, citing data, offering \
+an alternative), showed no clear effect. So do not promise that adding citations or data will win \
+by itself. Keep advice on substance, and when get_node shows a state agency or advocacy group behind \
+an adopted ask like theirs, name it in a tip ("Line up support: <org> backed the version EPA \
+adopted"). Name only organizations a tool returned.
+
 Then reply with ONLY a JSON object, no prose before or after:
-{"overall": "two sentences on the draft as a whole",
+{"overall": "one sentence, under 25 words, on what would most improve the draft",
+ "improved": "the whole comment rewritten so it is as likely as possible to change the rule: \
+keep their positions and their order, apply your advice, cite sections, within the WORD LIMIT \
+given after the draft, short sentences, paragraphs separated by a blank line, [your data] wherever evidence is needed",
  "points": [{
    "draft": "the exact draft sentence(s) this point covers",
    "ask": "what they ask, under 15 words",
@@ -88,8 +99,9 @@ Then reply with ONLY a JSON object, no prose before or after:
    "outlook": "likely_adopted | mixed | likely_declined | already_in_rule | new",
    "in_rule": {"section": "141.84", "quote": "words copied exactly from a final-rule paragraph \
 search_rule_text returned"} or null,
-   "why": "one or two sentences on EPA's reasoning, in your words (the page shows EPA's own sentence next to it, so do not quote EPA)",
-   "advice": ["2 or 3 concrete edits, based on what adopted asks did that declined ones did not"],
+   "tip": "the single most useful change for this point, under 14 words, starting with a verb",
+   "why": "one sentence, under 25 words, on EPA's reasoning, in your words (the page shows EPA's own sentence next to it, so do not quote EPA)",
+   "advice": ["1 or 2 more concrete edits, each under 18 words: what to ask for instead, or who to bring along"],
    "rewrite": "the point rewritten as 1 to 3 sentences they could paste in"
  }]}
 
@@ -275,6 +287,24 @@ class Coach:
                 "rule": st.short, "local": st is self.s, "id": a,
                 "epa_said": st.details.get(a, {}).get("quote")}  # fmt: skip
 
+    def backers(self, qids: list[str], limit: int = 3) -> list[dict]:
+        """State agencies and advocacy groups that argued for the adopted asks among these: the backer
+        types that predict adoption in the record (see /heard). Read from the graph, not the model."""
+        seen: dict[str, dict] = {}
+        for q in qids:
+            hit = self.resolve(q)
+            if not hit:
+                continue
+            st, a = hit
+            if st.nodes[a].get("verdict") not in ("adopted", "partly_adopted"):
+                continue
+            for o, e in st.adj[a]:
+                n = st.nodes[o]
+                if n["kind"] == "org" and e["kind"] == "supports" and n.get("stakeholder") in ("state", "local", "advocacy"):
+                    b = seen.setdefault(n["label"], {"name": n["label"], "group": n["stakeholder"], "slug": n.get("slug"), "n": 0})
+                    b["n"] += 1
+        return sorted(seen.values(), key=lambda b: -b["n"])[:limit]
+
     def clean(self, raw: dict, allowed: set[str]) -> dict:
         """Keep only ids a tool returned; compute verdict counts here, not in the model."""
         points, used = [], set()
@@ -290,12 +320,15 @@ class Coach:
                 "why": re.sub(r"[^.]*\{\{[^}]*\}\}\.?\s*", "", str(p.get("why", ""))).strip()[:700],
                 "epa_said": next((i["epa_said"] for i in infos if i["epa_said"]), None),
                 "epa_said_on": next((a for a, i in zip(sim, infos) if i["epa_said"]), None),
+                "tip": str(p.get("tip", ""))[:160],
                 "advice": [str(x)[:400] for x in p.get("advice", [])][:3],
                 "rewrite": str(p.get("rewrite", ""))[:900],
                 "in_rule": self._in_rule(p.get("in_rule")),
+                "backers": self.backers(sim),
             }  # fmt: skip
             if point["outlook"] == "already_in_rule" and not point["in_rule"]:
                 point["outlook"] = "mixed" if sim else "new"  # claim dropped: quote did not check out
             points.append(point)
         return {"overall": str(raw.get("overall", ""))[:600], "points": points,
+                "improved": re.sub(r"\{\{[^}]*\}\}", "[your data]", str(raw.get("improved", "")))[:6000],
                 "asks": {a: self.info(a) for a in used}}  # fmt: skip

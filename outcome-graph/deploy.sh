@@ -17,6 +17,17 @@ WEB_KEY=$(cat .firebase-web-key)
 # DB_SECRET=0: pass it as a plain env var from .cloudsql-url instead (visible in the console).
 if [ "${DB_SECRET:-1}" = 1 ]; then DB_FLAG=(--set-secrets "DATABASE_URL=oversight-database-url:latest"); DB_ENV=""
 else DB_FLAG=(); DB_ENV=",DATABASE_URL=$(cat .cloudsql-url)"; fi
+# LLM_BACKEND=anthropic: Iris uses the Anthropic API key in Secret Manager (anthropic-api-key),
+# a demo fallback while the project's Vertex Claude quota is 0.
+# KEY_SECRET=0: pass the key as a plain env var from $ANTHROPIC_API_KEY instead (visible in the console),
+# for when the service account has no access grant on anthropic-api-key yet.
+if [ "${LLM_BACKEND:-vertex}" = anthropic ] && [ "${KEY_SECRET:-1}" = 0 ]; then
+  [ -n "${ANTHROPIC_API_KEY:-}" ] || { echo "ANTHROPIC_API_KEY is empty" >&2; exit 1; }
+  DB_ENV="$DB_ENV,ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY"
+elif [ "${LLM_BACKEND:-vertex}" = anthropic ]; then
+  if [ ${#DB_FLAG[@]} -gt 0 ]; then DB_FLAG=(--set-secrets "DATABASE_URL=oversight-database-url:latest,ANTHROPIC_API_KEY=anthropic-api-key:latest")
+  else DB_FLAG=(--set-secrets "ANTHROPIC_API_KEY=anthropic-api-key:latest"); fi
+fi
 
 (cd web && npm ci --silent && npx vite build)
 
@@ -41,4 +52,4 @@ done
 gcloud run deploy outcome-graph --source "$CTX" --region "$REGION" \
   --allow-unauthenticated --memory 2Gi --cpu 1 --min-instances 0 --max-instances 2 --timeout 300 \
   --add-cloudsql-instances "$PROJECT:$REGION:oversight-db" \
-  --set-env-vars "AGENT=${AGENT:-1},LLM_BACKEND=vertex,GOOGLE_CLOUD_PROJECT=$PROJECT,VERTEX_REGION=global,CLAUDE_MODEL=claude-sonnet-5-5,TTS_VOICE=en-US-Chirp3-HD-Aoede,FIREBASE_PROJECT=$PROJECT,FIREBASE_AUTH_DOMAIN=$PROJECT.firebaseapp.com,FIREBASE_API_KEY=$WEB_KEY,ADMIN_EMAILS=${ADMIN_EMAILS:-},PUBLIC_URL=https://outcome-graph-658318685216.us-central1.run.app$DB_ENV" ${DB_FLAG[@]+"${DB_FLAG[@]}"}
+  --set-env-vars "AGENT=${AGENT:-1},LLM_BACKEND=${LLM_BACKEND:-vertex},GOOGLE_CLOUD_PROJECT=$PROJECT,VERTEX_REGION=global,CLAUDE_MODEL=claude-sonnet-5-5,TTS_VOICE=en-US-Chirp3-HD-Aoede,FIREBASE_PROJECT=$PROJECT,FIREBASE_AUTH_DOMAIN=$PROJECT.firebaseapp.com,FIREBASE_API_KEY=$WEB_KEY,ADMIN_EMAILS=${ADMIN_EMAILS:-},PUBLIC_URL=https://outcome-graph-658318685216.us-central1.run.app$DB_ENV" ${DB_FLAG[@]+"${DB_FLAG[@]}"}

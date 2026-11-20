@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS users (
     created_at  timestamptz NOT NULL DEFAULT now(),
     last_seen   timestamptz NOT NULL DEFAULT now()
 );
+-- Profile page extras: title, location, bio, linkedin, website, org_slug (free-form, validated in server.py)
+ALTER TABLE users ADD COLUMN IF NOT EXISTS profile jsonb NOT NULL DEFAULT '{}'::jsonb;
 
 -- Every rulemaking the watcher knows about, built or not.
 --   ready             bundle built and served

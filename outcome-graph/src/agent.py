@@ -92,9 +92,14 @@ _client = None
 def vertex():
     global _client
     if _client is None:
-        from anthropic import AsyncAnthropicVertex
+        if config.LLM_BACKEND == "anthropic":  # demo fallback while Vertex Claude quota is 0
+            from anthropic import AsyncAnthropic
 
-        _client = AsyncAnthropicVertex(project_id=config.GCP_PROJECT, region=config.VERTEX_REGION)
+            _client = AsyncAnthropic()  # reads ANTHROPIC_API_KEY
+        else:
+            from anthropic import AsyncAnthropicVertex
+
+            _client = AsyncAnthropicVertex(project_id=config.GCP_PROJECT, region=config.VERTEX_REGION)
     return _client
 
 

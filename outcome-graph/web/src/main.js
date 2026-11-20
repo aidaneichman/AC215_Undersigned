@@ -5,6 +5,7 @@ import { initAuth, accountWidget, authFetch, onMe, ready, signedIn, me, config a
 import Graph from "graphology";
 import Sigma from "sigma";
 import { createNodeBorderProgram } from "@sigma/node-border";
+import { NodeSquareProgram, NodeDiamondProgram } from "./shapes.js";
 
 // ------------------------------------------------------------------ palette
 const VERDICT = {  // EPA's answer to one ask; these words are used everywhere on the page
@@ -19,7 +20,7 @@ const KIND = {
   chapter: { c: "#e8ecf4", l: "Chapter" },
   topic: { c: "#6ea8ff", l: "Topic" },
   ask: { c: "#cfd6e4", l: "Ask" },
-  section: { c: "#2fd4e6", l: "Rule section" },
+  section: { c: "#f4f7fb", l: "Rule section" },
   org: { c: "#8a96ad", l: "Commenter" },
 };
 const STAKE = {
@@ -35,6 +36,7 @@ const ORG_MUTED = "#8a96ad";
 const BG = "#080a11";
 
 import { initShared, track, openPalette, reportProblem } from "./shared.js";
+import { beat, teamPost } from "./team-client.js";
 const $ = (s) => document.querySelector(s);
 const TOUCH = matchMedia("(hover: none)").matches;
 const tapWord = TOUCH ? "Tap" : "Click";
@@ -69,6 +71,7 @@ const st = {
 const graph = new Graph({ multi: false, type: "undirected" });
 let renderer;
 
+const SHAPE = { org: `<i class="shp sq"></i>`, section: `<i class="shp dm"></i>` };  // matches the map: squares and diamonds
 function nodeColor(n) {
   if (n.kind === "ask") return VERDICT[n.verdict]?.c || "#999";
   if (n.kind === "org") return STAKE[n.stakeholder]?.[0] || ORG_MUTED;
@@ -129,10 +132,10 @@ async function load() {
   for (const n of data.nodes) st.nodes[n.id] = n;
   for (const n of data.nodes) {
     if (n.kind === "org" && !n.drawn) continue;
-    const ringed = (n.kind === "ask" && n.changed) || n.kind === "section";
+    const ringed = n.kind === "ask" && n.changed;
     graph.addNode(n.id, {
       x: n.x, y: n.y, size: nodeSize(n), color: nodeColor(n), label: n.label, kind: n.kind,
-      type: ringed ? "ring" : "circle",
+      type: n.kind === "org" ? "square" : n.kind === "section" ? "diamond" : ringed ? "ring" : "circle",
       borderColor: n.kind === "section" ? "#2fd4e6" : "#f4f7fb",
       zIndex: { section: 4, org: 3, topic: 2, ask: 1, chapter: 0 }[n.kind],
     });
@@ -146,6 +149,8 @@ async function load() {
 
   renderer = new Sigma(graph, $("#graph"), {
     nodeProgramClasses: {
+      square: NodeSquareProgram,
+      diamond: NodeDiamondProgram,
       ring: createNodeBorderProgram({
         borders: [
           { size: { value: 0.2 }, color: { attribute: "borderColor" } },
@@ -193,6 +198,9 @@ async function load() {
   buildLegend();
   buildScore();
   if (!st.noAgent) { intro(); coachIntro(); }
+  if (import.meta.env.DEV && location.search.includes("coachfixture")) {  // local layout check only
+    fetch("/coach-fixture.json").then((r) => r.json()).then((r) => { tab("coach"); $("#coach-draft").value = r.draft; st.coachSync?.(); renderCoach(r); });
+  }
   $("#stat-line").textContent = data.stats.comments
     ? `${fmt(data.stats.comments)} comments EPA answered · ${fmt(data.stats.orgs)} commenters`
     : `${fmt(data.stats.asks)} asks · EPA summarized comments without naming commenters`;
@@ -778,7 +786,7 @@ function drawOverlay(now) {
     if (!a0 || !a1 || a0.hidden || a1.hidden) continue;
     const mx = (a0.x + a1.x) / 2, my = (a0.y + a1.y) / 2;
     const cx2 = mx + (c.x - mx) * 0.18, cy2 = my + (c.y - my) * 0.18;
-    const col = L.k === "opposes" ? "#ff6b6b" : L.k === "supports" ? "#6ea8ff" : "#2fd4e6";
+    const col = L.k === "opposes" ? "#ff6b6b" : L.k === "supports" ? "#6ea8ff" : "#c9d3e6";
     // links from an answer stay faint until you point at one of their ends
     const quiet = L.cited && st.hovered !== L.s && st.hovered !== L.t;
     fxc.strokeStyle = hexA(col, quiet ? 0.07 : dense ? 0.14 : 0.3);
@@ -1019,7 +1027,7 @@ function tipHtml(n) {
   if (n.kind === "section") m = `${n.changed} of ${n.paragraphs} paragraphs changed`;
   if (n.kind === "org") { const r = n.record || {}; m = `${fmt(n.comments)} excerpts quoted · got their way on ${r.won || 0}, not on ${r.lost || 0}`; }
   const color = n.kind === "ask" ? VERDICT[n.verdict].c : n.kind === "org" ? STAKE[n.stakeholder]?.[0] : KIND[n.kind].c;
-  return `<div class="k" style="color:${color}">${esc(kinds[n.kind] || n.kind)}</div><div>${esc(n.kind === "section" ? `${n.label} ${n.title}` : n.label)}</div>${m ? `<div class="m">${m}</div>` : ""}`;
+  return `<div class="k" style="color:${color}">${SHAPE[n.kind] || ""}${esc(kinds[n.kind] || n.kind)}</div><div>${esc(n.kind === "section" ? `${n.label} ${n.title}` : n.label)}</div>${m ? `<div class="m">${m}</div>` : ""}`;
 }
 function frame(ids) {
   const pts = ids.map((id) => graph.hasNode(id) && renderer.getNodeDisplayData(id)).filter(Boolean);
@@ -1030,6 +1038,7 @@ function frame(ids) {
   renderer.getCamera().animate({ x: cx, y: cy, ratio: Math.max(0.6, Math.min(1, span * 1.3)) }, { duration: 750, easing: "cubicInOut" });
 }
 function select(id, { fly: doFly = true } = {}) {
+  try { const n = st.nodes[id]; if (n) beat({ page: "map", label: n.kind === "topic" ? `${n.code} ${n.label}` : n.label, detail: `${RULE.meta?.short || ""} · ${n.kind}`, docket: RULE.meta?.short }); } catch {}
   if (!st.nodes[id]) return;
   // a commenter clicked inside the ring glides home instead of jumping
   const from = graph.hasNode(id) && st.nodes[id].kind === "org" ? graph.getNodeAttributes(id) : null;
@@ -1097,7 +1106,7 @@ function buildLegend() {
         </div></span></span>` : ""}
       <span id="f-count"></span>
     </div>
-    <div class="lg-help">Each dot is one thing commenters asked EPA for. Color is EPA's answer. A ringed dot changed the final rule. One column per topic. ${tapWord} a dot to read EPA's answer.</div>`;
+    <div class="lg-help">Each dot is one thing commenters asked EPA for. Color is EPA's answer. A ringed dot changed the final rule. <span class="lg-shapes"><i class="shp sq"></i>commenters and <i class="shp dm"></i>rule sections appear when you pick a dot.</span> One column per topic. ${tapWord} a dot to read EPA's answer.</div>`;
   document.querySelectorAll("#legend .key[data-v]").forEach((el) => el.addEventListener("click", () =>
     setFilter({ verdict: st.filter.verdict === el.dataset.v ? "" : el.dataset.v })));
   $("#f-all").addEventListener("click", () => setFilter({ verdict: "" }));  // clears the answer only; "anyone" clears the group
@@ -1173,7 +1182,7 @@ function renderResults() {
   box.innerHTML = resultsList.map((n, i) => {
     const c = n.kind === "filter" ? n.c || "#e8ecf4" : n.kind === "ask" ? VERDICT[n.verdict].c : n.kind === "org" ? STAKE[n.stakeholder]?.[0] : KIND[n.kind].c;
     const tail = n.kind === "org" ? `<span class="m">${fmt(n.comments)} excerpts</span>` : n.kind === "ask" ? `<span class="m" style="color:${VERDICT[n.verdict].c}">${VERDICT[n.verdict].s}</span>` : "";
-    return `<div class="res ${i === resultsSel ? "sel" : ""}" data-id="${n.id}"><span class="k" style="color:${c}">${n.kind === "org" ? "who" : n.kind}</span><span class="l">${esc(n.kind === "topic" ? `${n.code} ${n.label}` : n.kind === "section" ? `${n.label} ${n.title}` : n.label)}</span>${tail}</div>`;
+    return `<div class="res ${i === resultsSel ? "sel" : ""}" data-id="${n.id}"><span class="k" style="color:${c}">${SHAPE[n.kind] || ""}${n.kind === "org" ? "who" : n.kind}</span><span class="l">${esc(n.kind === "topic" ? `${n.code} ${n.label}` : n.kind === "section" ? `${n.label} ${n.title}` : n.label)}</span>${tail}</div>`;
   }).join("");
   box.querySelectorAll(".res").forEach((el) => el.addEventListener("mousedown", (e) => { e.preventDefault(); pick(el.dataset.id); }));
 }
@@ -1203,6 +1212,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 function openNode(id) {
+  try { const n = st.nodes[id]; if (n) beat({ page: "map", label: n.kind === "topic" ? `${n.code} ${n.label}` : n.label, detail: `${RULE.meta?.short || ""} · ${n.kind}`, docket: RULE.meta?.short }); } catch {}
   if (graph.hasNode(id)) select(id);
   else inspect(id);
 }
@@ -1214,6 +1224,7 @@ function tab(name) {
   if (!document.querySelector(`#tabs button[data-tab="${name}"]`)) name = document.querySelector("#tabs button")?.dataset.tab || "ask";
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.id === `tab-${name}`));
+  try { if (name === "coach") beat({ page: "coach", label: "Drafting a comment", detail: RULE.meta?.short, docket: RULE.meta?.short }); } catch {}
   syncURL();
 }
 document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => { if (b.dataset.tab !== "inspect") st.listOpen = null; tab(b.dataset.tab); }));
@@ -1225,7 +1236,7 @@ function chip(id, count) {
   if (!n) return `<code>${esc(id)}</code>`;
   const c = n.kind === "ask" ? VERDICT[n.verdict].c : n.kind === "org" ? STAKE[n.stakeholder]?.[0] || ORG_MUTED : KIND[n.kind].c;
   const text = n.kind === "topic" ? `${n.code} ${n.label}` : n.kind === "section" ? n.label : n.label;
-  return `<span class="chip" data-id="${esc(id)}" title="${esc(text)}"><span class="d" style="background:${c}"></span><span class="l">${esc(text)}</span>${count != null ? `<span class="c">${count}</span>` : ""}</span>`;
+  return `<span class="chip" data-id="${esc(id)}" title="${esc(text)}"><span class="d k-${n.kind}" style="background:${c}"></span><span class="l">${esc(text)}</span>${count != null ? `<span class="c">${count}</span>` : ""}</span>`;
 }
 function inline(s) {
   s = esc(s);
@@ -1533,13 +1544,17 @@ function citeLine(d, n) {
   const doc = `EPA, Response to Comments on the ${RULE.meta?.title || "rule"}`;
   return `<div class="cite">
     <div class="cite-src">${esc(doc)}, section ${esc(n.code || "")}, p. ${c.page}${c.pdf ? ` · <a href="/rtc/${encodeURIComponent(RULE.meta?.short || "")}.pdf#page=${c.page}" target="_blank" rel="noopener">Open the PDF at this page</a>` : ""}</div>
-    <div class="cite-tools">${c.context ? `<button type="button" class="linkish" id="c-ctx">Show the paragraph around this</button>` : ""}<button type="button" class="linkish" id="c-copy">Copy quote with citation</button><button type="button" class="linkish" id="c-link">Copy link</button></div>
+    <div class="cite-tools">${c.context ? `<button type="button" class="linkish" id="c-ctx">Show the paragraph around this</button>` : ""}<button type="button" class="linkish" id="c-copy">Copy quote with citation</button><button type="button" class="linkish" id="c-link">Copy link</button><button type="button" class="linkish" id="c-team">Share with my team</button></div>
     <div class="cite-ctx" id="c-ctx-body" hidden></div>
   </div>`;
 }
 function wireCite(box, d, n) {
   const c = d.cite;
   if (!c) return;
+  $("#c-team")?.addEventListener("click", async (e) => {
+    const ok = await teamPost("find", n.label, { detail: `${RULE.meta?.short || ""} · EPA: ${VERDICT[n.verdict]?.l || n.verdict || ""}`, href: location.pathname + location.search }).catch(() => false);
+    e.target.textContent = ok ? "Shared with your team" : "Join a team first";
+  });
   $("#c-ctx")?.addEventListener("click", (e) => {
     const body = $("#c-ctx-body");
     if (body.hidden) {
@@ -1636,7 +1651,7 @@ async function inspect(id) {
       <div class="metric"><div class="v" style="color:var(--declined)">${fmt(v.declined || 0)}</div><div class="l">declined</div></div></div>
       <div class="recbar">${Object.entries(VERDICT).map(([k, x]) => `<div style="flex:${v[k] || 0};background:${x.c}"></div>`).join("")}</div>
       ${askIds.length ? `<button type="button" class="ghost wide" id="c-list">List all ${fmt(askIds.length)} asks in this chapter →</button>` : ""}
-      ${fold("c-top", "Topics", d.topics.length, rows(d.topics, (t) => `<div class="row" data-id="${t.id}"><span class="d" style="background:${KIND.topic.c}"></span><span class="t">${esc(t.code)} ${esc(t.label)}</span><span class="n">${fmt(t.comments)}</span></div>`))}`;
+      ${fold("c-top", "Topics", d.topics.length, rows(d.topics, (t) => `<div class="row" data-id="${t.id}"><span class="d" style="background:${KIND.topic.c}"></span><span class="t">${esc(t.code)} ${esc(t.label)}</span><span class="n">${fmt(Object.values(st.nodes[t.id]?.verdicts || {}).reduce((a, b) => a + b, 0) || t.comments)}</span></div>`))}`;
     box.innerHTML = h;
     box.querySelector("details.fold")?.setAttribute("open", "");
     $("#c-list")?.addEventListener("click", () => showList({ ids: askIds, title: `${n.label}: every ask` }));
@@ -1758,7 +1773,7 @@ let coachAsks = {};  // id -> {label, verdict, rule, local} for asks the coach c
 function coachIntro() {
   $("#coach").innerHTML = `<div class="coach-intro">
     <h2>Check a comment</h2>
-    <p>Paste a draft comment. The coach shows how EPA answered past asks that made the same points${RULE.meta?.final ? ` (the ${esc(RULE.meta.short)} rule is final, so this is practice for the next rule, or for a comment on a related one)` : ""}, then reads the final rule and suggests edits.</p>
+    <p>Paste a draft. You get it back rewritten to land, with how EPA answered each point before.</p>
     <div class="composer" id="coach-box">
       <textarea id="coach-draft" rows="5" placeholder="Paste your draft comment here, or try the example"></textarea>
       <div class="composer-foot">
@@ -1768,7 +1783,7 @@ function coachIntro() {
       </div>
     </div>
     <div id="my-drafts"></div>
-    <div class="coach-note">Evidence: the ${esc(RULE.meta?.short || "")} final rule text, and how EPA answered asks in ${Object.values(RULE.all).map((m) => esc(m.short)).join(", ") || "this rule"}. A guide, not a prediction.</div>
+    <div class="coach-note">Based on the ${esc(RULE.meta?.short || "")} final rule and EPA's answers in ${Object.values(RULE.all).map((m) => esc(m.short)).join(", ") || "this rule"}. A guide, not a prediction.</div>
   </div><div id="coach-out"></div>`;
   const ta = $("#coach-draft");
   const sync = () => {  // grow with the text; the panel scrolls past a tall draft
@@ -2105,7 +2120,7 @@ function renderLike(points) {
     ${any ? points.filter((p) => p.asks.length).map((p) => `<div class="like">
       <div class="like-pt">“${esc(short(p.point, 160))}”</div>
       ${p.asks.map((a) => `<div class="li" data-id="${a.id}">
-        <div class="li-top"><span class="pill" style="--vc:${VERDICT[a.verdict]?.c || "#8b9bb4"}">${VERDICT[a.verdict]?.s || a.verdict}</span>${a.final_rule_change ? `<span class="tag">changed the rule</span>` : ""}<span class="li-code">${a.excerpts_for} for · ${a.excerpts_against} against</span></div>
+        <div class="li-top"><span class="pill" style="--vc:${VERDICT[a.verdict]?.c || "#8b9bb4"}">${VERDICT[a.verdict]?.s || a.verdict}</span>${a.final_rule_change ? `<span class="tag">changed the rule</span>` : ""}${a.excerpts_for || a.excerpts_against ? `<span class="li-code">${a.excerpts_for} for · ${a.excerpts_against} against</span>` : ""}</div>
         <div class="li-ask">${esc(a.ask)}</div>
         ${a.epa_said ? `<div class="li-epa"><b>EPA:</b> ${esc(short(a.epa_said, 220))}</div>` : ""}
         ${a.final_rule_change ? `<div class="li-eff"><b>Final rule:</b> ${esc(short(a.final_rule_change, 180))}</div>` : ""}
@@ -2140,40 +2155,81 @@ function mixBar(mix) {
   return `<div class="mix"><div class="mixbar">${order.map((k) => mix[k] ? `<div style="flex:${mix[k]};background:${VERDICT[k].c}"></div>` : "").join("")}</div><div class="mixwords">${words}</div></div>`;
 }
 
+// word diff, draft -> improved: LCS over words, for "show what changed"
+function wordDiff(a, b) {
+  const A = a.split(/(\s+)/).filter((x) => x), B = b.split(/(\s+)/).filter((x) => x);
+  if (A.length * B.length > 900000) return esc(b);
+  const n = A.length, m = B.length, L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  let i = 0, j = 0, out = "";
+  while (i < n || j < m) {
+    if (i < n && j < m && A[i] === B[j]) { out += esc(A[i]); i++; j++; }
+    else if (j < m && (i >= n || L[i][j + 1] >= L[i + 1][j])) { out += /^\s+$/.test(B[j]) ? esc(B[j]) : `<ins>${esc(B[j])}</ins>`; j++; }
+    else { if (!/^\s+$/.test(A[i])) out += `<del>${esc(A[i])}</del>`; i++; }
+  }
+  return out.replace(/<\/ins>(\s*)<ins>/g, "$1").replace(/<\/del><del>/g, " ");
+}
+const markData = (s) => esc(s).replace(/\[your data\]|\[[^\]]{2,90}\]/gi, (x) => `<mark>${x}</mark>`).replace(/\n\s*\n/g, "</p><p>").replace(/\n/g, "<br>");
+const OUT_SHORT = { likely_adopted: "Likely to land", mixed: "Mixed record", likely_declined: "Declined before", already_in_rule: "Already in the rule", new: "New argument" };
+
 function renderCoach(r) {
   coachAsks = r.asks || {};
   coachAll = [...new Set(r.points.flatMap((p) => p.similar))].filter((id) => st.nodes[id]);
   coachLight(coachAll);
   const out = $("#coach-out");
-  out.insertAdjacentHTML("beforeend", `<div class="coach-overall">${esc(r.overall)}</div>
+  out.querySelector("#coach-like")?.remove();  // the quick no-AI matches; the cards below carry them now
+  out.querySelector(".coach-steps")?.classList.add("folded");
+  const draft = $("#coach-draft")?.value || "";
+  const improved = (r.improved || r.points.map((p) => p.rewrite).filter(Boolean).join("\n\n")).trim();
+  const holes = (improved.match(/\[your data\]|\[[^\]]{2,90}\]/gi) || []).length;
+  const land = r.points.filter((p) => p.outlook === "likely_adopted" || p.outlook === "already_in_rule").length;
+  out.insertAdjacentHTML("beforeend", `
+    ${improved ? `<div class="cbest">
+      <div class="cbest-h"><b>Your comment, rewritten</b><span class="cbest-tools"><button type="button" class="ghost sm" id="cb-diff">Show changes</button><button type="button" class="primary sm" id="cb-copy">Copy</button></span></div>
+      <div class="cbest-body" id="cb-body"><p>${markData(improved)}</p></div>
+      ${holes ? `<div class="cbest-foot"><mark>[your data]</mark> marks ${holes === 1 ? "a spot" : `${holes} spots`} where your own numbers will make it stronger.</div>` : ""}
+    </div>` : ""}
+    ${r.overall ? `<div class="coach-overall">${esc(r.overall)}</div>` : ""}
+    <div class="cpts-h"><span>Point by point</span><span>${land} of ${r.points.length} likely to land as written</span></div>
     ${r.points.map((p, i) => {
-      const [ol, oc] = OUTLOOK[p.outlook] || OUTLOOK.mixed;
+      const oc = (OUTLOOK[p.outlook] || OUTLOOK.mixed)[1];
       return `<div class="ccard" data-i="${i}">
-        <div class="ctop"><span class="cnum">${i + 1}</span><span class="cask">${esc(p.ask)}</span></div>
-        <div class="cdraft">"${esc(p.draft)}"</div>
-        <div class="coutlook" style="color:${oc};background:${hexA(oc, 0.12)}">${ol}</div>
-        ${mixBar(p.mix)}
-        ${p.changed ? `<div class="cchanged">${p.changed} of these changed the final rule</div>` : ""}
-        ${p.in_rule ? `<div class="cinrule"><div class="ch2">What the final rule says <span class="sec">§ ${esc(p.in_rule.section)}</span></div>“${esc(p.in_rule.quote)}”</div>` : ""}
-        ${p.why ? `<div class="cwhy">${esc(p.why)}</div>` : ""}
-        ${p.epa_said ? `<div class="cepa"><div class="ch2">EPA's words ${coachChip(p.epa_said_on)}</div>“${esc(p.epa_said)}”</div>` : ""}
-        ${p.advice.length ? `<div class="ch">How to make it stronger</div><ul class="cadv">${p.advice.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
-        ${p.rewrite ? `<div class="ch">Suggested wording <button class="copy" data-i="${i}">Copy</button></div><div class="crewrite">${esc(p.rewrite)}</div>` : ""}
-        ${p.similar.length ? `<div class="ch">Past asks it is based on</div><div class="chips">${p.similar.map((a) => coachChip(a)).join("")}</div>` : ""}
+        <button type="button" class="crow" aria-expanded="false">
+          <span class="cdot" style="background:${oc}"></span>
+          <span class="cmain"><span class="cask">${esc(p.ask)}</span>
+            <span class="ctip"><b style="color:${oc}">${OUT_SHORT[p.outlook] || "Mixed record"}.</b> ${esc(p.tip || p.advice[0] || p.why || "")}</span></span>
+          <span class="cchev">›</span>
+        </button>
+        ${p.backers?.length ? `<div class="cally"><span>Backed the version EPA adopted</span>${p.backers.map((b) => `<a href="${b.slug ? `/org/${esc(b.slug)}` : "#"}" target="_blank"><i class="shp sq" style="color:${STAKE[b.group]?.[0] || "#8a96ad"}"></i>${esc(b.name.length > 34 ? b.name.slice(0, 33) + "…" : b.name)}</a>`).join("")}</div>` : ""}
+        <div class="cmore">
+          ${mixBar(p.mix)}
+          ${p.why ? `<div class="cwhy">${esc(p.why)}</div>` : ""}
+          ${p.in_rule ? `<div class="cinrule"><div class="ch2">${p.outlook === "already_in_rule" ? "The final rule already says" : "What the final rule says"} <span class="sec">§ ${esc(p.in_rule.section)}</span></div>“${esc(short(p.in_rule.quote, 260))}”</div>` : ""}
+          ${p.epa_said ? `<div class="cepa"><div class="ch2">EPA, last time</div>“${esc(short(p.epa_said, 240))}”</div>` : ""}
+          ${(p.tip ? p.advice : p.advice.slice(1)).length ? `<ul class="cadv">${(p.tip ? p.advice : p.advice.slice(1)).slice(0, 2).map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
+          ${p.similar.length ? `<div class="ch">Based on</div><div class="chips">${p.similar.slice(0, 3).map((a) => coachChip(a)).join("")}</div>` : ""}
+        </div>
       </div>`;
     }).join("")}
-    <div class="meta-cost">${r.tools ? r.tools + " lookups · " : ""}${r.ms ? (r.ms / 1000).toFixed(1) + " s" : ""}${r.usd ? " · $" + r.usd.toFixed(3) : ""}</div>`);
+    <div class="meta-cost">${r.tools ? r.tools + " lookups · " : ""}${r.ms ? (r.ms / 1000).toFixed(0) + " s" : ""}</div>`);
   out.querySelectorAll(".ccard").forEach((el) => {
     const p = r.points[+el.dataset.i];
     const local = p.similar.filter((id) => st.nodes[id]);
     el.addEventListener("mouseenter", () => { coachLight(local); local.forEach((id, k) => pulse(id, VERDICT[st.nodes[id].verdict].c, k * 80)); });
     el.addEventListener("mouseleave", () => coachLight(coachAll));
+    const b = el.querySelector(".crow");
+    b.addEventListener("click", () => { const on = el.classList.toggle("open"); b.setAttribute("aria-expanded", on); });
   });
-  out.querySelectorAll(".copy").forEach((b) => b.addEventListener("click", (e) => {
-    e.stopPropagation();
-    navigator.clipboard?.writeText(r.points[+b.dataset.i].rewrite);
-    b.textContent = "Copied";
-    setTimeout(() => { b.textContent = "Copy"; }, 1400);
-  }));
-  out.querySelector(".coach-overall")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const body = out.querySelector("#cb-body");
+  out.querySelector("#cb-diff")?.addEventListener("click", (e) => {
+    const on = body.classList.toggle("diff");
+    body.innerHTML = on ? `<p>${wordDiff(draft.trim(), improved).replace(/\n\s*\n/g, "</p><p>")}</p>` : `<p>${markData(improved)}</p>`;
+    e.currentTarget.textContent = on ? "Hide changes" : "Show changes";
+  });
+  out.querySelector("#cb-copy")?.addEventListener("click", (e) => {
+    navigator.clipboard?.writeText(improved);
+    e.currentTarget.textContent = "Copied";
+    const b = e.currentTarget; setTimeout(() => { b.textContent = "Copy"; }, 1400);
+  });
+  (out.querySelector(".cbest") || out.querySelector(".coach-overall"))?.scrollIntoView({ behavior: "smooth", block: "start" });
 }

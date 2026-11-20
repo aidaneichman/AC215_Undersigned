@@ -16,7 +16,7 @@ async function render(m) {
   const d = await r.json();
   const max = Math.max(1, ...d.daily.map((x) => x.visitors)), top = Math.max(1, d.funnel[0]?.[1] || 1);
   main.innerHTML = `<div style="margin-top:18px"><div class="eyebrow">Team</div><h1 class="big" style="font-size:34px">Last ${d.days} days</h1>
-    <p class="sub">${fmt(d.users)} accounts. First-party events only; visitors are browsers, counted by a random id.</p></div>
+    <p class="sub">${fmt(d.users)} account${d.users === 1 ? "" : "s"}. First-party events only; visitors are browsers, counted by a random id.</p></div>
     <section class="sec"><h2>Visitors per day</h2><div class="card" style="display:flex;align-items:flex-end;gap:6px;height:180px">
       ${d.daily.map((x) => `<div title="${x.day}: ${x.visitors} visitors" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%"><span class="sub" style="font-size:11px">${x.visitors}</span><div style="width:100%;height:${(x.visitors / max) * 120}px;background:linear-gradient(#8fb6ff,#3d7bff);border-radius:6px 6px 2px 2px"></div><span class="sub" style="font-size:10px">${String(x.day).slice(5)}</span></div>`).join("") || `<div class="empty" style="width:100%">No events yet.</div>`}</div></section>
     <section class="sec"><h2>Funnel</h2><div class="card">${d.funnel.map(([k, n]) => `<div style="display:grid;grid-template-columns:220px 1fr 60px;gap:12px;align-items:center;margin:6px 0"><span>${esc(LABEL[k] || k)}</span><div class="recbar" style="height:10px"><div style="flex:${n};background:#3ddc97"></div><div style="flex:${top - n}"></div></div><b class="n">${fmt(n)}</b></div>`).join("")}</div></section>

@@ -66,9 +66,11 @@ def upsert_user(uid: str, email: str | None, name: str | None) -> dict:
            RETURNING *""", uid, email, name)  # fmt: skip
 
 
-def update_profile(user_id: str, org_type: str | None, org_name: str | None, name: str | None) -> dict:
-    return one("""UPDATE users SET org_type = %s, org_name = %s, name = COALESCE(%s, name)
-                  WHERE id = %s RETURNING *""", org_type, org_name, name, user_id)  # fmt: skip
+def update_profile(user_id: str, org_type: str | None, org_name: str | None, name: str | None,
+                   profile: dict | None = None) -> dict:
+    return one("""UPDATE users SET org_type = %s, org_name = %s, name = COALESCE(%s, name),
+                  profile = COALESCE(%s, profile) WHERE id = %s RETURNING *""",
+               org_type, org_name, name, J(profile) if profile is not None else None, user_id)  # fmt: skip
 
 
 # ---------------------------------------------------------------- rules

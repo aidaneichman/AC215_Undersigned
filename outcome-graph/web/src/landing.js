@@ -110,7 +110,7 @@ async function renderYours(me) {
   ]);
   const u = me.user;
   const editing = !u.org_type || el.dataset.edit === "1";
-  const profile = !editing ? `<div class="p-line">${esc(u.name || "")}${u.name ? " · " : ""}${esc(u.email)} · <b>${esc(ORG_TYPES[u.org_type] || u.org_type)}</b>${u.org_name ? ` at ${esc(u.org_name)}` : ""} <button type="button" class="linkish" id="p-edit">Edit</button></div>` : `<div class="profile">
+  const profile = !editing ? `<div class="p-line">${esc(u.name || "")}${u.name ? " · " : ""}${esc(u.email)} · <b>${esc(ORG_TYPES[u.org_type] || u.org_type)}</b>${u.org_name ? ` at ${esc(u.org_name)}` : ""} <a class="linkish" href="/profile">Profile</a></div>` : `<div class="profile">
       <div><b>What kind of commenter are you?</b> Iris uses it to point you at what groups like yours won and lost.</div>
       <div class="p-row"><select id="p-type"><option value="">Choose one</option>${Object.entries(ORG_TYPES).map(([k, l]) => `<option value="${k}" ${u.org_type === k ? "selected" : ""}>${l}</option>`).join("")}</select>
       <input id="p-org" placeholder="Organization (optional)" value="${esc(u.org_name || "")}" /><button id="p-save" type="button" ${u.org_type ? "" : "disabled"}>Save</button></div></div>`;

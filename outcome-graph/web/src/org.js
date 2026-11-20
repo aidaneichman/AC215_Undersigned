@@ -120,8 +120,8 @@ async function main() {
     </div>
     ${peer && me_ != null ? `<div class="compare">
       <div><b>${o.rank ? `Ranked ${o.rank} of ${o.ranked_n}` : "Not ranked (fewer than 8 decided asks)"}</b> <span class="sub">among organizations with 8 or more decided asks.</span> ${esc(peer.label)} average ${pct(peer.mean)} (${peer.n} organizations).</div>
-      <div class="cmp-bar"><i class="avg" style="left:calc(${peer.mean * 100}% - 1px)" title="${esc(peer.label)} average"></i><i class="me" style="left:calc(${me_ * 100}% - 1px)" title="${esc(o.name)}"></i></div>
-      <div class="cmp-legend"><span>0%</span><span><b style="color:var(--won)">|</b> ${esc(o.acronym || o.name.split(" ").slice(0, 3).join(" "))} &nbsp; <b style="color:var(--ink-3)">|</b> ${esc(peer.label)} average</span><span>100%</span></div>
+      <div class="cmp-bar"><i class="avg" style="left:calc(${peer.mean * 100}% - 1px)" title="${esc(peer.label)} average"><em class="${peer.mean > me_ ? "r" : "l"}">${esc(peer.label)} avg ${pct(peer.mean)}</em></i><i class="me" style="left:calc(${me_ * 100}% - 1px)" title="${esc(o.name)}"><em class="${me_ >= peer.mean ? "r" : "l"}">${esc(o.acronym || o.name.split(" ").slice(0, 3).join(" "))} ${pct(me_)}</em></i></div>
+      <div class="cmp-legend"><span>0%</span><span>100%</span></div>
     </div>` : ""}
     <div class="print-only" style="margin-top:12px;color:#444">Got their way = EPA adopted what they asked for, or declined what they argued against. Source: EPA response-to-comments documents. ${esc(location.href)}</div>
     ${o.rule_list.map(ruleSection).join("")}
