@@ -155,6 +155,9 @@ services:
       POSTGRES_USER: oversight
       POSTGRES_PASSWORD: oversight-local
       POSTGRES_DB: oversight
+      # The mount itself stays owned by the Mac user under Docker Desktop, which Postgres
+      # refuses to run on. A directory created inside the mount can be owned by postgres.
+      PGDATA: /var/lib/postgresql/data/pgdata
     ports:
       - 5433:5432
     volumes:
