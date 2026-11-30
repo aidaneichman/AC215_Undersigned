@@ -144,6 +144,15 @@ def test_compare_stakeholders(tmp_path):
     assert s.compare_stakeholders("topic:1.1")["rows"] == []
 
 
+def test_map_loads_without_comment_excerpts(tmp_path):
+    make(tmp_path)
+    (tmp_path / f"responses/{DOCKET}/entries.parquet").unlink()
+    s = Store(DOCKET, data_root=tmp_path)
+    assert s.entries.empty
+    assert {a["id"] for a in s.node("topic:9.7")["asks"]} == {"ask:9.7:0", "ask:9.7:1"}
+    assert s.search_comments("average") == []
+
+
 def test_node_and_search(tmp_path):
     s = make(tmp_path)
     t = s.node("topic:9.7")
