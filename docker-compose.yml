@@ -144,6 +144,68 @@ services:
       api-service:
         condition: service_started
 
+  # ---------------------------------------------------------------- Oversight, the user-facing app
+  # http://localhost:8080. Postgres stands in for Cloud SQL, the Firebase emulator for Google sign-in
+  # (any email and password works). Iris and the coach need ANTHROPIC_API_KEY in .env; without it
+  # they are switched off and everything else still works.
+  oversight-db:
+    image: postgres:16.4
+    container_name: oversight-db
+    environment:
+      POSTGRES_USER: oversight
+      POSTGRES_PASSWORD: oversight-local
+      POSTGRES_DB: oversight
+    ports:
+      - 5433:5432
+    volumes:
+      - ./docker-volumes/oversight-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U oversight"]
+      interval: 2s
+      retries: 30
+
+  oversight-auth:
+    image: node:22.11.0-slim
+    container_name: oversight-auth
+    working_dir: /fb
+    volumes:
+      - ./outcome-graph/infra/firebase:/fb
+    command: ["npx", "-y", "firebase-tools@15.34.1", "emulators:start", "--only", "auth", "--project", "demo-oversight"]
+    ports:
+      - 9099:9099
+      - 4000:4000
+
+  oversight:
+    image: oversight
+    build:
+      context: ./outcome-graph
+      dockerfile: Dockerfile.local
+    container_name: oversight
+    environment:
+      DATABASE_URL: postgresql://oversight:oversight-local@oversight-db:5432/oversight
+      FIREBASE_PROJECT: demo-oversight
+      FIREBASE_AUTH_EMULATOR_HOST: oversight-auth:9099
+      AUTH_EMULATOR_PUBLIC: http://127.0.0.1:9099
+      LLM_BACKEND: anthropic
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    ports:
+      - 8080:8080
+    depends_on:
+      oversight-db:
+        condition: service_healthy
+      oversight-auth:
+        condition: service_started
+
+  oversight-watcher:
+    image: oversight
+    container_name: oversight-watcher
+    command: ["python", "src/jobs/watch_rules.py", "--loop", "86400"]
+    environment:
+      DATABASE_URL: postgresql://oversight:oversight-local@oversight-db:5432/oversight
+    depends_on:
+      oversight:
+        condition: service_started
+
   chromadb:
     image: chromadb/chroma:1.5.9
     container_name: undersigned-chromadb

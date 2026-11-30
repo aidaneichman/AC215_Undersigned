@@ -35,6 +35,9 @@ VERTEX_REGION = os.environ.get("VERTEX_REGION", "global")
 MODEL = os.environ.get("CLAUDE_MODEL", "claude-sonnet-5-5")
 CLI_MODEL = os.environ.get("CLI_MODEL", "sonnet")
 AGENT = _flag("AGENT", "1")
+# A fresh clone has no key: run with Iris and the coach off rather than fail on the first question.
+if LLM_BACKEND == "anthropic" and not os.environ.get("ANTHROPIC_API_KEY"):
+    AGENT = False
 
 # Iris's voice: Google Cloud Text-to-Speech, Chirp 3 HD, with the same Google credentials.
 TTS_VOICE = os.environ.get("TTS_VOICE", "en-US-Chirp3-HD-Aoede")
