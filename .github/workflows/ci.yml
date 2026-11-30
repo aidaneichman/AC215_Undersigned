@@ -80,6 +80,41 @@ jobs:
       - run: npm ci
       - run: npm run build
 
+  oversight-e2e:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: touch .env   # compose validates env_file for every service, even ones not started
+      - name: Bring up Oversight
+        run: docker compose up -d --build oversight-db oversight-auth oversight
+      - name: Wait for the page and the auth emulator
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8080/api/health | grep -q '"rules":3' && curl -sf -o /dev/null http://127.0.0.1:9099/ && exit 0
+            sleep 5
+          done
+          docker compose logs oversight oversight-auth oversight-db
+          exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: outcome-graph/e2e/package-lock.json
+      - run: npm ci
+        working-directory: outcome-graph/e2e
+      - run: npx playwright install --with-deps chromium
+        working-directory: outcome-graph/e2e
+      - run: npx playwright test
+        working-directory: outcome-graph/e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: outcome-graph/e2e/playwright-report
+          if-no-files-found: warn
+      - if: always()
+        run: docker compose down
+
   integration:
     runs-on: ubuntu-24.04
     needs: [test]
