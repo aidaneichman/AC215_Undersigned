@@ -9,8 +9,9 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from coach import Coach, Index, parse_reply
 from test_store import DOCKET, make
+
+from coach import Coach, Index, parse_reply
 
 
 def coach(tmp_path, monkeypatch) -> Coach:
