@@ -1,7 +1,9 @@
 # Oversight for `docker compose up` from a fresh clone: the page is built here, and the three demo
 # rule bundles come from demo/outcomes.tgz, so nothing has to exist on the host first. Production
 # uses Dockerfile via deploy.sh instead.
-FROM node:22.11.0-slim AS web
+# Rolldown (the bundler inside Vite 8) declares Node ^20.19 or >=22.12. On 22.11, npm ci
+# skips the optional native addon and `vite build` fails with "Cannot find native binding".
+FROM node:22.22.0-slim AS web
 WORKDIR /web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
