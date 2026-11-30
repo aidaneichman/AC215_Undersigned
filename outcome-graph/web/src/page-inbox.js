@@ -1,3 +1,4 @@
+import { signIn } from "./auth.js";
 // /inbox, the signed-in home: one sentence per event, each opening one object.
 // j/k move, enter opens, e marks done, u toggles unread.
 import { mountChrome, api, esc, fmt, date, toast, ICON, demo } from "./chrome.js";
@@ -132,7 +133,8 @@ async function main() {
   if (!d.me) {
     ui.main.innerHTML = `<div class="ib"><header class="ib-head"><h1>Inbox</h1></header><div class="ib-empty"><b>Sign in to get an inbox.</b>
       <span class="muted">It tells you when a rule you watch is finalized, how your organization's asks did, and when a comment period is about to close.</span>
-      <div class="ib-start"><a class="b" href="/">Sign in</a><a class="b" href="/rules/LCRI">Browse LCRI asks</a></div></div></div>`;
+      <div class="ib-start"><button type="button" class="b" data-signin>Sign in with Google</button><a class="b" href="/rules/LCRI">Browse LCRI asks</a></div></div></div>`;
+    ui.main.querySelector("[data-signin]")?.addEventListener("click", () => signIn());
     return;
   }
   reload = async () => { const d2 = await ui.refresh(); await draw(d2); };
