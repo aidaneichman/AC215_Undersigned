@@ -9,8 +9,9 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from coach import Coach, Index, parse_reply
 from test_store import DOCKET, make
+
+from coach import Coach, Index, parse_reply
 
 
 def coach(tmp_path, monkeypatch) -> Coach:
@@ -21,7 +22,9 @@ def coach(tmp_path, monkeypatch) -> Coach:
          "final": "A water system must replace lead service lines at an average annual rate of at least 10 percent."},
     ]).to_parquet(tmp_path / f"responses/{DOCKET}/rule_diff.parquet")  # fmt: skip
     # no embedding model in tests: vectors are never used by these checks
-    monkeypatch.setattr(Index, "cached", lambda self, name, texts: np.zeros((len(texts), 384), np.float32))
+    monkeypatch.setattr(
+        Index, "cached", lambda self, name, texts: np.zeros((len(texts), 384), np.float32)
+    )
     return Coach(st)
 
 
@@ -38,8 +41,14 @@ def test_clean_drops_ids_no_tool_returned(tmp_path, monkeypatch):
 
 def test_rule_quote_kept_only_if_in_final_text(tmp_path, monkeypatch):
     c = coach(tmp_path, monkeypatch)
-    good = {"section": "141.84(d)", "quote": "replace lead service lines at an average annual rate of at least 10 percent"}
-    bad = {"section": "141.84(d)", "quote": "replace lead service lines within five years of the compliance date"}
+    good = {
+        "section": "141.84(d)",
+        "quote": "replace lead service lines at an average annual rate of at least 10 percent",
+    }
+    bad = {
+        "section": "141.84(d)",
+        "quote": "replace lead service lines within five years of the compliance date",
+    }
     raw = {"points": [
         {"ask": "a", "similar": [], "outlook": "already_in_rule", "in_rule": good},
         {"ask": "b", "similar": [], "outlook": "already_in_rule", "in_rule": bad},
@@ -51,7 +60,9 @@ def test_rule_quote_kept_only_if_in_final_text(tmp_path, monkeypatch):
 
 def test_placeholders_stripped_and_garbled_reply_rejected(tmp_path, monkeypatch):
     c = coach(tmp_path, monkeypatch)
-    raw = {"points": [{"ask": "a", "similar": [], "why": "EPA declined it. EPA said {{PLACEHOLDER}}"}]}
+    raw = {
+        "points": [{"ask": "a", "similar": [], "why": "EPA declined it. EPA said {{PLACEHOLDER}}"}]
+    }
     assert c.clean(raw, set())["points"][0]["why"] == "EPA declined it."
     assert parse_reply('{"overall": "x", "points": [{"why": "said "no""}]}') is None
     assert parse_reply('text {"overall": "x", "points": []} text')["points"] == []

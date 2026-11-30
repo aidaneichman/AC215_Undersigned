@@ -26,8 +26,8 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
-import config  # noqa: E402
-from store import ROOT, Store, available  # noqa: E402
+import config
+from store import ROOT, Store, available
 
 DATA = config.DATA_ROOT or ROOT / "data" / "derived"
 REPO = DATA.parents[1]  # ac215_Undersigned/

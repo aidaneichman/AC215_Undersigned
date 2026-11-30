@@ -189,8 +189,8 @@ def _index(docket: str) -> dict:
         words = set(_WORD.findall(n["label"].lower()))
 
         def order(cand: dict) -> list[str]:  # most cited first, then the heading that shares the most words with the ask
-            return sorted(cand, key=lambda s: (-cand[s], -len(words & set(_WORD.findall((N[s].get("title") or "").lower()))),
-                                               [int(x) if x.isdigit() else 0 for x in _sec_num(s).split(".")]))
+            return sorted(cand, key=lambda sec: (-cand[sec], -len(words & set(_WORD.findall((N[sec].get("title") or "").lower()))),  # noqa: B023 (called within the same iteration)
+                                               [int(x) if x.isdigit() else 0 for x in _sec_num(sec).split(".")]))
 
         shown = _pick_excerpt(N, excerpts.get(nid, []))
         ek = shown and _ekey(shown["excerpt"])
@@ -355,7 +355,7 @@ def _final_text(docket: str, row: dict) -> dict:
 
     ranked = sorted(diff, key=score, reverse=True)
     pick = [e for e in ranked[:2] if score(e) > 0.12] or ranked[:1]
-    clip = lambda s: s if s is None or len(s) < 1400 else s[:1400] + " …"  # noqa: E731
+    clip = lambda s: s if s is None or len(s) < 1400 else s[:1400] + " …"
     return {"state": "changed" if row["tstate"] == "changed" else "edited", "section": sec, "edits": [{k: clip(e.get(k)) for k in ("op", "marker", "diff", "proposed", "final")} for e in pick],
             "more": len(diff) - len(pick)}  # fmt: skip
 

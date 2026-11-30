@@ -17,8 +17,7 @@ import re
 import threading
 import time
 from collections import Counter, defaultdict
-from datetime import date, datetime, timezone
-from functools import lru_cache
+from datetime import UTC, date, datetime
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -28,7 +27,7 @@ from pydantic import BaseModel
 import config
 import db
 from auth import Caller, caller, require_user
-from store import Store, _outcome, available, org_key
+from store import Store, _outcome, available
 
 router = APIRouter()
 _S = _C = None  # store(docket) and coach(docket) from server.py
@@ -274,7 +273,7 @@ def og_org(slug: str) -> Response:
     W, H = 1200, 630
     im = Image.new("RGB", (W, H), (7, 9, 15))
     dr = ImageDraw.Draw(im)
-    F = lambda s: ImageFont.load_default(size=s)  # noqa: E731
+    F = lambda s: ImageFont.load_default(size=s)
     dr.text((72, 64), "OVERSIGHT", fill=(143, 182, 255), font=F(26))
     name = o["name"] if len(o["name"]) <= 46 else o["name"][:45] + "…"
     dr.text((72, 118), name, fill=(231, 235, 243), font=F(54))
@@ -487,7 +486,7 @@ def calendar(request: Request) -> Response:
     base = str(request.base_url).rstrip("/")
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Undersigned//Oversight//EN", "CALSCALE:GREGORIAN",
              "X-WR-CALNAME:EPA drinking water rules (Oversight)", "X-PUBLISHED-TTL:PT12H"]  # fmt: skip
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     if db.enabled():
         rows = db.rules()
     else:  # no database: the catalog's dated rules (never a demo deadline)
@@ -555,7 +554,7 @@ def metrics(days: int = 14, c: Caller = Depends(require_user)) -> dict:
                     FROM events WHERE at > now() - make_interval(days => %s) GROUP BY 1 ORDER BY 1""", days)  # fmt: skip
     names = db.q("""SELECT name, count(*) n, count(DISTINCT anon) people FROM events
                     WHERE at > now() - make_interval(days => %s) GROUP BY 1 ORDER BY 2 DESC LIMIT 40""", days)  # fmt: skip
-    funnel = [(k, (db.one(f"SELECT count(DISTINCT anon) n FROM events WHERE name = %s AND at > now() - make_interval(days => %s)", k, days) or {}).get("n", 0))
+    funnel = [(k, (db.one("SELECT count(DISTINCT anon) n FROM events WHERE name = %s AND at > now() - make_interval(days => %s)", k, days) or {}).get("n", 0))
               for k in ("view:landing", "view:rule", "open:ask", "open:list", "ask:sent", "coach:run", "view:org", "signin")]  # fmt: skip
     reports = db.q("SELECT id, who, docket, node_id, problem, note, url, created_at FROM reports WHERE resolved_at IS NULL ORDER BY id DESC LIMIT 50")
     users = (db.one("SELECT count(*) n FROM users") or {}).get("n", 0)

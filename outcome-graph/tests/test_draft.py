@@ -8,15 +8,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from draft_api import coach, letter, similar
 
 
-def row(i, sec, backers, verdict, key="LCRI", btype="utility", text="Allow more time for replacement"):
+def row(
+    i, sec, backers, verdict, key="LCRI", btype="utility", text="Allow more time for replacement"
+):
     return {"id": f"{key}-1.1-{i}", "key": key, "sec": sec, "backers": backers, "verdict": verdict, "btype": btype, "text": text,
             "changed": verdict == "adopted", "top": []}  # fmt: skip
 
 
 ROWS = (
-    [row(i, "141.84", 4, "adopted" if i < 3 else "declined") for i in range(6)]  # 3+ backers: 3 of 6
-    + [row(10 + i, "141.84", 1, "adopted" if i < 1 else "clarified") for i in range(5)]  # fewer: 1 of 5
-    + [row(20 + i, "141.84", 0, "declined", key="LCRR", btype="none") for i in range(4)]  # no backer records
+    [
+        row(i, "141.84", 4, "adopted" if i < 3 else "declined") for i in range(6)
+    ]  # 3+ backers: 3 of 6
+    + [
+        row(10 + i, "141.84", 1, "adopted" if i < 1 else "clarified") for i in range(5)
+    ]  # fewer: 1 of 5
+    + [
+        row(20 + i, "141.84", 0, "declined", key="LCRR", btype="none") for i in range(4)
+    ]  # no backer records
 )
 
 

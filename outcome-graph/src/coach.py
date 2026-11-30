@@ -266,7 +266,7 @@ class Coach:
 
     def rule_has(self, quote: str) -> bool:
         """True if the quote appears word for word in the target rule's final text."""
-        norm = lambda t: re.sub(r"[^a-z0-9]+", " ", t.lower()).strip()  # noqa: E731
+        norm = lambda t: re.sub(r"[^a-z0-9]+", " ", t.lower()).strip()
         q = norm(quote)
         if len(q) < 20:
             return False

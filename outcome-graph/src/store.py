@@ -32,7 +32,7 @@ def _outcome(verdict: str, side: str) -> str:
 
 
 _SUFFIX = re.compile(r"\b(inc|llc|co|company|corp|corporation|ltd|the)\b")
-_NOT_AN_ORG = re.compile(r"^(anonymous|unknown|individual|private citizen|none|n/?a)\b", re.I)
+_NOT_AN_ORG = re.compile(r"^(anonymous|unknown|individual|private citizen|none|n/?a)\b", re.IGNORECASE)
 
 
 def org_key(label: str) -> str:
@@ -87,7 +87,7 @@ class Store:
         self.short = self.meta.get("short") or docket
         # form letters are their own group, not "advocacy": one campaign is thousands of copies of one letter
         for n in g["nodes"]:
-            if n["kind"] == "org" and re.match(r"mass comment campaign", n.get("label", ""), re.I):
+            if n["kind"] == "org" and re.match(r"mass comment campaign", n.get("label", ""), re.IGNORECASE):
                 n["stakeholder"] = "campaign"
         for n in g["nodes"]:  # organizations get a scorecard page; people and campaigns do not
             if n["kind"] == "org" and n.get("stakeholder") not in ("individual", "campaign") and org_key(n["label"]):

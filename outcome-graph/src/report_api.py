@@ -14,7 +14,7 @@ import csv
 import io
 import re
 from collections import Counter
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
@@ -41,7 +41,7 @@ def find_org(key: str) -> dict:
     if o:
         return o
     # an acronym anywhere in a filed name: "Natural Resources Defense Council (NRDC) et al." -> nrdc
-    pat = re.compile(r"\(" + re.escape(k) + r"\)", re.I)
+    pat = re.compile(r"\(" + re.escape(k) + r"\)", re.IGNORECASE)
     hits = [o for o in orgs.values() if any(pat.search(n) for n in o["names"])]
     if not hits:
         words = k.replace("-", " ")
@@ -107,7 +107,7 @@ def _report(o: dict, docket: str) -> dict:
                 "excerpt": own and " ".join(own["excerpt"].split())[:600], "record_id": own and own["record_id"]}  # fmt: skip
         (asks if side == "for" else opposed).append(item)
     rank = {v: i for i, v in enumerate(ORDER)}
-    secnum = lambda s: [int(x) if x.isdigit() else 0 for x in (s or "999").split(".")]  # noqa: E731
+    secnum = lambda s: [int(x) if x.isdigit() else 0 for x in (s or "999").split(".")]
     asks.sort(key=lambda a: (rank.get(a["verdict"], 9), secnum(a["sec"]), a["id"]))
     opposed.sort(key=lambda a: (rank.get(a["verdict"], 9), secnum(a["sec"])))
     counts = Counter(a["verdict"] for a in asks)
@@ -331,4 +331,4 @@ def mark(body: Mark, request: Request) -> dict:
     else:
         raise HTTPException(400, "Unknown action")
     P._put("inbox", sid, s, owner=u["id"])
-    return {"id": body.id, **s, "at": datetime.now(timezone.utc).isoformat()}
+    return {"id": body.id, **s, "at": datetime.now(UTC).isoformat()}

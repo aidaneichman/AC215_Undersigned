@@ -34,7 +34,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "src"))
-from store import Store  # noqa: E402
+from store import Store
 
 CACHE = HERE / "cache"
 K = 10
@@ -114,12 +114,12 @@ def claude(prompt: str, model: str) -> dict:
     cmd = ["claude", "-p", "--model", model, "--output-format", "json", "--system-prompt", SYSTEM,
            "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence"]  # fmt: skip
     for _ in range(3):
-        res = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=600)
+        res = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=600, check=False)
         try:
             out = json.loads(res.stdout)
             m = re.search(r"\{.*\}", out["result"], re.DOTALL)
             parsed = json.loads(m.group(0))["p"]
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001, S112
             continue
         rec = {"p": parsed, "usd": out.get("total_cost_usd", 0)}
         CACHE.mkdir(exist_ok=True)
@@ -205,7 +205,7 @@ def bootstrap_gap(test, a: dict, b: dict, n=2000, seed=0) -> tuple[float, float,
     """Accuracy of b minus a, with a 95% interval from resampling topics (asks in a topic move together)."""
     rng = np.random.default_rng(seed)
     ids = [r for r in test if r["id"] in a and r["id"] in b]
-    hit = lambda p, r: max(p[r["id"]], key=p[r["id"]].get) == r["label"]  # noqa: E731
+    hit = lambda p, r: max(p[r["id"]], key=p[r["id"]].get) == r["label"]
     by_code: dict[str, list[tuple[int, int]]] = {}
     for r in ids:
         by_code.setdefault(r["code"], []).append((hit(a, r), hit(b, r)))

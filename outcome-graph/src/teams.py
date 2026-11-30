@@ -13,7 +13,7 @@ import re
 import secrets
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
@@ -69,7 +69,7 @@ def who(request: Request) -> dict:
 # ------------------------------------------------------------------ storage: memory (dev) or Postgres
 _L = threading.Lock()
 _M: dict = {"teams": {}, "members": {}, "invites": {}, "status": {}, "feed": []}
-_now = lambda: datetime.now(timezone.utc).isoformat()  # noqa: E731
+_now = lambda: datetime.now(UTC).isoformat()
 
 
 def _team_of(uid: str) -> dict | None:

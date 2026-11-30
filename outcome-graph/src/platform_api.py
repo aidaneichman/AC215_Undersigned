@@ -15,12 +15,13 @@ from __future__ import annotations
 
 import csv
 import io
+import itertools
 import json
 import os
 import re
 import secrets
 import threading
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
@@ -64,11 +65,11 @@ def migrate() -> None:
 # kinds: watch, comment, claim, assign, memo, request
 _L = threading.Lock()
 _M: dict[str, dict[str, dict]] = {}
-_now = lambda: datetime.now(timezone.utc).isoformat()  # noqa: E731
+_now = lambda: datetime.now(UTC).isoformat()
 
 
 def _flat(r: dict) -> dict:
-    iso = lambda v: v.isoformat() if hasattr(v, "isoformat") else v  # noqa: E731
+    iso = lambda v: v.isoformat() if hasattr(v, "isoformat") else v
     return {**(r["data"] or {}), "id": r["id"], "owner": r.get("owner"), "team_id": r.get("team_id"),
             "created_at": iso(r.get("created_at")), "updated_at": iso(r.get("updated_at"))}  # fmt: skip
 
@@ -191,7 +192,7 @@ def _changes_built() -> set[str]:
         return {"LCRI", "PFAS"}
 
 
-_SKIP_DOC = re.compile(r"public meeting|information collection|correction|delay of effective|withdrawal", re.I)
+_SKIP_DOC = re.compile(r"public meeting|information collection|correction|delay of effective|withdrawal", re.IGNORECASE)
 
 
 def _built_dates(docket: str) -> dict:
@@ -356,7 +357,7 @@ def _sections(docket: str) -> dict:
         if re.search(r"\b(to|and|of|for|in)$", title):  # the graph keeps the first line of a wrapped heading
             title += " …"
         rows.append({"ref": ref, "part": part, "num": num, "label": f"§ {num}", "title": title,
-                     "links": int(len(g)), "passages": int(g.passage_id.nunique()), "letters": int(g.letter_id.nunique()),
+                     "links": len(g), "passages": int(g.passage_id.nunique()), "letters": int(g.letter_id.nunique()),
                      "paragraphs": n.get("paragraphs"), "changed": n.get("changed"), "topics": len(topics),
                      "sources": {k: int(v) for k, v in g.source.value_counts().items()}})  # fmt: skip
     rows.sort(key=lambda r: [int(x) if x.isdigit() else 0 for x in r["num"].split(".")])
@@ -394,8 +395,8 @@ def rule_passages(key: str, ref: str, offset: int = 0, limit: int = 20) -> dict:
     df = _passages(r["docket"])
     df = df[df.section_ref == ref]
     page = df.iloc[offset: offset + min(limit, 50)]
-    clip = lambda t: (" ".join(str(t).split())[:520] + ("…" if len(str(t)) > 520 else ""))  # noqa: E731
-    return {"ref": ref, "total": int(len(df)), "offset": offset,
+    clip = lambda t: (" ".join(str(t).split())[:520] + ("…" if len(str(t)) > 520 else ""))
+    return {"ref": ref, "total": len(df), "offset": offset,
             "items": [{"passage_id": p.passage_id, "letter_id": p.letter_id, "cites": list(p.cites), "source": p.source,
                        "text": clip(p.text), "url": f"https://www.regulations.gov/comment/{p.letter_id}"} for p in page.itertuples()]}  # fmt: skip
 
@@ -506,7 +507,7 @@ class Watch(BaseModel):
 def _topic_hits(topic: str, rows: list[dict]) -> list[dict]:
     if not topic.strip():
         return []
-    pat = re.compile(r"\b" + re.escape(topic.strip()) + r"\b", re.I)
+    pat = re.compile(r"\b" + re.escape(topic.strip()) + r"\b", re.IGNORECASE)
     return [r for r in rows if pat.search(r["title"] or "") or pat.search(r.get("abstract") or "")]
 
 
@@ -837,7 +838,7 @@ def add_assignment(body: AssignIn, request: Request) -> dict:
     _put("assign", secrets.token_hex(5), {"docket": r["docket"], "section": body.section.strip()[:60], "owner_id": body.owner_id or None,
                                           "status": body.status if body.status in ASSIGN_STATUS else ASSIGN_STATUS[0],
                                           "due": (body.due or "")[:10] or None, "by": u["name"]}, team=team["id"])  # fmt: skip
-    teams._post(team["id"], u, "note", {"label": f"assigned {body.section.strip()} on {r.get('short') or r['title']}", "href": f"/teams"})
+    teams._post(team["id"], u, "note", {"label": f"assigned {body.section.strip()} on {r.get('short') or r['title']}", "href": "/teams"})
     return workspace(request)
 
 
@@ -925,7 +926,7 @@ def admin_requests(request: Request) -> dict:
     rows = {r["docket"]: r for r in catalog(u)}
     items = [_request_admin(q, rows) for q in _all("request")]
     items.sort(key=lambda q: (PIPELINE.index(q["state"]) if q["state"] in PIPELINE else 9, q["created_at"] or ""))
-    count = lambda *s: sum(1 for q in items if q["state"] in s)  # noqa: E731
+    count = lambda *s: sum(1 for q in items if q["state"] in s)
     return {"requests": items, "pipeline": PIPELINE, "labels": PIPE_LABEL,
             "counts": {"waiting": count("waiting"), "running": count("collect", "split", "link"), "ready": count("ready"), "rejected": count("rejected")},
             "manual": SEEDED or not db.enabled()}  # fmt: skip
@@ -1037,11 +1038,11 @@ _SUBJECTS = {"lead": r"\blead\b", "pfas": r"\bpfas\b", "perchlorate": r"perchlor
 
 def _rule_links(rows: list[dict]) -> list[dict]:
     """Rules on the same subject, chained in date order (LCRR, then its review, then LCRI)."""
-    when = lambda r: r.get("proposed_on") or r.get("final_on") or ""  # noqa: E731
+    when = lambda r: r.get("proposed_on") or r.get("final_on") or ""
     links, seen = [], set()
     for subject, pat in _SUBJECTS.items():
-        group = sorted((r for r in rows if re.search(pat, r["title"], re.I)), key=when)
-        for a, b in zip(group, group[1:]):
+        group = sorted((r for r in rows if re.search(pat, r["title"], re.IGNORECASE)), key=when)
+        for a, b in itertools.pairwise(group):
             if (a["key"], b["key"]) not in seen:
                 seen.add((a["key"], b["key"]))
                 links.append({"a": a["key"], "b": b["key"], "subject": subject})
@@ -1159,7 +1160,7 @@ def calendar_rows() -> list[dict]:
     """Rows for /calendar.ics when there is no database: the catalog's dated rules."""
     out = []
     for r in catalog():
-        d = lambda k: date.fromisoformat(r[k]) if r.get(k) else None  # noqa: E731
+        d = lambda k, r=r: date.fromisoformat(r[k]) if r.get(k) else None
         if r.get("demo_close"):
             continue  # a made-up deadline must not reach anyone's calendar
         out.append({"docket": r["docket"], "title": r["title"], "comments_close": d("comments_close"), "final_on": d("final_on")})
@@ -1179,9 +1180,9 @@ LCRI, PFAS = "EPA-HQ-OW-2022-0801", "EPA-HQ-OW-2022-0114"
 def seed_demo() -> None:
     if not SEEDED or DEMO_TEAM in teams._M["teams"]:
         return
-    uid = lambda n: f"dev:{n.lower()}"  # noqa: E731
-    ago = lambda **kw: (datetime.now(timezone.utc) - timedelta(**kw)).isoformat()  # noqa: E731
-    day = lambda n: str(date.today() + timedelta(days=n))  # noqa: E731
+    uid = lambda n: f"dev:{n.lower()}"
+    ago = lambda **kw: (datetime.now(UTC) - timedelta(**kw)).isoformat()
+    day = lambda n: str(date.today() + timedelta(days=n))
     T = teams._M
     T["teams"][DEMO_TEAM] = {"id": DEMO_TEAM, "name": "Undersigned", "org": "Harvard SEAS · AC215"}
     T["members"][DEMO_TEAM] = {uid(n): {"id": uid(n), "user_id": uid(n), "name": n, "email": f"{n.lower()}@example.test", "org_type": None,
@@ -1208,7 +1209,7 @@ def seed_demo() -> None:
     _put("comment", "demo-lcri", {"docket": LCRI, "title": "Comment on the proposed Lead and Copper Rule Improvements", "status": "submitted",
                                   "submitted_on": "2024-02-05", "tracking": None, "org_slug": DEMO_ORG, "ask_ids": None, "body": note, "points": [], **D},
          owner=uid("Aidan"))  # fmt: skip
-    pts = lambda *xs: [{"label": l, "section": None, "done": d} for l, d in xs]  # noqa: E731, E741
+    pts = lambda *xs: [{"label": l, "section": None, "done": d} for l, d in xs]
     _put("comment", "demo-perchlorate", {"docket": DEMO_OPEN_DOCKET, "title": "Comment on the proposed perchlorate regulation", "status": "draft",
                                          "body": note + "\n\n1. Compliance schedule.\n\n2. Monitoring frequency.\n\n3. Cost estimate.\n\n4. Public notification.",
                                          "points": pts(("Compliance schedule for small systems", True), ("Monitoring frequency", True), ("Cost estimate", True),
@@ -1231,8 +1232,8 @@ def seed_demo() -> None:
     for kind, id_, h in (("comment", "demo-perchlorate", 5), ("comment", "demo-perchlorate-aadil", 7), ("memo", f"team:{DEMO_TEAM}", 26),
                          ("comment", "demo-pfas", 24 * 30), ("comment", "demo-lcri", 24 * 30)):  # fmt: skip
         aged(kind, id_, h)
-    req = lambda n, why: {"id": uid(n), "name": n, "org": "Harvard SEAS · AC215", "why": why, "at": ago(days=2)}  # noqa: E731
-    hist = lambda *s: [{"state": x, "at": ago(hours=40 - 10 * i), "by": "Aidan" if i else "requester"} for i, x in enumerate(s)]  # noqa: E731
+    req = lambda n, why: {"id": uid(n), "name": n, "org": "Harvard SEAS · AC215", "why": why, "at": ago(days=2)}
+    hist = lambda *s: [{"state": x, "at": ago(hours=40 - 10 * i), "by": "Aidan" if i else "requester"} for i, x in enumerate(s)]
     _put("request", DEMO_OPEN_DOCKET, {"title": "National Primary Drinking Water Regulation for Perchlorate", "state": "collect", **D,
                                        "requesters": [req("Rishi", "We are drafting a comment and want the sections view."), req("Livia", "Same docket."), req("Andrew", None)],
                                        "history": hist("waiting", "collect")})  # fmt: skip

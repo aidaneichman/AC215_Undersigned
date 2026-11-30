@@ -21,8 +21,8 @@ compose.yaml locally). Each run:
 from __future__ import annotations
 
 import argparse
-import os
 import datetime as dt
+import os
 import re
 import sys
 import time
@@ -31,14 +31,14 @@ from pathlib import Path
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import config  # noqa: E402
-import db  # noqa: E402
-from store import available  # noqa: E402
+import config
+import db
+from store import available
 
 ROOT = Path(__file__).resolve().parents[3]
 FR = "https://www.federalregister.gov/api/v1/documents.json"
 SKIP = re.compile(r"public meeting|virtual engagement|expedited approval|correction|methods request|webinar|"
-                  r"advisory council|delay of effective|extension of comment", re.I)  # fmt: skip
+                  r"advisory council|delay of effective|extension of comment", re.IGNORECASE)  # fmt: skip
 
 
 def fetch(pages: int = 3) -> list[dict]:
@@ -155,7 +155,7 @@ def notify(prev: dict[str, str], rows: list[dict], today: dt.date) -> str:
     """Write inbox items: a rule opens for comment (everyone), a followed rule changes status or is a
     week from its deadline, and a rule an organization you follow commented on gets mapped."""
     everyone = [u["id"] for u in db.q("SELECT id FROM users")]
-    followers = lambda d: [r["user_id"] for r in db.q("SELECT user_id FROM rule_follows WHERE docket = %s", d)]  # noqa: E731
+    followers = lambda d: [r["user_id"] for r in db.q("SELECT user_id FROM rule_follows WHERE docket = %s", d)]
     sent = 0
     for r in rows:
         d, status, title = r["docket"], r["status"], r["title"][:140]
@@ -223,7 +223,7 @@ def _build(docket: str) -> str:
     db.q("UPDATE rules SET status = 'processing', updated_at = now() WHERE docket = %s", docket)
     for cmd in steps:
         env = {"DOCKET_IDS": docket, "DATA_DIR": str(ROOT / "data")}
-        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env={**os.environ, **env})
+        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env={**os.environ, **env}, check=False)
         if r.returncode:
             db.q("UPDATE rules SET status = 'failed', error = %s WHERE docket = %s", r.stderr[-1500:], docket)
             return f"{docket}: failed at {cmd[-3] if len(cmd) > 3 else cmd}"
