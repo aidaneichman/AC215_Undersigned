@@ -1,0 +1,13 @@
+import { defineConfig } from "@playwright/test";
+
+// The Oversight stack is already running. These tests only drive a browser.
+// Locally: docker compose up, then npm test in this folder.
+export default defineConfig({
+  testDir: ".",
+  timeout: 30_000,
+  use: {
+    baseURL: process.env.OVERSIGHT_URL || "http://localhost:8080",
+    viewport: { width: 1400, height: 900 },
+  },
+  reporter: [["list"], ["html", { open: "never" }]],
+});

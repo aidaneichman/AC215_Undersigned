@@ -108,8 +108,16 @@ class Store:
         for e in self.edges:
             self.adj[e["source"]].append((e["target"], e))
             self.adj[e["target"]].append((e["source"], e))
-        self.entries = pd.read_parquet(base / f"responses/{docket}/entries.parquet")
-        self.entries["organization"] = self.entries["organization"].fillna("Unknown").str.strip()
+        # Comment excerpts are optional. The demo image ships graph.json and details.json only;
+        # the ring and the ask panel come from those. Excerpt search stays empty without the file.
+        excerpts = base / f"responses/{docket}/entries.parquet"
+        if excerpts.exists():
+            self.entries = pd.read_parquet(excerpts)
+            self.entries["organization"] = self.entries["organization"].fillna("Unknown").str.strip()
+        else:
+            self.entries = pd.DataFrame(
+                columns=["entry_id", "organization", "code", "excerpt", "response", "record_id"]
+            )
         self.org_by_name = {n["label"]: n["id"] for n in self.nodes.values() if n["kind"] == "org"}
 
     # ---------- helpers
