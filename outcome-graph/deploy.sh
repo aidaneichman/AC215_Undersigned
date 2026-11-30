@@ -37,15 +37,26 @@ cp -R Dockerfile pyproject.toml uv.lock src "$CTX"/
 mkdir -p "$CTX/web"
 cp -R web/dist "$CTX/web/"
 # every built rule: its graph, details, excerpt vectors, and the excerpts table the store reads
-for G in ../data/derived/outcomes/*/graph.json; do
+# DATA: the DVC data folder (default ../data). From a worktree without data, point it at a checkout
+# that has it, e.g. DATA=~/Downloads/ac215_Undersigned/data ./deploy.sh
+DATA=${DATA:-../data}
+[ -d "$DATA/derived/outcomes" ] || { echo "no rule data in $DATA/derived/outcomes (set DATA=...)" >&2; exit 1; }
+mkdir -p "$CTX/raw/federal_register"
+for G in $DATA/derived/outcomes/*/graph.json; do
   D=$(basename "$(dirname "$G")")
   mkdir -p "$CTX/data/outcomes/$D" "$CTX/data/responses/$D"
-  cp ../data/derived/outcomes/$D/{graph.json,details.json} "$CTX/data/outcomes/$D/"
-  cp ../data/derived/outcomes/$D/cites.json "$CTX/data/outcomes/$D/" 2>/dev/null || true
-  cp ../data/raw/$D/rtc/rtc.pdf "$CTX/data/outcomes/$D/" 2>/dev/null || true  # EPA's document, for citations
-  cp ../data/derived/outcomes/$D/excerpt_vec*.{npy,parquet} "$CTX/data/outcomes/$D/" 2>/dev/null || true
-  cp ../data/derived/outcomes/$D/{ask,rule}_vec_*.npy "$CTX/data/outcomes/$D/" 2>/dev/null || true
-  cp ../data/derived/responses/$D/{entries,rule_diff}.parquet "$CTX/data/responses/$D/"
+  cp $DATA/derived/outcomes/$D/{graph.json,details.json} "$CTX/data/outcomes/$D/"
+  cp $DATA/derived/outcomes/$D/cites.json "$CTX/data/outcomes/$D/" 2>/dev/null || true
+  cp $DATA/raw/$D/rtc/rtc.pdf "$CTX/data/outcomes/$D/" 2>/dev/null || true  # EPA's document, for citations
+  cp $DATA/derived/outcomes/$D/excerpt_vec*.{npy,parquet} "$CTX/data/outcomes/$D/" 2>/dev/null || true
+  cp $DATA/derived/outcomes/$D/{ask,rule}_vec_*.npy "$CTX/data/outcomes/$D/" 2>/dev/null || true
+  cp $DATA/derived/responses/$D/{entries,rule_diff}.parquet "$CTX/data/responses/$D/"
+  # Platform pages: linker output, campaigns, letters, passages, and the rule text (section headings).
+  cp $DATA/derived/outcomes/$D/linker.json "$CTX/data/outcomes/$D/" 2>/dev/null || true
+  for SUB in campaigns letters passages; do
+    [ -d "$DATA/derived/$SUB/$D" ] && mkdir -p "$CTX/data/$SUB" && cp -R "$DATA/derived/$SUB/$D" "$CTX/data/$SUB/"
+  done
+  [ -d "$DATA/raw/federal_register/$D" ] && cp -R "$DATA/raw/federal_register/$D" "$CTX/raw/federal_register/"
   echo "packed $D"
 done
 

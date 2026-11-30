@@ -13,4 +13,5 @@ RUN python -c "from fastembed import TextEmbedding; TextEmbedding('BAAI/bge-smal
 COPY src/ ./src/
 COPY web/dist/ ./web/dist/
 COPY data/ ./data/
+COPY raw/ ./raw/
 CMD ["sh", "-c", "uvicorn server:app --app-dir src --host 0.0.0.0 --port ${PORT:-8080}"]
