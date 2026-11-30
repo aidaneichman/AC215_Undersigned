@@ -1,0 +1,184 @@
+{
+ "n_asks": 1021,
+ "n_topics": 218,
+ "base_win": 0.316,
+ "rules": {
+  "PFAS": 397,
+  "LCRI": 624
+ },
+ "backers": [
+  {
+   "key": "has_state",
+   "label": "State agency",
+   "pts": 13.5,
+   "lo": 4.6,
+   "hi": 22.3,
+   "p": 0.0028,
+   "raw_with": 0.389,
+   "n_with": 378
+  },
+  {
+   "key": "has_adv",
+   "label": "Advocacy group",
+   "pts": 18.8,
+   "lo": 7.8,
+   "hi": 29.8,
+   "p": 0.0008,
+   "raw_with": 0.401,
+   "n_with": 242
+  },
+  {
+   "key": "has_util",
+   "label": "Water utility",
+   "pts": 4.3,
+   "lo": -5.4,
+   "hi": 13.9,
+   "p": 0.3899,
+   "raw_with": 0.327,
+   "n_with": 297
+  },
+  {
+   "key": "has_trade",
+   "label": "Trade association",
+   "pts": 1.8,
+   "lo": -7.8,
+   "hi": 11.5,
+   "p": 0.7091,
+   "raw_with": 0.303,
+   "n_with": 390
+  },
+  {
+   "key": "log_sup",
+   "label": "More signers (per doubling)",
+   "pts": -5.2,
+   "lo": -10.1,
+   "hi": -0.4,
+   "p": 0.0353,
+   "raw_with": null,
+   "n_with": null
+  }
+ ],
+ "per_rule": {
+  "LCRI": {
+   "has_state": [
+    14.4,
+    4.2,
+    24.6
+   ],
+   "has_adv": [
+    15.4,
+    2.1,
+    28.6
+   ]
+  },
+  "PFAS": {
+   "has_state": [
+    11.5,
+    -5.9,
+    28.8
+   ],
+   "has_adv": [
+    27.0,
+    7.7,
+    46.3
+   ]
+  }
+ },
+ "coalition_raw": [
+  {
+   "groups": "0",
+   "win": 0.299,
+   "n": 308
+  },
+  {
+   "groups": "1",
+   "win": 0.292,
+   "n": 346
+  },
+  {
+   "groups": "2",
+   "win": 0.311,
+   "n": 180
+  },
+  {
+   "groups": "3",
+   "win": 0.352,
+   "n": 122
+  },
+  {
+   "groups": "4+",
+   "win": 0.477,
+   "n": 65
+  }
+ ],
+ "coalition_fe": {
+  "alone": [
+   6.0,
+   -2.0,
+   14.1
+  ],
+  "controlled": [
+   -4.5,
+   -13.6,
+   4.6
+  ]
+ },
+ "opposition": {
+  "raw_opposed": 0.389,
+  "n_opposed": 167,
+  "raw_unopposed": 0.302,
+  "n_unopposed": 854,
+  "fe": [
+   2.8,
+   -8.7,
+   14.4
+  ]
+ },
+ "writing": [
+  {
+   "label": "Cites a rule section",
+   "raw_with": 0.378,
+   "raw_without": 0.262,
+   "n_with": 333,
+   "n_without": 408,
+   "pts": 7.9,
+   "lo": -1.2,
+   "hi": 17.1,
+   "p": 0.091
+  },
+  {
+   "label": "Gives specific numbers",
+   "raw_with": 0.297,
+   "raw_without": 0.332,
+   "n_with": 380,
+   "n_without": 361,
+   "pts": 1.6,
+   "lo": -8.1,
+   "hi": 11.3,
+   "p": 0.744
+  },
+  {
+   "label": "Cites data or a study",
+   "raw_with": 0.31,
+   "raw_without": 0.32,
+   "n_with": 416,
+   "n_without": 325,
+   "pts": 2.4,
+   "lo": -7.4,
+   "hi": 12.2,
+   "p": 0.632
+  },
+  {
+   "label": "Offers an alternative",
+   "raw_with": 0.313,
+   "raw_without": 0.316,
+   "n_with": 329,
+   "n_without": 412,
+   "pts": -1.0,
+   "lo": -9.7,
+   "hi": 7.6,
+   "p": 0.813
+  }
+ ],
+ "writing_n": 741
+}
