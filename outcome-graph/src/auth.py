@@ -62,7 +62,7 @@ def caller(request: Request) -> Caller:
         token = header[7:].strip()
         try:
             claims = fb_auth.verify_id_token(token, app=_firebase())
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             raise HTTPException(401, f"Sign-in expired or invalid: {type(e).__name__}") from e
         user = db.upsert_user(claims["uid"], claims.get("email"), claims.get("name"))
         return Caller(user=user, who=str(user["id"]))
@@ -70,7 +70,7 @@ def caller(request: Request) -> Caller:
     # One campus network shares an address, so the limit is per browser (a random id the page keeps),
     # with a looser cap per address so clearing storage doesn't give unlimited use.
     browser = request.headers.get("x-oversight-client", "")[:64]
-    h = lambda v: hashlib.sha256(v.encode()).hexdigest()[:16]  # noqa: E731
+    h = lambda v: hashlib.sha256(v.encode()).hexdigest()[:16]
     return Caller(user=None, who="anon:" + h(ip + "|" + browser), net="net:" + h(ip))
 
 

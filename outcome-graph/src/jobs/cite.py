@@ -15,8 +15,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(HERE))
-import config  # noqa: E402
-from store import ROOT  # noqa: E402
+import config
+from store import ROOT
 
 BASE = (config.DATA_ROOT or ROOT / "data/derived") / "outcomes"
 

@@ -17,26 +17,33 @@ import json
 import re
 import threading
 import time
-from datetime import datetime, timezone
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    RedirectResponse,
+    Response,
+    StreamingResponse,
+)
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import agent
 import config
 import db
+import hub
+import mcp_remote
+import teams
 from auth import Caller, caller, require_user
 from coach import Coach, agent_system, parse_reply
 from mcp_server import build as build_tools
 from store import Store, _outcome, available
-import hub
-import mcp_remote
-import teams
 
 HERE = Path(__file__).resolve().parent
 WEB = HERE.parent / "web" / "dist"
@@ -257,9 +264,9 @@ def _clean_profile(p: dict | None) -> dict | None:
         v = out.get(k, "")
         if v and not v.startswith(("http://", "https://")):
             v = "https://" + v
-        if v and not re.match(r"^https?://[\w.-]+\.[a-z]{2,}(/[^\s<>\"]*)?$", v, re.I):
+        if v and not re.match(r"^https?://[\w.-]+\.[a-z]{2,}(/[^\s<>\"]*)?$", v, re.IGNORECASE):
             v = ""
-        if k == "linkedin" and v and not re.match(r"^https?://([\w-]+\.)?linkedin\.com/", v, re.I):
+        if k == "linkedin" and v and not re.match(r"^https?://([\w-]+\.)?linkedin\.com/", v, re.IGNORECASE):
             v = ""
         if v:
             out[k] = v
@@ -405,7 +412,7 @@ def _sse(obj: dict) -> bytes:
 
 def _hours_left() -> int:
     """Hours until the usage day rolls over (Postgres current_date, UTC)."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     return max(1, 24 - now.hour)
 
 
@@ -551,7 +558,7 @@ def speak(body: Speak, request: Request) -> Response:
             voice=tts.VoiceSelectionParams(language_code="en-US", name=config.TTS_VOICE),
             audio_config=tts.AudioConfig(audio_encoding=tts.AudioEncoding.MP3),
         )
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:
         release()
         raise HTTPException(503, f"Voice unavailable: {type(e).__name__}") from e
     if len(_voice_cache) > 200:
@@ -685,7 +692,7 @@ if WEB.exists():
     def _page(name: str, title: str | None = None, desc: str | None = None, image: str | None = None, url: str = ""):
         html = (WEB / f"{name}.html").read_text()
         if title:  # share previews (Slack, LinkedIn, iMessage) read these; the page fills the rest in itself
-            esc = lambda x: str(x).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")  # noqa: E731
+            esc = lambda x: str(x).replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
             meta = (f'<meta property="og:title" content="{esc(title)}"><meta property="og:description" content="{esc(desc or "")}">'
                     f'<meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">'
                     + (f'<meta property="og:image" content="{esc(image)}">' if image else "")

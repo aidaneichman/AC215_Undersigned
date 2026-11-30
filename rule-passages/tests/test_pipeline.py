@@ -177,3 +177,29 @@ def test_sweep_can_include_procedural_sections(tmp_path, raw_excerpt, chroma, em
     )
     assert default["bm25 @ 80 words"][1] == 0.0  # DATES is procedural, so it cannot be found
     assert with_all["bm25 @ 80 words"][1] == 1.0
+
+
+def test_offline_mode_uses_rule_text_on_disk_without_network(tmp_path, monkeypatch):
+    s = settings(tmp_path)
+    folder = s.rule_dir / DOCKET
+    folder.mkdir(parents=True)
+    (folder / "2023-00001.txt").write_text("rule text", encoding="utf-8")
+    monkeypatch.setenv("RULE_OFFLINE", "1")
+    monkeypatch.setattr(
+        pipeline, "collect", lambda *a, **k: pytest.fail("network fetch in offline mode")
+    )
+    pipeline.collect_all(s)
+
+
+def test_offline_mode_fails_loudly_when_nothing_is_on_disk(tmp_path, monkeypatch):
+    monkeypatch.setenv("RULE_OFFLINE", "1")
+    with pytest.raises(FileNotFoundError):
+        pipeline.collect_all(settings(tmp_path))
+
+
+def test_committed_ci_fixture_parses_into_lcri_sections():
+    fixture = Path(__file__).parent / "fixtures" / "federal_register"
+    docs = pipeline.load_documents("EPA-HQ-OW-2022-0801", fixture)
+    lcri = [d for d in docs if "Lead and Copper" in d.title]
+    assert lcri, "LCRI proposed rule missing from the CI fixture"
+    assert max(len(d.raw_text) for d in lcri) > 1_000_000  # full rule, not truncated

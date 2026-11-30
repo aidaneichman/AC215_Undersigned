@@ -77,7 +77,7 @@ def build() -> FastMCP:
         if not n or n["kind"] != "ask":
             raise ValueError(f"No ask {ask_id!r} in {st.short}")
         d, c = st.details.get(ask_id, {}), st.cites.get(ask_id, {})
-        side = lambda k: [st.nodes[o]["label"] for o, e in st.adj[ask_id] if st.nodes[o]["kind"] == "org" and e["kind"] == k]  # noqa: E731
+        side = lambda k: [st.nodes[o]["label"] for o, e in st.adj[ask_id] if st.nodes[o]["kind"] == "org" and e["kind"] == k]
         return _j({"rule": st.short, "id": ask_id, "topic": n.get("code"), "ask": n["label"], "verdict": n.get("verdict"),
                    "epa_said": d.get("quote"), "quote_checked_word_for_word": bool(d.get("quote_verified")),
                    "citation": {"document": f"EPA Response to Comments, {st.meta.get('title')}", "section": n.get("code"),
