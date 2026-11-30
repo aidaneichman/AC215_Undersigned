@@ -26,8 +26,9 @@
 
    Links the sidebar always carries (pages may not exist yet): /inbox, /org/<slug>/rule/<docket>, /rule/<docket>/draft.
    The older Oversight explorer stays at /rule/<KEY> (map, Iris, coach), /org/<slug> (scorecards) and /map. */
+import "./account.css";
 import "./chrome.css";
-import { initAuth, config } from "./auth.js";
+import { initAuth, config, accountWidget, onMe, ready, signedIn } from "./auth.js";
 import { teamFetch, devUser } from "./team-client.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -159,11 +160,12 @@ export function mountChrome({ active = "", crumbs = [], rule = null } = {}) {
     h += a(d.claim ? `/org/${d.claim.slug}` : `/rule/${ruleKey}?tab=score`, "Org scorecards", ICON.score, "ov:org");
     nav.innerHTML = h;
     foot.innerHTML = d.me ? a("/team", d.team ? `Team room · ${d.team}` : "Team room", ICON.team, "team") : a("/methods", "How this is built", "", "methods");
-    devMenu(root.querySelector(".ch-dev"), d);
+    if (import.meta.env.DEV && d.dev) devMenu(root.querySelector(".ch-dev"), d);
+    else if (S.data) accountSlot(root.querySelector(".ch-dev"), d);  // only once sign-in has restored
   }
 
   const load = () => api("/api/chrome").catch(() => ({ me: null, rules: [] }));
-  const data = initAuth().catch(() => null).then(seedFromURL).then(load).then((d) => { S.data = d; draw(); return d; });
+  const data = initAuth().then(() => ready).catch(() => null).then(seedFromURL).then(load).then((d) => { S.data = d; draw(); return d; });
   draw();
 
   root.querySelector(".ch-search").addEventListener("click", () => openPalette());
@@ -205,6 +207,18 @@ async function seedFromURL() {
     const c = await api("/api/chrome");
     if (!(c.views || []).some((v) => v.name === SEED.view.name)) await api("/api/views", { json: SEED.view });
   } catch (e) { console.warn("seed=demo did not finish", e); }
+}
+
+// Production: the real Google sign-in from auth.js. A change of user reloads the page, since every
+// page's content (inbox, my org, drafts) depends on who is signed in.
+let ACCT = false;
+function accountSlot(slot, d) {
+  if (ACCT || !slot) return;
+  ACCT = true;
+  slot.hidden = false;
+  accountWidget(slot, { compact: true });
+  const was = signedIn();  // the browser's own sign-in state, so a server hiccup cannot cause a reload loop
+  onMe((m) => { if (!!m !== was) location.reload(); });
 }
 
 function devMenu(slot, d) {
