@@ -1,7 +1,7 @@
 // Teams client: who am I, heartbeats ("what I'm doing now"), and team posts.
 // In local dev, ?as=Aadil picks a pretend identity for this tab (sent as X-Dev-User; the server only
 // honours it when DEV_TEAMS=1), so two windows can play two teammates without real sign-in.
-import { authFetch, photo, onMe } from "./auth.js";
+import { authFetch, photo, onMe, signedIn } from "./auth.js";
 
 const DEV = import.meta.env.DEV;
 const KEY = "ov-dev-user";
@@ -10,7 +10,8 @@ export function devUser() {
   if (!DEV) return "";
   try {
     const q = new URLSearchParams(location.search).get("as");
-    if (q) sessionStorage.setItem(KEY, q);
+    if (q === "out") sessionStorage.removeItem(KEY);  // ?as=out goes back to signed out
+    else if (q) sessionStorage.setItem(KEY, q);
     return sessionStorage.getItem(KEY) || "";
   } catch { return ""; }
 }
@@ -25,7 +26,8 @@ export function teamFetch(url, opts = {}) {
 
 let current = null;
 let timer = null;
-const send = () => current && teamFetch("/api/team/beat", { json: { ...current, photo: photo() || undefined } }).catch(() => {});
+// signed out with no dev identity there is nobody to report, and the call would only 401
+const send = () => current && (devUser() || signedIn()) && teamFetch("/api/team/beat", { json: { ...current, photo: photo() || undefined } }).catch(() => {});
 
 /** Report what this person is doing. Pages call it on load and whenever focus changes. */
 export function beat(status) {

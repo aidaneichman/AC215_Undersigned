@@ -136,7 +136,8 @@ export function accountWidget(el, { compact = false } = {}) {
         <a class="acct-who" href="/profile"><b>${esc(u.name || u.email)}</b><span>${esc(role || u.email)}</span></a>
         <a href="/profile">Your profile</a>
         <a href="/profile?edit=1">Edit profile</a>
-        <a href="/#yours">Your chats and drafts</a>
+        <a href="/landing#yours">Your chats and drafts</a>
+        <a href="/developers">Developers</a>
         <div class="acct-left">${m.left.ask} questions and ${m.left.coach} comment checks left today</div>
         <button type="button" class="acct-out">Sign out</button>
       </div>`;

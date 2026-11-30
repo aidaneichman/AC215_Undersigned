@@ -488,7 +488,13 @@ def calendar(request: Request) -> Response:
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Undersigned//Oversight//EN", "CALSCALE:GREGORIAN",
              "X-WR-CALNAME:EPA drinking water rules (Oversight)", "X-PUBLISHED-TTL:PT12H"]  # fmt: skip
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    for r in (db.rules() if db.enabled() else []):
+    if db.enabled():
+        rows = db.rules()
+    else:  # no database: the catalog's dated rules (never a demo deadline)
+        import platform_api
+
+        rows = platform_api.calendar_rows()
+    for r in rows:
         for kind, day, label in (("close", r["comments_close"], "Comments close"), ("final", r["final_on"], "Final rule")):
             if not day or day.year < 2019:
                 continue

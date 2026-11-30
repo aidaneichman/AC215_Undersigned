@@ -57,7 +57,7 @@ async function demo() {
 }
 
 async function main() {
-  siteHeader($("#top"), { active: "connect" });
+  siteHeader($("#top"), { active: "developers" });
   await initAuth();
   accountWidget($("#account"));
   initShared("connect");

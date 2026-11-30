@@ -14,10 +14,33 @@ kbd { font: 500 10.5px "JetBrains Mono", ui-monospace, monospace; color: #8a96ad
 .site-top .logo { display: flex; align-items: center; gap: 9px; text-decoration: none; font-size: 15px; color: #e7ebf3; }
 .site-top .logo .ring { width: 16px; height: 16px; border-radius: 50%; border: 3px solid #57d39a; }
 .site-top .logo .by { color: #6f7a90; font-size: 12px; }
+.site-top .logo b { font-weight: 650; letter-spacing: -0.01em; }
 .site-nav { display: flex; gap: 4px; }
-.site-nav a { color: #8a96ad; text-decoration: none; padding: 6px 10px; border-radius: 8px; font-size: 13.5px; transition: color .15s, background .15s; }
+.site-nav a { color: #8a96ad; text-decoration: none; padding: 6px 9px; border-radius: 8px; font-size: 13.5px; transition: color .15s, background .15s; }
 .site-nav a:hover { color: #e7ebf3; background: rgba(255,255,255,0.04); }
-.site-nav a.on { color: #e7ebf3; }
+.site-nav a.on { color: #e7ebf3; background: rgba(255,255,255,0.05); }
+.site-nav a { white-space: nowrap; }
+.kbtn { padding: 0 8px; }
+/* local dev identity switcher (never rendered in a production build) */
+.dev-id { position: relative; font: 500 12.5px Inter, system-ui, sans-serif; }
+.dev-btn { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 9px 0 5px; border-radius: 9px; cursor: pointer; color: #e7ebf3;
+  background: rgba(255,255,255,0.03); border: 1px dashed rgba(255,255,255,0.22); font: inherit; white-space: nowrap; }
+.dev-btn:hover { border-color: rgba(143,182,255,0.5); }
+.dev-btn i { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #24304a; color: #cfe0ff; font: 650 11px Inter, system-ui, sans-serif; font-style: normal; }
+.dev-btn svg { color: #6f7a90; }
+.dev-menu { display: none; position: absolute; right: 0; top: 38px; width: 190px; z-index: 80; padding: 6px; background: rgba(13,17,27,0.98);
+  border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+.dev-id.open .dev-menu { display: block; }
+.dev-h { padding: 6px 8px 8px; color: #6f7a90; font: 600 10.5px Inter, system-ui, sans-serif; letter-spacing: .07em; text-transform: uppercase; }
+.dev-menu button { display: flex; justify-content: space-between; width: 100%; text-align: left; padding: 7px 8px; border-radius: 7px; color: #c9d1e0; background: none; border: 0; font: inherit; cursor: pointer; }
+.dev-menu button:hover { background: rgba(255,255,255,0.05); color: #fff; }
+.dev-menu button.on { color: #fff; background: rgba(143,182,255,0.1); }
+.dev-menu button span { color: #6f7a90; font-size: 11px; }
+.dev-menu button.out { border-top: 1px solid rgba(255,255,255,0.07); border-radius: 0 0 7px 7px; margin-top: 4px; color: #8a96ad; }
+@media (max-width: 1100px) {
+  .site-top { flex-wrap: wrap; row-gap: 8px; }
+  .site-top .site-nav { order: 3; width: 100%; overflow-x: auto; margin: 0; }
+}
 .site-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .kbtn { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 10px; border-radius: 9px; cursor: pointer;
   background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.1); color: #8a96ad; font: 500 12.5px Inter, system-ui, sans-serif; transition: border-color .15s, color .15s; }
@@ -95,3 +118,6 @@ kbd { font: 500 10.5px "JetBrains Mono", ui-monospace, monospace; color: #8a96ad
 .rise-in.seen { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .rise-in { opacity: 1; transform: none; transition: none; } }
 .site-top { position: relative; z-index: 70; }
+
+.dev-menu a { display: block; padding: 7px 8px; border-radius: 7px; color: #8a96ad; text-decoration: none; font-size: 13px; }
+.dev-menu a:hover { background: rgba(255,255,255,0.05); color: #fff; }

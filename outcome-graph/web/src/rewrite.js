@@ -29,7 +29,7 @@ function shell() {
   $("#main").innerHTML = `
   <div class="rw-top">
     <div class="rw-head">
-      <div class="rw-kick">The Rewrite<span class="rw-rules">${Object.keys(DATA.rules).map((k) => `<a href="?rule=${k}" class="${k === ruleKey ? "on" : ""}">${k}</a>`).join("")}</span><em>Drag the slider to watch the proposal become the final rule.</em></div>
+      <div class="rw-kick"><a href="/rule/${ruleKey}/overview" style="color:inherit">${ruleKey}</a> / Changes<span class="rw-rules">${Object.keys(DATA.rules).map((k) => `<a href="?rule=${k}" class="${k === ruleKey ? "on" : ""}">${k}</a>`).join("")}</span><em>Drag the slider to watch the proposal become the final rule.</em></div>
       <h1><b id="n-sec">${T.sections_changed}</b> sections changed, <b id="n-w">${fmt(T.add + T.del)}</b> words rewritten.</h1>
     </div>
     <div class="rw-scrub">
@@ -392,7 +392,7 @@ function boot() {
   if (!Q.has("t") && !STATIC) setTimeout(() => play(1, 3200), 900);
 }
 
-siteHeader($("#top"));
+siteHeader($("#top"), { active: "explore" });
 boot();
 try {
   await initAuth();

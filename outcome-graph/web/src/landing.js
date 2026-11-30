@@ -3,7 +3,7 @@ import "./account.css";
 import { initAuth, accountWidget, onMe, ready, authFetch, saveProfile, signIn, toast, ORG_TYPES, config as authConfig } from "./auth.js";
 import { createMascot } from "./mascot.js";
 import { heroRing, countUp, reveal, say } from "./hero.js";
-import { initShared, track, pct as pctOf } from "./shared.js";
+import { initShared, track, pct as pctOf, siteHeader } from "./shared.js";
 
 let IRIS = null;
 
@@ -248,6 +248,7 @@ async function scorecards() {
 }
 
 async function main() {
+  siteHeader($("#top"));
   await initAuth();
   accountWidget($("#account"));
   initShared("landing");

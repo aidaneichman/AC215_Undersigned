@@ -20,7 +20,7 @@ function askCard(a) {
 }
 
 async function main() {
-  siteHeader($("#top"), { active: "rules" });
+  siteHeader($("#top"), { active: "explore" });
   await initAuth();
   accountWidget($("#account"));
   initShared("prepare");

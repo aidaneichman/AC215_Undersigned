@@ -690,7 +690,7 @@ function apply(r) {
 async function poll() { if (document.hidden) return; try { apply(await api("/api/team")); } catch { /* keep the last state on a network blip */ } }
 
 // ------------------------------------------------------------------ boot
-siteHeader($("#top"), { active: "team" });
+siteHeader($("#top"), { active: "teams" });
 try { await initAuth(); accountWidget($("#account")); } catch { /* dev identities work without sign-in */ }
 initShared("team");
 await ready; // wait for Firebase to restore the signed-in user, or the first call goes out without a token

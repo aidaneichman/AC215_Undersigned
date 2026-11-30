@@ -1,0 +1,76 @@
+// Explore: the rules catalog. Ready rules open at once. Every other rule is listed from the Federal
+// Register with its abstract, and can be requested.
+import { $, $$, boot, api, esc, fmt, demo, day, statusBadge, ruleWhen, pipeline, requestDialog, STAGE, toast } from "./ui.js";
+
+const st = { rows: [], q: "", status: new URLSearchParams(location.search).get("status") || "all", stage: "", meta: null, w: null };
+const PIPE = ["waiting", "collect", "split", "link", "ready"];
+const LABEL = { waiting: "Waiting for approval", collect: "Collecting comments", split: "Splitting into passages", link: "Linking passages to sections", ready: "Ready", rejected: "Rejected" };
+const TABS = [["sections", "Sections"], ["campaigns", "Campaigns"], ["outcomes", "Outcomes"], ["changes", "Changes"]];
+
+function card(r) {
+  const open = `<a class="btn primary grow" href="${esc(r.href)}">Open rule</a>`;
+  let facts = "", acts = "";
+  if (r.status === "ready") {
+    facts = `<span><b>${fmt(r.asks)}</b> asks traced</span><span><b>${fmt(r.changed)}</b> changed the rule</span>`;
+    acts = open;
+  } else if (r.status === "requested") {
+    facts = `<span><b>${r.request.n}</b> ${r.request.n === 1 ? "person" : "people"} asked${demo(r.request.demo)}</span><span>${esc(r.request.label)}</span>`;
+    acts = `<a class="btn grow" href="${esc(r.href)}">Open summary</a>${r.request.mine ? `<span class="btn" style="cursor:default">You asked</span>` : `<button type="button" class="btn" data-req="${esc(r.docket)}">Add my request</button>`}`;
+  } else {
+    facts = `<span>${r.stage === "open" ? `<b>${r.days_left}</b> days left to comment` : esc(STAGE[r.stage])}</span>`;
+    acts = `<button type="button" class="btn grow" data-req="${esc(r.docket)}">Request this rule</button><a class="btn" href="${esc(r.href)}">Summary</a>`;
+  }
+  return `<article class="rc ${r.status}">
+    <div class="rc-top">${statusBadge(r.status)}<span>${esc(r.agency)} · ${ruleWhen(r)}${demo(r.demo_close)}</span></div>
+    <h3><a href="${esc(r.href)}">${esc(r.title)}</a></h3><div class="mono">${esc(r.docket)}</div>
+    <p class="abs">${esc(r.abstract || "No abstract in the Federal Register entry.")}</p>
+    <div class="facts">${facts}</div>
+    ${r.status === "requested" ? pipeline(r.request.state, PIPE, LABEL) : `<div class="has">${TABS.map(([k, l]) => `<span class="${r.has[k] ? "" : "no"}" title="${r.has[k] ? "Built" : "Not built yet"}">${l}</span>`).join("")}</div>`}
+    <div class="acts">${acts}</div></article>`;
+}
+
+function draw() {
+  const q = st.q.toLowerCase();
+  const rows = st.rows.filter((r) => (st.status === "all" || r.status === st.status) && (!st.stage || r.stage === st.stage)
+    && (!q || (r.title + " " + r.docket + " " + r.agency + " " + (r.abstract || "") + " " + (r.short || "")).toLowerCase().includes(q)));
+  $$(".pills button").forEach((b) => b.classList.toggle("on", b.dataset.s === st.status));
+  $("#count").textContent = `${rows.length} rule${rows.length === 1 ? "" : "s"}`;
+  $("#cat").innerHTML = rows.map(card).join("") || `<div class="none">No rule matches. Clear the search, or pick another filter.</div>`;
+  $$("[data-req]").forEach((b) => b.addEventListener("click", () => requestDialog(st.rows.find((r) => r.docket === b.dataset.req), st.w, load)));
+}
+
+async function load() {
+  const d = await api("/api/catalog");
+  if (d._err) { $("#main").innerHTML = `<div class="none">${esc(d._err)}</div>`; return; }
+  st.rows = d.rules; st.meta = d;
+  const c = d.counts;
+  if (!$("#cat")) {
+    $("#main").innerHTML = `
+      <div class="up-head"><div><div class="eyebrow">Explore</div><h1>Find a rule</h1>
+        <p>Ready rules open straight away. Every other rule is listed from the Federal Register with its abstract, and you can request it.</p></div>
+        <div class="up-actions"><a class="btn" href="/methods">How rules are built</a><button type="button" class="btn primary" id="req-any">Request a rule</button></div></div>
+      <div class="cat-bar"><input class="inp" id="q" placeholder="Search by rule name, docket ID or topic" autocomplete="off" spellcheck="false">
+        <div class="pills"><button type="button" data-s="all">All <span>${d.rules.length}</span></button><button type="button" data-s="ready">Ready <span>${c.ready}</span></button><button type="button" data-s="summary">Summary only <span>${c.summary}</span></button><button type="button" data-s="requested">Requested <span>${c.requested}</span></button></div>
+        <select class="sel" id="stage" aria-label="Stage"><option value="">Any stage</option><option value="open">Open for comment</option><option value="closed">Comment period closed</option><option value="final">Final rule published</option></select></div>
+      <div class="cat-meta"><span id="count"></span><span>${esc(d.scope)}. Source: ${esc(d.source)}.</span></div>
+      <div class="cat" id="cat"></div>
+      <p class="note" style="margin-top:16px">Ready means the outcome record is built: every ask, EPA's verdict, and who argued each side. Summary only means the Federal Register entry and nothing else. Requested rules are in the pipeline: collect, split, link.</p>`;
+    $("#q").addEventListener("input", (e) => { st.q = e.target.value.trim(); draw(); });
+    $("#stage").addEventListener("change", (e) => { st.stage = e.target.value; draw(); });
+    $$(".pills button").forEach((b) => b.addEventListener("click", () => { st.status = b.dataset.s; draw(); }));
+    $("#req-any").addEventListener("click", () => {
+      const open = st.rows.filter((r) => r.status === "summary");
+      if (!st.w.me) return toast("Sign in to request a rule.");
+      if (!open.length) return toast("Every listed rule is ready or already requested.");
+      st.status = "summary"; draw(); $("#cat").scrollIntoView({ behavior: "smooth", block: "start" });
+      toast("Pick a rule below and press Request this rule.", true);
+    });
+  } else {
+    $$(".pills button").forEach((b) => { b.querySelector("span").textContent = b.dataset.s === "all" ? d.rules.length : c[b.dataset.s]; });
+  }
+  draw();
+}
+
+st.w = await boot("explore");
+document.title = "Explore rules · Undersigned";
+await load();

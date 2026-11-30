@@ -2,7 +2,9 @@
 import "./pages.css";
 import "./account.css";
 import { initAuth, accountWidget, authFetch, onMe, ready, signIn, signedIn, me, toast } from "./auth.js";
-import { esc, fmt, pct, VERDICT, OUTCOME, siteHeader, initShared, track, reportProblem } from "./shared.js";
+import "./platform.css";
+import { esc, fmt, pct, VERDICT, OUTCOME, siteHeader, initShared, track, reportProblem, whoami } from "./shared.js";
+import { api, demo, gate } from "./ui.js";
 
 const $ = (s) => document.querySelector(s);
 const slug = decodeURIComponent(location.pathname.split("/")[2] || "");
@@ -83,17 +85,61 @@ function followBtn(o) {
   render(me()); onMe(render); ready.then(render);
 }
 
+// ------------------------------------------------------------------ claiming an organization
+// "This is my organization." A prototype: nothing verifies the claim yet.
+async function claimPage(w) {
+  const main = $("#main");
+  document.title = "Org profile · Undersigned";
+  if (!w.me) return gate(main, { title: "Org profile", lede: "Claim your organization's page: every ask it made across every rule, and what the agency did.", rows: [["Asks", "Each ask your organization took a side on, with EPA's verdict."], ["Win rate", "How often it went your way, against peers of the same kind."], ["Same side", "Who argued with you, and who argued against."]] });
+  if (w.claim && !new URLSearchParams(location.search).has("pick")) return location.replace(`/org/${w.claim.slug}`);
+  main.innerHTML = `<div class="up-head"><div><div class="eyebrow">Org profile</div><h1>Claim your organization</h1><p>Find the name your organization files comments under. Its page then opens from the header, and new submitted comments link to it by default.</p></div></div>
+    <section class="panel"><div class="body"><input class="inp" id="q" style="width:100%" placeholder="Search every commenter EPA answered by name" autocomplete="off"><div id="hits"></div></div>
+    <div class="foot">Claims are not verified in this prototype. ${w.team ? `A claim applies to everyone in ${esc(w.team.name)}.` : "Join a team to share one claim."}</div></section>`;
+  const q = $("#q"); let t = 0;
+  const find = async () => {
+    const hits = await api(`/api/orgs?limit=8&q=${encodeURIComponent(q.value.trim())}`);
+    if (hits._err) return;
+    $("#hits").innerHTML = `<div class="finder-drop">${hits.map((o) => `<button type="button" data-slug="${esc(o.slug)}"><span style="color:var(--ink);font-size:13px">${esc(o.name)}</span><span>${esc(o.group_label)} · ${fmt(o.asks)} asks · ${o.rules.join(", ")}</span></button>`).join("") || `<div class="none">No commenter by that name.</div>`}</div>`;
+    main.querySelectorAll("#hits button").forEach((b) => b.addEventListener("click", () => (location.href = `/org/${b.dataset.slug}`)));
+  };
+  q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(find, 140); });
+  find(); q.focus();
+}
+
+async function claimStrip(o, w) {
+  const el = $("#claim");
+  const c = await api(`/api/org-claimed/${encodeURIComponent(o.slug)}`);
+  if (c._err) return;
+  el.innerHTML = c.mine ? `<span><span class="badge ok">Your organization</span>&nbsp; Claimed ${c.scope === "team" ? `for ${esc(c.team)}` : "by you"}.${demo(c.demo)} Submitted comments link to this page by default.</span><span class="form-row"><a href="/comments">My comments</a><button type="button" class="linkish" id="unclaim">Release claim</button></span>`
+    : `<span>Is this your organization? Claim the page to track its asks from your desk.</span><button type="button" class="btn sm" id="do-claim">${w.claim ? "Switch my claim to this page" : "Claim this page"}</button>`;
+  el.hidden = false;
+  const set = async (on) => { if (!w.me) return toast("Sign in to claim a page."); const r = await api("/api/org-claim", { json: { slug: o.slug, on } }); if (r._err) return toast(r._err); w.claim = r.claim; claimStrip(o, w); toast(on ? "Claimed." : "Claim released.", true); };
+  $("#do-claim")?.addEventListener("click", () => set(true));
+  $("#unclaim")?.addEventListener("click", () => set(false));
+}
+
+async function sameSide(o) {
+  const a = await api(`/api/org/${encodeURIComponent(o.slug)}/allies`);
+  if (a._err || (!a.allies.length && !a.opponents.length)) return;
+  const tbl = (rows, head, extra) => `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>${head}</th><th>Kind</th><th class="n">Asks</th>${extra ? `<th class="n">${extra}</th>` : ""}</tr></thead><tbody>${rows.map((x) => `<tr><td><a href="/org/${esc(x.slug)}"><b>${esc(x.acronym || x.name)}</b></a>${x.acronym ? `<small>${esc(x.name)}</small>` : ""}</td><td class="dim nowrap">${esc(x.group_label)}</td><td class="n">${x.n}</td>${extra ? `<td class="n">${x.won}</td>` : ""}</tr>`).join("") || `<tr><td colspan="4" class="dim">None in the record.</td></tr>`}</tbody></table></div>`;
+  $("#same-side").innerHTML = `<div class="sec-head"><h2>Who argued the same side</h2><span class="sub">Counted over the asks ${esc(o.name)} took a side on, across every rule.</span></div>
+    <div class="up-cols wide-right" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><section class="panel"><header><h2>Most often with them</h2></header>${tbl(a.allies, "Organization", "Of which went their way")}</section>
+    <section class="panel"><header><h2>Most often against them</h2></header>${tbl(a.opponents, "Organization")}</section></div>`;
+}
+
 async function main() {
-  siteHeader($("#top"));
+  siteHeader($("#top"), { active: "org" });
   await initAuth();
   accountWidget($("#account"));
   initShared("org");
+  const w = await whoami();
+  if (!slug) return claimPage(w);
   const main = $("#main");
   main.innerHTML = `<div class="skel" style="height:44px;width:60%;margin-top:30px"></div><div class="skel" style="height:300px;margin-top:20px"></div>`;
   const r = await fetch(`/api/org/${encodeURIComponent(slug)}`);
   if (!r.ok) { main.innerHTML = `<div class="empty"><h2>We don't have that organization</h2><p>Press <kbd>⌘K</kbd> to search every commenter.</p></div>`; return; }
   const o = await r.json();
-  document.title = `${o.name} · Oversight`;
+  document.title = `${o.name} · Undersigned`;
   const peer = o.peer, me_ = o.share;
   main.innerHTML = `
     <div class="org-hero">
@@ -118,6 +164,7 @@ async function main() {
       <div class="tile"><b style="color:var(--lost)">${fmt(o.record.lost)}</b><span>did not</span></div>
       <div class="tile"><b>${fmt(o.excerpts)}</b><span>comment excerpts EPA quoted</span></div>
     </div>
+    <div class="banner no-print" id="claim" hidden style="margin:14px 0 0;border-color:var(--line-2);background:rgba(255,255,255,0.02)"></div>
     ${peer && me_ != null ? `<div class="compare">
       <div><b>${o.rank ? `Ranked ${o.rank} of ${o.ranked_n}` : "Not ranked (fewer than 8 decided asks)"}</b> <span class="sub">among organizations with 8 or more decided asks.</span> ${esc(peer.label)} average ${pct(peer.mean)} (${peer.n} organizations).</div>
       <div class="cmp-bar"><i class="avg" style="left:calc(${peer.mean * 100}% - 1px)" title="${esc(peer.label)} average"><em class="${peer.mean > me_ ? "r" : "l"}">${esc(peer.label)} avg ${pct(peer.mean)}</em></i><i class="me" style="left:calc(${me_ * 100}% - 1px)" title="${esc(o.name)}"><em class="${me_ >= peer.mean ? "r" : "l"}">${esc(o.acronym || o.name.split(" ").slice(0, 3).join(" "))} ${pct(me_)}</em></i></div>
@@ -125,6 +172,7 @@ async function main() {
     </div>` : ""}
     <div class="print-only" style="margin-top:12px;color:#444">Got their way = EPA adopted what they asked for, or declined what they argued against. Source: EPA response-to-comments documents. ${esc(location.href)}</div>
     ${o.rule_list.map(ruleSection).join("")}
+    <div class="sec no-print" id="same-side"></div>
     <div class="sec card no-print" style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
       <div style="flex:1;min-width:240px"><b>How to read this.</b> <span class="sub">Each ask is one thing commenters asked EPA for, read from EPA's response document. Got their way means EPA adopted what ${esc(o.name)} asked for, or declined what they argued against. Partly adopted counts as half in the percentage. Names are matched across rules and spellings${o.names.length > 1 ? `: ${o.names.slice(0, 3).map(esc).join("; ")}` : ""}.</span></div>
       <div class="row-btns"><a class="btn" href="/methods">Methods and accuracy</a><button type="button" class="btn" id="wrong">Something wrong?</button><a class="btn primary" href="/rule/${esc(o.rule_list[0]?.short || "PFAS")}?ask=${encodeURIComponent(`What did ${o.name} ask for, and what did EPA do?`)}">Ask Iris about them</a></div>
@@ -136,6 +184,8 @@ async function main() {
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("seen"); io.unobserve(e.target); } }));
   main.querySelectorAll(".rise-in").forEach((el, i) => { el.style.setProperty("--i", i % 6); io.observe(el); });
   followBtn(o);
+  claimStrip(o, w);
+  sameSide(o);
   $("#share").addEventListener("click", (e) => navigator.clipboard?.writeText(location.href).then(() => { e.target.textContent = "Link copied"; track("org:share"); setTimeout(() => (e.target.textContent = "Copy link"), 1500); }));
   $("#print").addEventListener("click", () => { track("org:print"); main.querySelectorAll(".ask").forEach((c) => (c.hidden = false)); print(); });
   $("#csv").addEventListener("click", () => {

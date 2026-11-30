@@ -16,7 +16,7 @@ const share = (a, b) => (b ? a / b : null);
 const meter = (x) => `<div class="meter"><i style="width:${Math.round((x || 0) * 100)}%"></i></div>`;
 
 async function main() {
-  siteHeader($("#top"), { active: "methods" });
+  siteHeader($("#top"), { active: "explore" });
   await initAuth();
   accountWidget($("#account"));
   initShared("methods");

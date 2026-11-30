@@ -37,6 +37,10 @@ from store import Store, _outcome, available
 import hub
 import mcp_remote
 import teams
+import platform_api
+import asks_api
+import draft_api
+import report_api
 
 HERE = Path(__file__).resolve().parent
 WEB = HERE.parent / "web" / "dist"
@@ -641,6 +645,7 @@ def _startup() -> None:
     if db.enabled():
         db.migrate()
         teams.migrate()
+        platform_api.migrate()
         from jobs.watch_rules import ready_rows
 
         for r in ready_rows(available(config.DATA_ROOT)):
@@ -660,6 +665,10 @@ def _startup() -> None:
 hub.setup(store, coach)
 app.include_router(hub.router)
 app.include_router(teams.router)
+app.include_router(platform_api.router)
+app.include_router(asks_api.router)
+app.include_router(draft_api.router)
+app.include_router(report_api.router)
 app.mount("/mcp", MCP.streamable_http_app())
 
 
@@ -674,7 +683,69 @@ if WEB.exists():
     def landing(d: str | None = None):
         if d:  # old links: /?d=PFAS
             return RedirectResponse(f"/rule/{d}")
+        return _page("start", "Undersigned", "What EPA did with each public comment ask, and whether the rule text changed.")
+
+    @app.get("/map")
+    def map_page():
+        return FileResponse(WEB / "map.html", headers=NO_CACHE)
+
+    @app.get("/inbox")
+    def inbox_page():
+        return _page("inbox", "Inbox · Undersigned")
+
+    @app.get("/ask/{pid}")
+    def ask_page(pid: str):
+        try:
+            a = asks_api.ask_data(pid)
+        except HTTPException:
+            return _not_found("We don't have that ask.")
+        return _page("ask", f"{a['text']} · Undersigned", f"{a['rule']['title']}: what commenters asked, what EPA answered, and the final text.")
+
+    @app.get("/rules/{key}")
+    def grid_page(key: str):
+        try:
+            asks_api._docket(key)
+        except HTTPException:
+            return _not_found(f"We don't have a record for {key} yet.")
+        return _page("grid", "Rule · Undersigned")
+
+    @app.get("/org/{slug}/rule/{docket}")
+    def org_report_page(slug: str, docket: str):
+        try:
+            o, d = report_api.find_org(slug), asks_api._docket(docket)
+        except HTTPException:
+            return _not_found("We don't have that organization on that rule.")
+        return _page("orgreport", f"{o['name']} on {asks_api._index(d)['short']} · Undersigned", "Every ask this organization made, what EPA said, and whether the rule text changed.")
+
+    @app.get("/rule/{key}/draft")
+    def draft_page(key: str):
+        return _page("draft", "Draft · Undersigned")
+
+    @app.get("/home")
+    def home_map():
+        return FileResponse(WEB / "map.html", headers=NO_CACHE)
+
+    @app.get("/landing")
+    def old_landing():
         return FileResponse(WEB / "index.html", headers=NO_CACHE)
+
+    @app.get("/desk")
+    def old_desk():
+        return _page("home", "Your desk · Undersigned")
+
+    for _name, _title in (("watchlist", "Watchlist"), ("comments", "My comments"), ("teams", "Team workspace"),
+                          ("explore", "Explore rules"), ("developers", "Developers")):  # fmt: skip
+        app.add_api_route(f"/{_name}", (lambda n=_name, t=_title: _page(n, f"{t} · Undersigned")), methods=["GET"], include_in_schema=False)
+
+    @app.get("/org")
+    def org_claim_page():
+        return _page("org", "Org profile · Undersigned")
+
+    @app.get("/rule/{key}/{tab}")
+    def rule_hub_page(key: str, tab: str):
+        if tab not in ("overview", "sections", "campaigns", "team", "outcomes", "changes"):
+            return _not_found()
+        return _page("rulehub", "Rule · Undersigned")
 
     @app.get("/rule/{short}")
     def rule_page(short: str):
@@ -696,12 +767,12 @@ if WEB.exists():
     @app.get("/org/{slug}")
     def org_page(slug: str, request: Request):
         try:
-            o = hub.org(slug)
+            o = hub.org(report_api.find_org(slug)["slug"])
         except HTTPException:
             return _not_found("We don't have that organization in the mapped rules.")
         pct = f"{round(100 * o['share'])}%" if o["share"] is not None else "no decided asks"
         base = str(request.base_url).rstrip("/").replace("http://", "https://") if "run.app" in str(request.base_url) else str(request.base_url).rstrip("/")
-        return _page("org", f"{o['name']} · Oversight", f"{pct} of {o['decided']} decided asks went their way on {', '.join(o['rules'])}. "
+        return _page("orgreport", f"{o['name']} · Undersigned", f"{pct} of {o['decided']} decided asks went their way on {', '.join(o['rules'])}. "
                      "What EPA did with their comments, from EPA's own response documents.", f"{base}/og/org/{o['slug']}.png")
 
     @app.get("/methods")

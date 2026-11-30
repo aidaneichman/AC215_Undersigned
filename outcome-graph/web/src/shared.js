@@ -2,6 +2,7 @@
 // first-party usage events, and the site header on the newer pages.
 import "./shared.css";
 import { authFetch, clientId, onMe, ready, signedIn, toast } from "./auth.js";
+import { teamFetch, beat, beaten } from "./team-client.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 export const fmt = (n) => Number(n || 0).toLocaleString("en-US");
@@ -22,17 +23,48 @@ export function track(name, props = {}) {
   } catch { /* never let analytics break the page */ }
 }
 
-// ------------------------------------------------------------------ site header for the newer pages
+// ------------------------------------------------------------------ site header, every page
+// The platform's map: the person's own work first (Home, Watchlist, My comments, Teams, Org profile),
+// then the research layer (Explore) and the ways in for other tools (Developers).
+// The map is the product, so the header only carries the brand, the team room and the identity menu.
+// The older pages (watchlist, comments, teams, explore, developers, admin) still exist, unlinked.
+export const NAV = [];
+const DEV_NAMES = ["Aidan", "Aadil", "Livia", "Rishi", "Andrew"];  // the demo team seeded by the local server
+let WHO = null;
+/** Who the server thinks this tab is: { me, admin, team, claim, dev }. Never 401s. Asked once per page. */
+export function whoami() {
+  if (!WHO) WHO = ready.then(() => teamFetch("/api/platform/me")).then((r) => (r.ok ? r.json() : { me: null })).catch(() => ({ me: null }));
+  return WHO;
+}
 export function siteHeader(el, { active = "" } = {}) {
-  el.className = "site-top";
-  el.innerHTML = `<a class="logo" href="/"><span class="ring"></span><b>Oversight</b><span class="by">by Undersigned</span></a>
-    <nav class="site-nav">
-      <a href="/" class="${active === "rules" ? "on" : ""}">Rules</a>
-      <a href="/methods" class="${active === "methods" ? "on" : ""}">Methods</a>
-      <a href="/connect" class="${active === "connect" ? "on" : ""}">Use in Claude</a>
-    </nav>
-    <div class="site-right"><button type="button" class="kbtn" data-palette><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span><kbd>⌘K</kbd></button>
-    <span class="bell-slot"></span><div class="acct" id="account"></div></div>`;
+  el.classList.add("site-top");
+  el.innerHTML = `<a class="logo" href="/"><span class="ring"></span><b>Undersigned</b></a>
+    <nav class="site-nav">${NAV.map(([k, l, h]) => `<a href="${h}" data-k="${k}" class="${active === k ? "on" : ""}">${l}</a>`).join("")}</nav>
+    <div class="site-right"><button type="button" class="kbtn" data-palette aria-label="Search"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><kbd>⌘K</kbd></button>
+    <span class="bell-slot"></span><span class="dev-id" hidden></span><div class="acct" id="account"></div></div>`;
+  whoami().then((w) => {
+    const nav = el.querySelector(".site-nav");
+    if (w.me) nav.insertAdjacentHTML("beforeend", `<a href="/team" data-k="team" class="${active === "team" ? "on" : ""}">Team room</a>`);
+    devIdentity(el.querySelector(".dev-id"), w);
+  });
+}
+// Local dev only: pick which demo teammate this tab is. The server honours it only with DEV_TEAMS=1.
+function devIdentity(slot, w) {
+  if (!slot || !import.meta.env.DEV || !w.dev) return;
+  const name = w.me?.name || "";
+  slot.hidden = false;
+  slot.innerHTML = `<button type="button" class="dev-btn" title="Local dev identity. Not a real sign-in.">${name ? `<i>${esc(name[0].toUpperCase())}</i>${esc(name)}` : "Sign in (dev)"}<svg width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+    <div class="dev-menu"><div class="dev-h">Local dev identity</div>${DEV_NAMES.map((n) => `<button type="button" data-as="${n}" class="${n === name ? "on" : ""}">${n}${n === "Aidan" ? "<span>admin</span>" : ""}</button>`).join("")}
+    <button type="button" data-as="out" class="out">Signed out</button>
+    <a href="/developers">Developers</a>${w.admin ? `<a href="/admin">Admin</a>` : ""}</div>`;
+  slot.querySelector(".dev-btn").addEventListener("click", (e) => { e.stopPropagation(); slot.classList.toggle("open"); });
+  document.addEventListener("click", (e) => { if (!slot.contains(e.target)) slot.classList.remove("open"); });
+  slot.querySelectorAll("[data-as]").forEach((b) => b.addEventListener("click", () => {
+    const u = new URL(location.href);
+    u.searchParams.set("as", b.dataset.as);
+    if (b.dataset.as === "out" && /^\/(watchlist|comments|teams)$/.test(u.pathname)) u.pathname = "/";
+    location.href = u.toString();
+  }));
 }
 
 // ------------------------------------------------------------------ command palette
@@ -43,7 +75,13 @@ const ACTIONS = [
   { label: "Check a draft comment", hint: "Coach", url: "/rule/PFAS?tab=coach" },
   { label: "Who got their way on PFAS", hint: "Scores", url: "/rule/PFAS?tab=score" },
   { label: "How this is built, and how accurate it is", hint: "Methods", url: "/methods" },
-  { label: "Use Oversight in your own Claude", hint: "MCP", url: "/connect" },
+  { label: "Use Undersigned in your own Claude", hint: "MCP", url: "/connect" },
+  { label: "Your desk", hint: "Home", url: "/home" },
+  { label: "Watchlist: rules, topics and agencies you follow", hint: "Watchlist", url: "/watchlist" },
+  { label: "My comments and what the agency did with them", hint: "Comments", url: "/comments" },
+  { label: "Team workspace: assignments and memo", hint: "Teams", url: "/teams" },
+  { label: "Rules catalog and rule requests", hint: "Explore", url: "/explore" },
+  { label: "API, exports and the calendar feed", hint: "Developers", url: "/developers" },
   { label: "Add comment deadlines to your calendar", hint: "Calendar", url: "/calendar.ics" },
 ];
 let P = null;
@@ -52,7 +90,7 @@ function palette() {
   const el = document.createElement("div");
   el.className = "pal";
   el.hidden = true;
-  el.innerHTML = `<div class="pal-back"></div><div class="pal-box" role="dialog" aria-label="Search Oversight">
+  el.innerHTML = `<div class="pal-back"></div><div class="pal-box" role="dialog" aria-label="Search Undersigned">
     <div class="pal-in"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input placeholder="Search organizations, asks, topics, rules…" autocomplete="off" spellcheck="false" /><kbd>esc</kbd></div>
     <div class="pal-list"></div>
@@ -162,7 +200,7 @@ export function reportProblem({ docket, node_id, label }) {
 const BEAT_PAGE = { rule: "map", landing: "home" };
 export function initShared(page, { keys = true } = {}) {
   track(`view:${page}`);
-  if (page !== "team") import("./team-client.js").then(({ beat, beaten }) => beaten() || beat({ page: BEAT_PAGE[page] || page, label: document.title.replace(/\s*·\s*Oversight\s*$/, "") || page })).catch(() => {});
+  if (page !== "team" && !beaten()) beat({ page: BEAT_PAGE[page] || page, label: document.title.replace(/\s*·\s*(Oversight|Undersigned)\s*$/, "") || page });
   if (keys) addEventListener("keydown", (e) => {
     const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); }

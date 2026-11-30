@@ -110,13 +110,15 @@ async function pickRule() {
   if (m.title) {
     $("#brand h1").textContent = m.title;
     $("#brand .sub").innerHTML = `EPA · proposed ${esc(m.proposed)} → final ${esc(m.final)} · <span id="stat-line"></span>`;
-    document.title = `${m.short} · Oversight`;
+    document.title = `${m.short} outcomes · Undersigned`;
   }
-  const rules = Object.values(RULE.all).sort((a, b) => String(a.final).slice(-4) - String(b.final).slice(-4));
-  if (rules.length > 1) {
+  // The rule's tabs. This page is Outcomes; Changes is the rewrite page; the rest live under /rule/<short>/<tab>.
+  if (m.short) {
     const nav = document.createElement("nav");
     nav.id = "rules";
-    nav.innerHTML = rules.map((m) => `<a href="/rule/${esc(m.short)}" class="${m.docket === RULE.docket ? "on" : ""}" title="${esc(m.title)}, final ${esc(m.final)}">${esc(m.short)} <span>${esc(String(m.final).slice(-4))}</span></a>`).join("");
+    const tabs = [["Overview", `/rule/${m.short}/overview`], ["Sections", `/rule/${m.short}/sections`], ["Campaigns", `/rule/${m.short}/campaigns`], ["Outcomes", `/rule/${m.short}`],
+      ["Changes", ["LCRI", "PFAS"].includes(m.short) ? `/rewrite?rule=${m.short}` : `/rule/${m.short}/changes`], ["Team", `/rule/${m.short}/team`]];
+    nav.innerHTML = tabs.map(([l, h]) => `<a href="${esc(h)}" class="${l === "Outcomes" ? "on" : ""}">${l}</a>`).join("");
     $("#brand").appendChild(nav);
   }
 }
