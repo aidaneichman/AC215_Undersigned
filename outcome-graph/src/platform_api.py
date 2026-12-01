@@ -30,6 +30,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
+import catalog_search
 import config
 import db
 import hub
@@ -291,14 +292,20 @@ def _rule(key: str, u: dict | None = None) -> dict:
 
 
 @router.get("/api/catalog")
-def get_catalog(request: Request) -> dict:
+def get_catalog(request: Request, q: str = "", sort: str = "relevance") -> dict:
+    """The catalog, optionally searched (q) and sorted by relevance or date. The counts are over the
+    whole catalog, so the filter pills keep their totals while a search narrows the list."""
+    if sort not in catalog_search.SORTS:
+        raise HTTPException(400, f"sort must be one of {', '.join(catalog_search.SORTS)}")
     u = _who(request)
-    rows = catalog(u)
+    every = catalog(u)
+    rows = every if not q.strip() and sort == "relevance" else catalog_search.rank(every, q, sort)
     watched = {w["key"] for w in _all("watch", owner=u["id"]) if w["kind"] == "rule"} if u else set()
     for r in rows:
         r["watching"] = r["docket"] in watched
     snap = _fr_snapshot()
-    return {"rules": rows, "counts": {s: sum(1 for r in rows if r["status"] == s) for s in ("ready", "summary", "requested")},
+    return {"rules": rows, "q": q, "sort": sort,
+            "counts": {s: sum(1 for r in every if r["status"] == s) for s in ("ready", "summary", "requested")},
             "source": "the rule watcher's table" if db.enabled() else f"Federal Register snapshot of {snap.get('fetched_on')}",
             "scope": "EPA drinking water rules (40 CFR part 141) since 2019"}  # fmt: skip
 
@@ -893,14 +900,28 @@ def _request_admin(q: dict, rows: dict[str, dict]) -> dict:
             "demo": bool(q.get("demo")), "created_at": q.get("created_at"), "updated_at": q.get("updated_at")}  # fmt: skip
 
 
+MAX_OPEN_REQUESTS = 3  # per account: requests not yet ready or rejected
+
+
+def _open_requests(u: dict) -> list[dict]:
+    """This person's requests that are still waiting or running."""
+    return [q for q in _all("request")
+            if q["state"] not in ("ready", "rejected") and any(w["id"] == u["id"] for w in q.get("requesters") or [])]  # fmt: skip
+
+
 @router.post("/api/requests")
 def request_rule(body: RequestIn, request: Request) -> dict:
-    """Ask for a catalog rule to be processed. A second request for the same rule joins the first."""
+    """Ask for a catalog rule to be processed. A second request for the same rule joins the first.
+    Each account can have at most MAX_OPEN_REQUESTS open at once; joining one you already made is free."""
     u = _need(request)
     r = _rule(body.docket, u)
     if r["status"] == "ready":
         raise HTTPException(400, "That rule is already built.")
     q = _get("request", r["docket"]) or {"state": "waiting", "requesters": [], "history": [{"state": "waiting", "at": _now(), "by": u["name"]}]}
+    already_mine = any(w["id"] == u["id"] for w in q.get("requesters", []))
+    if not already_mine and len(_open_requests(u)) >= MAX_OPEN_REQUESTS:
+        raise HTTPException(409, f"You already have {MAX_OPEN_REQUESTS} open requests. You can ask for another "
+                                 "once one of them is ready or rejected.")  # fmt: skip
     who = [w for w in q.get("requesters", []) if w["id"] != u["id"]]
     who.append({"id": u["id"], "name": u["name"], "org": (body.org or "").strip()[:80] or None, "why": (body.why or "").strip()[:400] or None, "at": _now()})
     if q["state"] == "rejected":
