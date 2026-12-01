@@ -43,6 +43,11 @@ CREATE TABLE IF NOT EXISTS rules (
     updated_at      timestamptz NOT NULL DEFAULT now(),
     error           text
 );
+-- Rules from any agency (the watcher's list, or requested): who issued it, its abstract, and the
+-- comment count Regulations.gov reports.
+ALTER TABLE rules ADD COLUMN IF NOT EXISTS agency text;
+ALTER TABLE rules ADD COLUMN IF NOT EXISTS abstract text;
+ALTER TABLE rules ADD COLUMN IF NOT EXISTS comments int;
 
 CREATE TABLE IF NOT EXISTS rule_follows (
     user_id     uuid REFERENCES users(id) ON DELETE CASCADE,

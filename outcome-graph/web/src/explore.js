@@ -2,7 +2,7 @@
 // Register with its abstract, and can be requested.
 import { $, $$, boot, api, esc, fmt, demo, day, statusBadge, ruleWhen, pipeline, requestDialog, STAGE, toast } from "./ui.js";
 
-const st = { rows: [], q: "", sort: "relevance", status: new URLSearchParams(location.search).get("status") || "all", stage: "", meta: null, w: null, timer: null };
+const st = { rows: [], fr: [], frSeq: 0, q: "", sort: "relevance", status: new URLSearchParams(location.search).get("status") || "all", stage: "", meta: null, w: null, timer: null };
 const PIPE = ["waiting", "collect", "split", "link", "ready"];
 const LABEL = { waiting: "Waiting for approval", collect: "Collecting comments", split: "Splitting into passages", link: "Linking passages to sections", ready: "Ready", rejected: "Rejected" };
 const TABS = [["sections", "Sections"], ["campaigns", "Campaigns"], ["outcomes", "Outcomes"], ["changes", "Changes"]];
@@ -27,6 +27,38 @@ function card(r) {
     <div class="facts">${facts}</div>
     ${r.status === "requested" ? pipeline(r.request.state, PIPE, LABEL) : `<div class="has">${TABS.map(([k, l]) => `<span class="${r.has[k] ? "" : "no"}" title="${r.has[k] ? "Built" : "Not built yet"}">${l}</span>`).join("")}</div>`}
     <div class="acts">${acts}</div></article>`;
+}
+
+// A Federal Register result that is not in the catalog yet. Its status comes from the Federal Register
+// (awaiting_rtc, open_for_comment, proposed); it becomes a catalog row once someone requests it.
+const FR_STAGE = { awaiting_rtc: "final", open_for_comment: "open", proposed: "closed" };
+
+function frCard(r) {
+  const when = ruleWhen({ ...r, stage: FR_STAGE[r.status] });
+  // A search only sees the documents it matched; a final rule's own document reports 0 comments
+  // (they attach to the proposal), so show the count only when there is one.
+  const n = r.comments ? `<span><b>${fmt(r.comments)}</b> comments on Regulations.gov</span>` : "";
+  const link = r.fr_url ? `<a class="btn" href="${esc(r.fr_url)}" target="_blank" rel="noopener">Federal Register</a>` : "";
+  return `<article class="rc">
+    <div class="rc-top"><span class="badge">Not in the catalog</span><span>${esc(r.agency || "")} · ${when}</span></div>
+    <h3>${esc(r.title)}</h3><div class="mono">${esc(r.docket)}</div>
+    <p class="abs">${esc(r.abstract || "No abstract in the Federal Register entry.")}</p>
+    <div class="facts"><span>${esc(STAGE[FR_STAGE[r.status]] || "")}</span>${n}</div>
+    <div class="acts"><button type="button" class="btn grow" data-fr="${esc(r.docket)}">Request this rule</button>${link}</div></article>`;
+}
+
+async function loadFr() {
+  const seq = ++st.frSeq;  // a slower, older search must not overwrite a newer one
+  if (!st.q) { $("#fr").innerHTML = ""; return; }
+  $("#fr").innerHTML = `<div class="cat-meta"><span>Searching the Federal Register…</span></div>`;
+  const d = await api(`/api/catalog/federal-register?q=${encodeURIComponent(st.q)}&sort=${st.sort}`);
+  if (seq !== st.frSeq) return;
+  if (d._err) { $("#fr").innerHTML = `<div class="none">${esc(d._err)}</div>`; return; }
+  st.fr = d.rules;
+  const n = d.rules.length;
+  $("#fr").innerHTML = `<div class="cat-meta" style="margin-top:24px"><span><b>From the Federal Register</b>: ${n} rule${n === 1 ? "" : "s"} not in the catalog yet, from any agency</span></div>
+    <div class="cat">${d.rules.map(frCard).join("") || `<div class="none">No other rule on the Federal Register matches.</div>`}</div>`;
+  $$("[data-fr]").forEach((b) => b.addEventListener("click", () => requestDialog(st.fr.find((r) => r.docket === b.dataset.fr), st.w, load)));
 }
 
 function draw() {
@@ -55,7 +87,8 @@ async function load() {
         <select class="sel" id="sort" aria-label="Sort"><option value="relevance">Most relevant</option><option value="date">Newest first</option></select></div>
       <div class="cat-meta"><span id="count"></span><span>${esc(d.scope)}. Source: ${esc(d.source)}.</span></div>
       <div class="cat" id="cat"></div>
-      <p class="note" style="margin-top:16px">Ready means the outcome record is built: every ask, EPA's verdict, and who argued each side. Summary only means the Federal Register entry and nothing else. Requested rules are in the pipeline: collect, split, link.</p>`;
+      <div id="fr"></div>
+      <p class="note" style="margin-top:16px">Ready means the outcome record is built: every ask, the agency's verdict, and who argued each side. Summary only means the Federal Register entry and nothing else. Requested rules are in the pipeline: collect, split, link.</p>`;
     $("#q").addEventListener("input", (e) => {
       st.q = e.target.value.trim();
       clearTimeout(st.timer);
@@ -75,6 +108,7 @@ async function load() {
     $$(".pills button").forEach((b) => { b.querySelector("span").textContent = b.dataset.s === "all" ? all : c[b.dataset.s]; });
   }
   draw();
+  loadFr();
 }
 
 st.w = await boot("explore");
