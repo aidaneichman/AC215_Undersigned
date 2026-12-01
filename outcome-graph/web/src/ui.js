@@ -61,6 +61,7 @@ export function ruleWhen(r) {
 
 export function pipeline(state, order, labels) {
   if (state === "rejected") return `<div class="pipe-line"><span class="rej">Rejected</span></div>`;
+  if (state === "failed") return `<div class="pipe-line"><span class="rej">Couldn't build</span></div>`;
   const at = order.indexOf(state);
   const short = { waiting: "asked", collect: "collect", split: "split", link: "link", ready: "ready" };
   return `<div class="pipe-line" title="${esc(labels[state])}">${order.map((s, i) => `${i ? "<i></i>" : ""}<span class="${i < at ? "done" : i === at ? (s === "ready" ? "ready" : "now") : ""}">${short[s]}</span>`).join("")}</div>`;

@@ -103,7 +103,8 @@ def once(build: bool = False) -> dict:
 
 
 LABEL = {"open_for_comment": "Open for comment", "proposed": "Comment period closed", "awaiting_rtc": "Final rule published",
-         "ready": "Mapped: see what the agency did with every comment", "processing": "Being mapped"}  # fmt: skip
+         "ready": "Mapped: see what the agency did with every comment", "processing": "Being mapped",
+         "failed": "Couldn't be mapped yet"}  # fmt: skip
 
 
 def _push(user_ids, kind: str, title: str, body: str, url: str, key: str) -> int:

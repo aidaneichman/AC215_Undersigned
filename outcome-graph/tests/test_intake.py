@@ -71,3 +71,12 @@ def test_outcomes_that_cannot_build_yet(tmp_path):
     assert (
         no_pdf["result"] == "no_response_document" and no_pdf["document_id"] == "D-2022-0001-0009"
     )
+
+
+def test_next_state_after_a_run():
+    for stopped in ("not_found", "not_final", "no_response_document", "error"):
+        assert intake.next_state(stopped) == "failed"
+    assert intake.next_state("downloaded") is None  # on disk, not built yet: no change
+    assert intake.next_state("already_on_disk") is None
+    assert intake.next_state("downloaded", built=True) == "ready"
+    assert intake.next_state("already_on_disk", built=False) == "failed"

@@ -20,6 +20,19 @@ from pathlib import Path
 import federal_register
 import regulations_gov
 
+# Results that cannot go further yet.
+STOPPED = ("not_found", "not_final", "no_response_document", "error")
+
+
+def next_state(result: str, built: bool | None = None) -> str | None:
+    """The request's state after a run: "failed" when it cannot go further (yet) or the build failed,
+    "ready" after a successful build, and None (unchanged) otherwise, e.g. downloaded but not built."""
+    if result in STOPPED or built is False:
+        return "failed"
+    if built:
+        return "ready"
+    return None
+
 
 def rtc_path(raw_dir: Path, docket: str) -> Path:
     return raw_dir / docket / "rtc" / "rtc.pdf"
