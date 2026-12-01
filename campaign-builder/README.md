@@ -13,3 +13,8 @@ MinHash are the alternatives, and B-cubed F1 scores a grouping against EPA's.
 On the 40-record demo sample, containment groups 18 of the 20 campaign letters, one group per campaign
 (B-cubed F1 0.91). Full description: [README, campaign-builder](../README.md#campaign-builder) and
 [`docs/evidence/campaign-builder/containment.md`](../docs/evidence/campaign-builder/containment.md).
+
+Grouping does not survive LLM rewording. On the same sample, containment put 2 of 18 lightly paraphrased
+campaign letters and none of the more heavily reworded ones with their campaign. MinHash at 0.5 and 0.8
+found none. Rerun: `DATA_DIR=<data folder> uv run python scripts/reworded_minhash.py`; details in
+[`docs/evidence/campaign-builder/reworded.md`](../docs/evidence/campaign-builder/reworded.md).
