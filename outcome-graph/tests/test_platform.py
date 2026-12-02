@@ -356,3 +356,15 @@ def test_old_rules_stay_listed_once_requested(client, monkeypatch, federal_regis
     )
     assert "ED-2008-OCR-0001" in dockets(client.get("/api/catalog").json()["rules"])
 
+
+def test_requesting_a_rule_from_before_2019(client, monkeypatch, federal_register):
+    # Rishi on #105: the row was listed, then loaded back before the request existed, so the catalog
+    # (which hides pre-2019 rules nobody asked for) answered 404, and every retry did the same.
+    import federal_register as fr
+
+    old = {**TITLE_IX, "docket": "ED-2008-OCR-0001", "proposed_on": "2008-01-01", "final_on": "2008-06-01",
+           "comments_close": "2008-03-01"}  # fmt: skip
+    monkeypatch.setattr(fr, "lookup", lambda docket, today=None: dict(old) if docket == old["docket"] else None)
+    r = request(client, "ED-2008-OCR-0001", ANA)
+    assert r.status_code == 200 and r.json()["rule"]["status"] == "requested"
+    assert "ED-2008-OCR-0001" in dockets(client.get("/api/catalog").json()["rules"])
