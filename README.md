@@ -538,6 +538,15 @@ read). It exits non-zero if the processor wrote no letters.
   Light rewrites mostly grouped with each other, so a reworded campaign shows as extra groups or as
   individual comments. No run grouped letters wrongly. `scripts/reworded_minhash.py` reruns it; details in
   [`docs/evidence/campaign-builder/reworded.md`](docs/evidence/campaign-builder/reworded.md).
+- **Meaning pass** (`src/meaning_pass.py`, off unless `MEANING_PASS=on`). About 30 letters on the whole lead
+  and copper docket reword a campaign's template and are left ungrouped (`scripts/find_reworded.py`). After
+  containment, this pass compares each short ungrouped letter with every group by bge-small embedding and
+  adds it to a group whose letters say the same thing: cosine to the group's centroid at least 0.93, ahead of
+  the next group by 0.01, at most 500 words. It never starts a group or moves a grouped letter. On the
+  docket it adds 45 letters to 14 groups, including 25 of the 29 reworded letters found by hand, none to a
+  wrong campaign; it finds 15, 13 and 9 of 18 light, medium and heavy U-17 rewrites. The model is in the
+  image. `scripts/evaluate_meaning_pass.py` reruns the numbers; details in
+  [`reworded.md`](docs/evidence/campaign-builder/reworded.md).
 - **Exact match** (`src/exact_match.py`). Two letters are one group when their text is identical after
   normalizing: HTML tags from the API removed, case and punctuation ignored, whitespace collapsed. A group
   is named after its earliest `letter_id`. A letter that matches nothing is an individual comment and gets
@@ -552,7 +561,7 @@ read). It exits non-zero if the processor wrote no letters.
   of one. `score_frames` takes the two parquet tables directly.
 
 ```bash
-cd campaign-builder && uv run pytest && uv run ruff check .        # 63 tests, offline
+cd campaign-builder && uv run pytest && uv run ruff check .        # 78 tests, offline
 uv run python src/exact_match.py --letters ../data/derived/letters/EPA-HQ-OW-2022-0801/letters.parquet --out assignments.parquet --score
 ```
 

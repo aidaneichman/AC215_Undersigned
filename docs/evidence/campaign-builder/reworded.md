@@ -123,9 +123,60 @@ DATA_DIR=<data folder> uv run --with fastembed python scripts/find_reworded.py
 It prints the counts. It writes the pairs, with their text, to
 `DATA_DIR/samples/reworded/candidates.jsonl`, which git ignores. It takes about 3 minutes on a laptop.
 
+## A fix: the meaning pass (off by default)
+
+`src/meaning_pass.py` runs after containment when `MEANING_PASS` is set (`1`, `true` or `on`). It embeds
+every grouped letter and every ungrouped letter of 20 to 500 words with bge-small. An ungrouped letter
+joins a group when all of these hold:
+- its cosine to the group's centroid, the mean of its members' embeddings, is at least 0.93;
+- that beats the next group by at least 0.01;
+- it has at most 500 words;
+- it is not more than 4 times longer or shorter than the group's representative.
+
+It never starts a group and never moves a grouped letter. Added letters get `method` `meaning` and their
+cosine as `similarity`; `summary.json` records the settings and how many letters were added. The model
+is downloaded into the image at build, so the container runs offline.
+
+On the whole lead and copper docket (`scripts/evaluate_meaning_pass.py`, 2 Dec 2026), the pass adds 45
+letters to 14 groups:
+
+| Added letters | Count |
+|---|---|
+| Reworded letters from the hand sort above, to their campaign | 25 of 29 (none to another, 4 not added) |
+| Letters marked unsure in the hand sort | 2 of 3 |
+| Other letters, read in full: the group's template points in order, often with its sentences | 16 |
+| Other letters, borderline: the same point with little of the template | 2 |
+| Other letters, wrong | 0 |
+
+With U-17's rewrites added to the docket one strength at a time, it puts 15 light, 13 medium and 9 heavy
+of 18 into their own letter's group, and none into another.
+
+How the settings were chosen, and what that means for these numbers:
+- **Cutoff.** The cutoff comes from the rewrites: all stay at cosine 0.933 or more to their own letter.
+- **Margin.** It keeps letters between two templates out.
+- **500 words.** A first run without the limit added 9 long letters wrongly, mostly organizations'
+  comments joining small groups of cover letters. All 9 were over 500 words, while the longest reworded
+  letter is 420. The limit was set after seeing those errors.
+- **The same letters set and scored the settings.** One reader did the sorting, so the counts are a check
+  that the pass does what it should, not an independent measure of its error rate.
+- **The 4 misses.** They are letters of the two campaigns containment splits into several groups. Their
+  split groups score about the same, so no group wins by the margin. Merging those groups is a fix in
+  containment and is not part of this one.
+
+To reproduce, with the whole docket's letters in place:
+
+```
+cd campaign-builder
+DATA_DIR=<data folder> uv run python scripts/evaluate_meaning_pass.py --show
+```
+
+`--show` prints any added letter the reading has not covered yet. Embeddings are cached in
+`DATA_DIR/samples/reworded/embeddings.npz`, which git ignores.
+
 ## What this does not cover
 
 - One sample, two campaigns and 18 letters, reworded by one model. The model reworded each letter on its
   own, with no memory of the others. Real senders using different tools and prompts would likely vary
   more than this, not less.
-- Only phrase-based grouping (MinHash and containment) was measured.
+- The meaning pass was measured on one docket only, and it can't find a campaign whose letters are all
+  reworded, because it never starts a group.
