@@ -114,10 +114,16 @@ def _key() -> str:
     return key
 
 
+# downloads.regulations.gov answers 403 to clients that do not look like a browser; this is the
+# header data-collector uses for the same files, and it still names the project.
+USER_AGENT = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+    "Chrome/124.0 Safari/537.36 Undersigned-AC215/0.1"
+)
+
+
 def _client() -> httpx.Client:
-    return httpx.Client(
-        timeout=60, headers={"User-Agent": "undersigned-rule-intake"}, follow_redirects=True
-    )
+    return httpx.Client(timeout=60, headers={"User-Agent": USER_AGENT}, follow_redirects=True)
 
 
 def _get(c: httpx.Client, path: str, params: dict) -> dict:
