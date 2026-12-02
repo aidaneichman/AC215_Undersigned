@@ -8,12 +8,22 @@ Improvements" matches the rule "...Lead and Copper: Improvements (LCRI)", while 
 Primary Drinking Water Regulation" does not, once generic words like "national", "drinking" and
 "regulation" are set aside. A title naming the final rule's year scores one point more.
 
+Three more rules, from measuring significant EPA final rules since 2019:
+- Drafts are not the response: the versions sent for OMB review under Executive Order 12866, their
+  transmittals and redlines, and comment letters that quote "response to comments" are left out.
+- The response is posted near the final rule, so documents posted more than a year before or after
+  it are left out. This drops another rule's response in a shared docket (the 2019 "waters of the
+  United States" response, for the 2023 rule).
+- When no title shares the rule's words, a plain title such as "Response to Comments Document"
+  (at most one word that is not in the rule's title) is taken, the one posted nearest the rule.
+
 Many rules have no such document: the agency answers comments in the final rule's preamble. Then
 nothing is picked, and the caller says so.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import os
 import re
 from pathlib import Path
@@ -28,7 +38,14 @@ RESPONSE = re.compile(
 GENERIC = {"national", "primary", "drinking", "water", "regulation", "regulations", "rule", "rules", "final", "proposed",
            "public", "comment", "comments", "response", "responses", "document", "report", "usepa", "epa", "the", "and",
            "for", "of", "on", "to", "in", "a", "an", "program", "programs", "standards", "standard", "requirements"}  # fmt: skip
+NOT_THE_RESPONSE = re.compile(
+    r"\bdraft\s+(?:\w+\s+)?respon|\be\.?\s?o\.?\s?12866\b|executive order 12866|\bomb review\b|\btransmittal\b"
+    r"|\bpassback\b|\brlso\b|\bredline\b|\bletter from\b",
+    re.IGNORECASE,
+)
 MIN_SHARED = 2  # distinctive words a title must share with the rule's title
+MAX_OTHER_WORDS = 1  # a plain title may have this many distinctive words not in the rule's title
+WINDOW_DAYS = 365  # how far from the final rule the response may be posted
 MAX_PAGES = 20  # 250 documents a page
 
 
@@ -43,9 +60,14 @@ def distinctive(title: str | None) -> set[str]:
     }
 
 
+def is_response(title: str) -> bool:
+    """A response-to-comments title that is not a draft, an OMB-review version or a comment letter."""
+    return bool(RESPONSE.search(title)) and not NOT_THE_RESPONSE.search(title)
+
+
 def score(doc_title: str, rule_title: str, final_year: str | None) -> int:
     """0 when the title is not a response-to-comments document for this rule."""
-    if not RESPONSE.search(doc_title):
+    if not is_response(doc_title):
         return 0
     shared = len(distinctive(doc_title) & distinctive(rule_title))
     if shared < MIN_SHARED:
@@ -53,15 +75,36 @@ def score(doc_title: str, rule_title: str, final_year: str | None) -> int:
     return shared + (1 if final_year and final_year in doc_title else 0)
 
 
+def is_plain(doc_title: str, rule_title: str) -> bool:
+    """A title that names no other rule: "Response to Comments Document", "Response to Comments on NPRM"."""
+    return len(distinctive(doc_title) - distinctive(rule_title)) <= MAX_OTHER_WORDS
+
+
+def days_apart(posted: str | None, final_on: str | None) -> int:
+    """Days between the document's posting and the final rule; 0 when either date is missing."""
+    if not posted or not final_on:
+        return 0
+    return abs((dt.date.fromisoformat(posted[:10]) - dt.date.fromisoformat(final_on[:10])).days)
+
+
 def pick_response_document(docs: list[dict], rule_title: str, final_on: str | None) -> dict | None:
     """The supporting document most likely to be this rule's response to comments, or None.
-    Ties go to the most recently posted."""
+    Highest score first, ties to the most recently posted; failing that, the plain-titled response
+    posted nearest the rule."""
     year = (final_on or "")[:4] or None
-    scored = [(score(d["title"], rule_title, year), d.get("posted") or "", d) for d in docs]
+    near = [
+        d
+        for d in docs
+        if is_response(d["title"]) and days_apart(d.get("posted"), final_on) <= WINDOW_DAYS
+    ]
+    scored = [(score(d["title"], rule_title, year), d.get("posted") or "", d) for d in near]
     scored = [s for s in scored if s[0] > 0]
-    if not scored:
+    if scored:
+        return max(scored, key=lambda s: (s[0], s[1]))[2]
+    plain = [d for d in near if is_plain(d["title"], rule_title)]
+    if not plain:
         return None
-    return max(scored, key=lambda s: (s[0], s[1]))[2]
+    return min(plain, key=lambda d: (days_apart(d.get("posted"), final_on), d.get("posted") or ""))
 
 
 def _key() -> str:

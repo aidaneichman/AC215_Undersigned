@@ -52,6 +52,61 @@ def test_pick_the_rules_own_response_document():
     assert rg.pick_response_document([a, b], LCRI, None)["id"] == "b"
 
 
+def test_drafts_and_review_copies_are_not_the_response():
+    # Real titles from EPA air and accidental-release dockets.
+    assert not rg.is_response("MM2A EO12866 Draft Response to Comments 20200901")
+    assert not rg.is_response("Transmittal Of MM2A Response To Comments Doc 20200901")
+    assert not rg.is_response(
+        "Document Submitted to OMB on 6/7/17 to Initiate E. O. 12866 Review: Response to Comments"
+    )
+    assert not rg.is_response(
+        "Comment: Letter from a company to EPA, Selected Response to Comments"
+    )
+    # "Draft" here names the criteria, not the document
+    assert rg.is_response("EPA Response to Public Comments on 2017 Draft Aluminum Criteria")
+    assert rg.is_response("Response to Comments Document")
+
+
+def test_days_apart():
+    assert rg.days_apart("2024-10-30", "2024-10-30") == 0
+    assert rg.days_apart("2023-10-31", "2024-10-30") == 365
+    assert rg.days_apart(None, "2024-10-30") == 0  # no date: no reason to leave it out
+
+
+WOTUS = "Revised Definition of Waters of the United States"
+
+
+def test_another_rules_response_posted_years_earlier_is_left_out():
+    # Shares "waters", "united", "states" with the rule, but was posted for the 2019 rule.
+    old = {"id": "old", "posted": "2019-10-22",
+           "title": "Response to Comments for Definition of Waters of the United States - Recodification"}  # fmt: skip
+    assert rg.pick_response_document([old], WOTUS, "2023-01-18") is None
+    assert rg.pick_response_document([old], WOTUS, "2019-10-22")["id"] == "old"
+
+
+PM = "Review of the National Ambient Air Quality Standards for Particulate Matter"
+
+
+def test_a_plain_title_when_no_title_names_the_rule():
+    # "naaqs" is the one word not in the rule's title, so the title is plain
+    plain = {
+        "id": "plain",
+        "posted": "2020-12-18",
+        "title": "PM NAAQS Response to Comments Document FINAL",
+    }
+    earlier = {"id": "earlier", "posted": "2020-06-01", "title": "Response to Comments"}
+    # names another rule: methylene chloride, toxic substances
+    other = {"id": "other", "posted": "2020-12-18",
+             "title": "Methylene Chloride Regulation Under the Toxic Substances Control Act; Response to Public Comments"}  # fmt: skip
+    assert rg.is_plain(plain["title"], PM) and not rg.is_plain(other["title"], PM)
+    assert rg.pick_response_document([earlier, plain, other], PM, "2020-12-18")["id"] == "plain"
+    assert rg.pick_response_document([other], PM, "2020-12-18") is None
+    # a title that names the rule still wins over a plain one
+    named = {"id": "named", "posted": "2020-06-01",
+             "title": "Response to Comments on Particulate Matter Air Quality Standards"}  # fmt: skip
+    assert rg.pick_response_document([plain, named], PM, "2020-12-18")["id"] == "named"
+
+
 @pytest.fixture
 def server(monkeypatch):
     """A fake Regulations.gov. routes maps a path to a function of the request returning a Response."""
