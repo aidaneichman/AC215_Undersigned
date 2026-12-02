@@ -28,7 +28,7 @@ function draw() {
   const open = D.mine.filter((w) => w.rule?.stage === "open").length;
   $("#main").innerHTML = `<div class="up-head"><div><div class="eyebrow">Watchlist</div><h1>What you follow</h1>
       <p>Follow rules, topics, agencies and organizations. Deadlines, new rules and final decisions for anything here show on your desk.</p></div>
-      <div class="up-actions"><a class="btn" href="/explore">Browse the catalog</a></div></div>
+      <div class="up-actions"><a class="btn" href="/rules">Browse the catalog</a></div></div>
     <div class="up-cols"><div class="up-stack">
       <section class="panel"><header><h2>Yours</h2><span class="sub">${D.mine.length} followed · ${open} open for comment</span></header>
         <form class="body form-row" id="add" style="border-bottom:1px solid var(--line)">

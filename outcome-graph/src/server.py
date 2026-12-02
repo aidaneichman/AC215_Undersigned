@@ -708,6 +708,10 @@ if WEB.exists():
             return _not_found("We don't have that ask.")
         return _page("ask", f"{a['text']} · Undersigned", f"{a['rule']['title']}: what commenters asked, what EPA answered, and the final text.")
 
+    @app.get("/rules")
+    def rules_page():
+        return _page("explore", "Rules · Undersigned", "Search any federal rule: open the ones with a full record, request the rest.")
+
     @app.get("/rules/{key}")
     def grid_page(key: str):
         try:
@@ -741,7 +745,7 @@ if WEB.exists():
         return _page("home", "Your desk · Undersigned")
 
     for _name, _title in (("watchlist", "Watchlist"), ("comments", "My comments"), ("teams", "Team workspace"),
-                          ("explore", "Explore rules"), ("developers", "Developers")):  # fmt: skip
+                          ("explore", "Explore rules"), ("developers", "Developers"), ("requests", "Requests")):  # fmt: skip
         app.add_api_route(f"/{_name}", (lambda n=_name, t=_title: _page(n, f"{t} · Undersigned")), methods=["GET"], include_in_schema=False)
 
     @app.get("/org")

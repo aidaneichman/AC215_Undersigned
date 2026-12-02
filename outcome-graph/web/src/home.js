@@ -14,10 +14,10 @@ function render(d) {
   $("#main").innerHTML = `
     <div class="up-head"><div><div class="eyebrow">Home</div><h1>${esc(d.me.name)}'s desk</h1>
       <div class="who">${d.team ? `<a href="/teams">${esc(d.team.name)}</a> · ${esc(d.team.org || "")}` : `<a href="/teams">No team yet</a>`}${d.claim ? ` · commenting as <a href="/org/${esc(d.claim.slug)}">${esc(d.claim.name)}</a>${demo(d.claim.demo)}` : ` · <a href="/org">claim your organization</a>`}</div></div>
-      <div class="up-actions"><a class="btn" href="/explore">Find a rule</a><a class="btn primary" href="/comments?new=1">Start a draft</a></div></div>
+      <div class="up-actions"><a class="btn" href="/rules">Find a rule</a><a class="btn primary" href="/comments?new=1">Start a draft</a></div></div>
     <nav class="loop" aria-label="The loop">
       <a href="/watchlist"><span class="k">1 Follow</span><b>${fmt(n.watch)}</b><span class="d">rules, topics, agencies</span></a>
-      <a href="/explore"><span class="k">2 Research</span><b>${first ? esc(first.days_left + " d") : "Explore"}</b><span class="d">${first ? "to the next deadline" : "what was argued"}</span></a>
+      <a href="/rules"><span class="k">2 Research</span><b>${first ? esc(first.days_left + " d") : "Explore"}</b><span class="d">${first ? "to the next deadline" : "what was argued"}</span></a>
       <a href="/comments"><span class="k">3 Draft</span><b>${fmt(r.drafts)}</b><span class="d">open draft${r.drafts === 1 ? "" : "s"}</span></a>
       <a href="/teams"><span class="k">4 Coordinate</span><b>${fmt(n.assignments)}</b><span class="d">section${n.assignments === 1 ? "" : "s"} assigned to you</span></a>
       <a href="/comments"><span class="k">5 Submit</span><b>${fmt(r.submitted)}</b><span class="d">comment${r.submitted === 1 ? "" : "s"} submitted</span></a>

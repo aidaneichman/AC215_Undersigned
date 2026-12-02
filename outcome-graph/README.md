@@ -49,6 +49,25 @@ hosted copy. Without `DATABASE_URL` the page runs signed-out only.
 
 For front-end work, run `npx vite` in `web/` (port 5177, proxies `/api` to 8077).
 
+## The storefront
+
+Every page shares one top nav (`web/src/nav.js`): Rules, Teams, Requests, Methods, a rules search and ⌘K.
+The layout follows the storefront wireframe (`docs/wireframes/storefront.html`); its pieces are in
+`web/src/store.js` and `web/src/store.css`.
+
+| Page | What it is | Data |
+|---|---|---|
+| `/` | Hero search, catalog totals, shelves of ready rules, rules being built and rules open for comment | `GET /api/catalog` |
+| `/rules?q=` | Loading state, the best match, more results, Federal Register results to request, and an empty state with request by docket ID | `GET /api/catalog`, `GET /api/catalog/federal-register`, `POST /api/requests` |
+| `/rule/<KEY>/overview` | The rule as a product page: verdict ring, numbers, sections most argued, campaigns, and an action box (Oversight map, Iris, download) | `GET /api/rule/<KEY>`, `/sections`, `/campaigns` |
+| `/rule/<KEY>/sections`, `/campaigns`, `/team` | Passages citing each section, form-letter groups, the team's work on the rule | as before |
+| `/rule/<KEY>` | The Oversight map, unchanged | as before |
+| `/requests` | Your requests, each with its stages and history, and request by docket ID | `GET /api/requests`, `POST /api/requests` |
+
+Iris is a floating drop on the home and rule pages that opens a slide-over chat (`irisFab` in `store.js`): it
+streams `POST /api/ask`, shows each lookup as it runs, links citations to the asks, and says so plainly when
+Iris is off or a call fails.
+
 ## What it shows
 
 | On the page | What it is |

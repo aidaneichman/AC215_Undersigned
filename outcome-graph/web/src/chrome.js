@@ -30,6 +30,7 @@ import "./account.css";
 import "./chrome.css";
 import { initAuth, config, accountWidget, onMe, ready, signedIn } from "./auth.js";
 import { teamFetch, devUser } from "./team-client.js";
+import { storeNav, placeOf } from "./nav.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 export const fmt = (n) => Number(n || 0).toLocaleString("en-US");
@@ -120,6 +121,9 @@ export function mountChrome({ active = "", crumbs = [], rule = null } = {}) {
       <button type="button" class="ch-search" aria-label="Search">${ICON.search}<span>Jump to a rule, org, section or ask</span><kbd>⌘K</kbd></button>
       <div class="ch-right"><div class="ch-dev" hidden></div></div></header><main class="ch-main"></main></div>`;
   document.body.prepend(root);
+  const top = storeNav(document.createElement("header"), { active: placeOf(location.pathname) });  // the storefront nav above the sidebar
+  document.body.prepend(top);
+  top.querySelector("[data-palette]").addEventListener("click", () => openPalette());
   const S = { active, rule, data: null };
   PK_RULE = rule?.key || "";
   const nav = root.querySelector(".ch-nav"), foot = root.querySelector(".ch-foot");
