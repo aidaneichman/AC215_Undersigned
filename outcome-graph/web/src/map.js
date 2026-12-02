@@ -3,7 +3,7 @@
 // asks and your teammates are drawn on the nodes instead of listed on other pages.
 import "./pages.css";
 import "./map.css";
-import { initAuth, accountWidget } from "./auth.js";
+import { initAuth, accountWidget, toast } from "./auth.js";
 import { esc, fmt, siteHeader, whoami, VERDICT, OUTCOME } from "./shared.js";
 import { teamFetch, beat } from "./team-client.js";
 
@@ -452,7 +452,13 @@ panel.addEventListener("click", async (e) => {
     else if (await send("/api/watch", "POST", { kind: org ? "org" : "rule", key: org ? key : n.rule.docket, scope: "me" })) map[key] = `user:dev:${S.me.name.toLowerCase()}:${org ? "org" : "rule"}:${(org ? key : n.rule.docket).toLowerCase()}`;
     await refresh();
   }
-  if (act === "request") { await send("/api/requests", "POST", { docket: n.rule.docket, why: "", org: "" }); await refresh(); }
+  if (act === "request") {
+    // Not send(): a refused request (the 3-request cap, a rule already built) must say why, not look like a dead click.
+    const r = await teamFetch("/api/requests", { method: "POST", json: { docket: n.rule.docket, why: "", org: "" } }).catch(() => null);
+    if (!r) toast("Can't reach the server. Try again.");
+    else if (!r.ok) toast((await r.json().catch(() => ({}))).detail || "That request didn't go through.");
+    await refresh();
+  }
   renderPanel(); S.dirty = true;
 });
 async function refresh() {

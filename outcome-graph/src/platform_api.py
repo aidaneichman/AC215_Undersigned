@@ -933,6 +933,12 @@ def _open_requests(u: dict) -> list[dict]:
             if q["state"] not in CLOSED and any(w["id"] == u["id"] for w in q.get("requesters") or [])]  # fmt: skip
 
 
+def _holds_open(u: dict, q: dict) -> bool:
+    """Whether this person is already a requester on this request and it is still open. Only then is
+    asking again free: re-asking for a closed request opens it again, which takes a slot."""
+    return q["state"] not in CLOSED and any(w["id"] == u["id"] for w in q.get("requesters") or [])
+
+
 def _check_open_requests(u: dict) -> None:
     if len(_open_requests(u)) >= MAX_OPEN_REQUESTS:
         raise HTTPException(409, f"You already have {MAX_OPEN_REQUESTS} open requests. You can ask for another "
@@ -984,11 +990,14 @@ def request_rule(body: RequestIn, request: Request) -> dict:
         r = _rule(body.docket, u)
     except HTTPException:  # not in the catalog yet: find it on the Federal Register and list it
         _check_open_requests(u)
-        r = _rule(_list_from_federal_register(body.docket)["docket"], u)
+        row = _list_from_federal_register(body.docket)
+        # Not _rule() yet: the catalog only shows a rule from before 2019 once someone has asked for it,
+        # so the request below has to exist before the row can be loaded back.
+        r = {"docket": row["docket"], "title": row["title"], "status": "summary"}
     if r["status"] == "ready":
         raise HTTPException(400, "That rule is already built.")
     q = _get("request", r["docket"]) or {"state": "waiting", "requesters": [], "history": [{"state": "waiting", "at": _now(), "by": u["name"]}]}
-    if not any(w["id"] == u["id"] for w in q.get("requesters", [])):
+    if not _holds_open(u, q):
         _check_open_requests(u)
     who = [w for w in q.get("requesters", []) if w["id"] != u["id"]]
     who.append({"id": u["id"], "name": u["name"], "org": (body.org or "").strip()[:80] or None, "why": (body.why or "").strip()[:400] or None, "at": _now()})
@@ -997,7 +1006,7 @@ def request_rule(body: RequestIn, request: Request) -> dict:
         q.setdefault("history", []).append({"state": "waiting", "at": _now(), "by": u["name"]})
     _put("request", r["docket"], {"title": r["title"], "state": q["state"], "requesters": who, "history": q.get("history") or [], "demo": q.get("demo")})
     _follow(u, r["docket"])
-    return {"rule": _rule(body.docket, u)}
+    return {"rule": _rule(r["docket"], u)}
 
 
 @router.get("/api/requests")
