@@ -923,12 +923,19 @@ def _request_admin(q: dict, rows: dict[str, dict]) -> dict:
 
 
 MAX_OPEN_REQUESTS = 3  # per account: requests not yet ready or rejected
+CLOSED = ("ready", "rejected")  # a request in one of these states no longer counts as open
 
 
 def _open_requests(u: dict) -> list[dict]:
     """This person's requests that are still waiting or running."""
     return [q for q in _all("request")
-            if q["state"] not in ("ready", "rejected") and any(w["id"] == u["id"] for w in q.get("requesters") or [])]  # fmt: skip
+            if q["state"] not in CLOSED and any(w["id"] == u["id"] for w in q.get("requesters") or [])]  # fmt: skip
+
+
+def _holds_open(u: dict, q: dict) -> bool:
+    """Whether this person is already a requester on this request and it is still open. Only then is
+    asking again free: re-asking for a closed request opens it again, which takes a slot."""
+    return q["state"] not in CLOSED and any(w["id"] == u["id"] for w in q.get("requesters") or [])
 
 
 def _check_open_requests(u: dict) -> None:
@@ -967,7 +974,7 @@ def request_rule(body: RequestIn, request: Request) -> dict:
     if r["status"] == "ready":
         raise HTTPException(400, "That rule is already built.")
     q = _get("request", r["docket"]) or {"state": "waiting", "requesters": [], "history": [{"state": "waiting", "at": _now(), "by": u["name"]}]}
-    if not any(w["id"] == u["id"] for w in q.get("requesters", [])):
+    if not _holds_open(u, q):
         _check_open_requests(u)
     who = [w for w in q.get("requesters", []) if w["id"] != u["id"]]
     who.append({"id": u["id"], "name": u["name"], "org": (body.org or "").strip()[:80] or None, "why": (body.why or "").strip()[:400] or None, "at": _now()})

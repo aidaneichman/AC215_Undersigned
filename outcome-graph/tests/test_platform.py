@@ -192,6 +192,19 @@ def test_a_rejected_request_frees_a_slot(client):
     assert request(client, "TST-2020-0004", ANA).status_code == 200
 
 
+def test_reopening_a_rejected_request_counts_against_the_cap(client):
+    # Rishi's sequence on #103: reject one of three, request a new rule, then re-request the rejected one.
+    for d in ("TST-2025-0001", "TST-2026-0002", "TST-2021-0003"):
+        request(client, d, ANA)
+    advance(client, "TST-2025-0001", "reject")
+    assert request(client, "TST-2020-0004", ANA).status_code == 200  # three open again
+    again = request(client, "TST-2025-0001", ANA)
+    assert again.status_code == 409
+    assert platform_api._get("request", "TST-2025-0001")["state"] == "rejected"  # left as it was
+    mine = client.get("/api/requests", headers=ANA).json()["requests"]
+    assert sum(q["state"] not in ("ready", "rejected") for q in mine) == 3
+
+
 # ------------------------------------------------------------------ the admin queue
 def advance(client, docket: str, action: str, who: dict = ADMIN):
     return client.post(f"/api/admin/requests/{docket}", json={"action": action}, headers=who)
@@ -342,3 +355,4 @@ def test_old_rules_stay_listed_once_requested(client, monkeypatch, federal_regis
         {"title": old["title"], "state": "waiting", "requesters": [], "history": []},
     )
     assert "ED-2008-OCR-0001" in dockets(client.get("/api/catalog").json()["rules"])
+
