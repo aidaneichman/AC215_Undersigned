@@ -1001,7 +1001,7 @@ def request_rule(body: RequestIn, request: Request) -> dict:
         _check_open_requests(u)
     who = [w for w in q.get("requesters", []) if w["id"] != u["id"]]
     who.append({"id": u["id"], "name": u["name"], "org": (body.org or "").strip()[:80] or None, "why": (body.why or "").strip()[:400] or None, "at": _now()})
-    if q["state"] == "rejected":
+    if q["state"] in ("rejected", "failed"):  # asking again reopens it, and it takes a slot again (see _holds_open)
         q["state"] = "waiting"
         q.setdefault("history", []).append({"state": "waiting", "at": _now(), "by": u["name"]})
     _put("request", r["docket"], {"title": r["title"], "state": q["state"], "requesters": who, "history": q.get("history") or [], "demo": q.get("demo")})

@@ -395,6 +395,25 @@ def test_a_failed_request_frees_a_slot_and_can_be_reopened(client):
     assert advance(client, "TST-2025-0001", "reopen").json()["counts"]["failed"] == 0
 
 
+def test_asking_again_for_a_failed_request_reopens_it(client):
+    request(client, "TST-2025-0001", ANA)
+    platform_api.record_pipeline("TST-2025-0001", "Build failed.", "failed")
+    assert request(client, "TST-2025-0001", ANA).status_code == 200
+    q = platform_api._get("request", "TST-2025-0001")
+    assert q["state"] == "waiting" and q["history"][-1]["state"] == "waiting" and q["history"][-1]["by"] == "Ana"
+    mine = client.get("/api/requests", headers=ANA).json()["requests"]
+    assert [r["state"] for r in mine] == ["waiting"]  # open again, so it holds a slot
+
+
+def test_reopening_a_failed_request_counts_against_the_cap(client):
+    for d in ("TST-2025-0001", "TST-2026-0002", "TST-2021-0003"):
+        request(client, d, ANA)
+    platform_api.record_pipeline("TST-2025-0001", "Build failed.", "failed")
+    assert request(client, "TST-2020-0004", ANA).status_code == 200  # three open again
+    assert request(client, "TST-2025-0001", ANA).status_code == 409
+    assert platform_api._get("request", "TST-2025-0001")["state"] == "failed"
+
+
 def test_requesting_follows_the_rule(client, monkeypatch):
     followed = []
     monkeypatch.setattr(
