@@ -8,6 +8,9 @@ export default defineConfig({
   use: {
     baseURL: process.env.OVERSIGHT_URL || "http://localhost:8080",
     viewport: { width: 1400, height: 900 },
+    // A passing run keeps neither. A failure's screenshot and trace land in the HTML report CI already uploads.
+    screenshot: "only-on-failure",
+    trace: "retain-on-failure",
   },
   reporter: [["list"], ["html", { open: "never" }]],
 });
