@@ -72,6 +72,57 @@ Wrongly grouped: 0 in every run.
   individual comment. When rewording defeats the grouping, the result is a campaign shown as individual
   comments. Its size is understated, and its letters are read one by one.
 
+## Do reworded campaigns occur in the docket?
+
+Yes. On 1 Dec 2026, the whole lead and copper docket was checked: 1,553 letters from the processor, 1,589
+records less 36 bundled campaign records. In this run the default grouper puts 467 letters in 51 groups
+and leaves 859 ungrouped. (The 16 Oct run in `containment.md` had 459 letters in 48 groups.)
+
+**Method.** `scripts/find_reworded.py` embeds each ungrouped letter with bge-small. It compares each
+one with every other ungrouped letter and with each group's representative. It keeps pairs that are
+close in meaning, by cosine, but share at most 30% of their five-word phrases. The cutoff comes from the
+sample:
+- **Rewrites:** every U-17 rewrite stays at cosine 0.933 or higher to its own letter (median 0.990
+  light, 0.975 medium, 0.962 heavy).
+- **Unrelated letters:** they reach at most 0.903 against each other (median 0.737).
+
+The pairs were joined into clusters, and the opening of each letter in a cluster was read by hand.
+
+| Cosine | Pairs | Letters | What they are |
+|---|---|---|---|
+| 0.95 and above | 62 | in 16 clusters | Mostly rewordings of campaign templates |
+| 0.93–0.95 | 376 | | Mostly letters on the same subject from different templates, and long organization letters |
+
+About 30 ungrouped letters reword at least five campaign templates:
+
+| Template, in brief | Letters in its groups | Reworded letters left ungrouped |
+|---|---|---|
+| Thanks for stronger rules; harm to low-wealth communities and communities of color | 48 + 3 | about 11 |
+| Replace every lead line in 10 years, no exceptions, no cost to households | 14 + 3 + 2 | 8 |
+| Replace 100% of lead pipes by 2037 | 160 | 4 |
+| The count of people served water above 1 ppb of lead | 64 | 4 |
+| Lead's harm to the brain and to young children | 3 | 2 |
+
+Some rewrites read like LLM output, and others like a person paraphrasing; the two can't be told apart
+reliably. The first two templates are each split into several groups by containment itself: one group's
+template is contained in the other's.
+
+Limits of the count:
+- One reader sorted the letters, from each letter's opening (about 45 words).
+- Below the 0.95 cutoff, only the pairs matched to the largest groups were read, so the count may be
+  low.
+
+To reproduce, with the whole docket's letters in place (`.env`: `RECORD_IDS_FILE=` and `MAX_RECORDS=`
+empty, then `docker compose run --rm --no-deps --build data-processor`):
+
+```
+cd campaign-builder
+DATA_DIR=<data folder> uv run --with fastembed python scripts/find_reworded.py
+```
+
+It prints the counts. It writes the pairs, with their text, to
+`DATA_DIR/samples/reworded/candidates.jsonl`, which git ignores. It takes about 3 minutes on a laptop.
+
 ## What this does not cover
 
 - One sample, two campaigns and 18 letters, reworded by one model. The model reworded each letter on its
