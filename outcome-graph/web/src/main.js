@@ -37,6 +37,7 @@ const BG = "#080a11";
 
 import { initShared, track, openPalette, reportProblem } from "./shared.js";
 import { beat, teamPost } from "./team-client.js";
+import { mountTour } from "./tour.js";
 const $ = (s) => document.querySelector(s);
 const TOUCH = matchMedia("(hover: none)").matches;
 const tapWord = TOUCH ? "Tap" : "Click";
@@ -222,7 +223,7 @@ async function load() {
   setTimeout(applyURL, 300);
   addResetView();
   phoneToggle();
-  setTimeout(firstVisitHint, 2600);
+  setTimeout(mountTour, 2600);  // the guided tour (tour.js): starts on a first visit, and from "Take the tour"
 }
 function phoneToggle() {  // phones: the list can take the whole screen, with the map one tap away
   const b = document.createElement("div");
@@ -236,17 +237,6 @@ function phoneToggle() {  // phones: the list can take the whole screen, with th
     if (list && !st.listOpen && !st.selected) showList();
     track("phone:view", { v: x.dataset.v });
   }));
-}
-function firstVisitHint() {
-  try { if (localStorage.getItem("ov-hint")) return; } catch { return; }
-  const el = document.createElement("div");
-  el.id = "hint-card";
-  el.innerHTML = `<b>New here?</b> Each dot is one thing commenters asked EPA for. Pick a group under <i>Argued by</i>, then <i>See the list</i> for their record. <kbd>⌘K</kbd> searches everything. <button type="button" aria-label="Dismiss">Got it</button>`;
-  document.body.appendChild(el);
-  requestAnimationFrame(() => el.classList.add("on"));
-  const done = () => { el.classList.remove("on"); setTimeout(() => el.remove(), 300); try { localStorage.setItem("ov-hint", "1"); } catch { /* fine */ } };
-  el.querySelector("button").addEventListener("click", done);
-  setTimeout(done, 16000);
 }
 function addResetView() {
   const b = document.createElement("button");
