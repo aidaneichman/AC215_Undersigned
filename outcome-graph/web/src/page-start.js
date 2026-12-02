@@ -1,7 +1,7 @@
 // "/": the storefront home (docs/wireframes/storefront.html, step 1). A search box, what the catalog holds,
 // shelves of rules (ready, being built, open for comment), how it works, and Iris in the corner.
 import { $, boot, api, esc, fmt, day } from "./ui.js";
-import { vbar, donut, irisFab, howItWorks, skeletonTiles, badge, VERDICT_ORDER } from "./store.js";
+import { vbar, ringHero, irisFab, howItWorks, skeletonTiles, badge } from "./store.js";
 
 const w = await boot("start");
 document.title = "Undersigned";
@@ -45,10 +45,9 @@ if (d._err) {
   const building = d.rules.filter((r) => r.status === "requested");
   const open = d.rules.filter((r) => r.status === "summary" && r.stage === "open").slice(0, 4);
   const asks = ready.reduce((s, r) => s + (r.asks || 0), 0), changed = ready.reduce((s, r) => s + (r.changed || 0), 0);
-  const mix = Object.fromEntries(VERDICT_ORDER.map((k) => [k, ready.reduce((s, r) => s + ((r.verdicts || {})[k] || 0), 0)]));
   $("#stats").innerHTML = `<span><b>${fmt(asks)}</b>asks traced</span><span><b style="color:var(--sf-em)">${fmt(changed)}</b>changed a rule's text, as asked</span>
     <span><b>${ready.length}</b>rules with a full record</span><span><b>${building.length}</b>being built now</span>`;
-  $("#art").innerHTML = donut(mix, { center: fmt(asks), sub: "asks traced" });
+  ringHero($("#art"), ready);
   $("#ready").innerHTML = ready.map(tile).join("");
   if (building.length) { $("#building").innerHTML = building.slice(0, 4).map(tile).join(""); $("#building-sec").hidden = false; }
   if (open.length) { $("#open").innerHTML = open.map(tile).join(""); $("#open-sec").hidden = false; }

@@ -2,7 +2,7 @@
 // Outcomes is the existing map page and Changes the existing rewrite page. This file draws the rest,
 // and an honest "not built yet" for any tab the rule has no data for.
 import { $, $$, boot, api, esc, fmt, demo, day, ago, who, pipeline, requestDialog, gate, STAGE, toast } from "./ui.js";
-import { donut, legend, badge, irisFab } from "./store.js";
+import { ringPreview, legend, badge, irisFab } from "./store.js";
 
 const [, , KEY, TAB = "overview"] = location.pathname.split("/").map(decodeURIComponent);
 const Q = new URLSearchParams(location.search);
@@ -100,7 +100,7 @@ function overview() {
     [fmt(s.changed), "changed the rule text, as asked", true],
   ];
   return `<div class="sf-product">
-    <div class="sf-card sf-gallery"><a class="art" href="/rule/${esc(r.key)}" aria-label="Open the Oversight map">${donut(s.verdicts, { center: fmt(s.asks), sub: "asks" })}</a>
+    <div class="sf-card sf-gallery"><a class="art" data-ring="${esc(r.key)}" aria-label="Open the Oversight map"></a>
       <span class="sf-muted" style="font-size:12px">The agency's answer to every ask, by verdict</span><a href="/rule/${esc(r.key)}">Open the Oversight map ›</a></div>
     <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
       <div class="sf-kpis">${kpis.map(([n, l, em]) => `<div><b${em ? ' style="color:var(--sf-em)"' : ""}>${n}</b><span>${l}</span></div>`).join("")}</div>
@@ -132,6 +132,7 @@ const topicBars = (chapters) => {
 async function fillOverview() {
   const r = D.rule;
   if (r.status !== "ready") return;
+  $$("[data-ring]").forEach((a) => ringPreview(a, a.dataset.ring, { labels: 0 }));
   if (r.has.sections) {
     const d = await api(`/api/rule/${encodeURIComponent(KEY)}/sections`);
     const top = d._err ? [] : [...d.sections].sort((a, b) => b.passages - a.passages).slice(0, 5);

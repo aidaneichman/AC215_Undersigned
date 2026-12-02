@@ -21,20 +21,80 @@ export function legend(v = {}, changed = null, changedLabel = "Changed the final
     + (changed == null ? "" : `<span class="ringed">${esc(changedLabel)} <b>${fmt(changed)}</b></span>`) + "</div>";
 }
 
-/** A ring of the verdict mix with a number in the middle, as a preview of the Oversight map. */
-export function donut(v = {}, { center = "", sub = "" } = {}) {
-  const total = VERDICT_ORDER.reduce((s, k) => s + (v[k] || 0), 0) || 1;
-  const r = 40, c = 2 * Math.PI * r;
-  let at = 0;
-  const arcs = VERDICT_ORDER.filter((k) => v[k]).map((k) => {
-    const len = (c * v[k]) / total;
-    const arc = `<circle r="${r}" cx="50" cy="50" fill="none" stroke="${VERDICT[k].c}" stroke-width="11" stroke-dasharray="${len.toFixed(2)} ${c.toFixed(2)}" stroke-dashoffset="${(-at).toFixed(2)}"/>`;
-    at += len;
-    return arc;
+// ------------------------------------------------------------------ the outcome ring: a small copy of the Oversight map
+// Every ask sits where it sits on the map (GET /api/rule/<KEY>/ring), colored by the agency's answer,
+// ringed when the rule text changed. Coordinates are scaled by 100 so the SVG's text sizes are ordinary.
+const RINGS = {};
+export const loadRing = (key) => (RINGS[key] ||= fetch(`/api/rule/${encodeURIComponent(key)}/ring`).then((r) => (r.ok ? r.json() : null)).catch(() => null));
+const REDUCED = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Where a point is around the ring, from the top going clockwise, as 0 to 1: the order the dots appear in.
+const turn = (x, y) => ((Math.atan2(x, y) / (2 * Math.PI)) + 1) % 1;
+
+function ringSvg(d, { labels = 0, num = "", cap = "", cap2 = "" } = {}) {
+  const dots = d.dots.map(([x, y, v, c]) =>
+    `<circle class="d v${v}${c ? " ch" : ""}" cx="${(x * 100).toFixed(1)}" cy="${(-y * 100).toFixed(1)}" r="1.1" style="--t:${(turn(x, y) * 0.9).toFixed(3)}s"/>`).join("");
+  const top = [...d.chapters].sort((a, b) => b.asks - a.asks).slice(0, labels);
+  const words = top.map((c, i) => {
+    const X = c.x * 118, Y = -c.y * 118, anchor = Math.abs(X) < 14 ? "middle" : X > 0 ? "start" : "end";
+    const label = c.label.length > 28 ? `${c.label.slice(0, 27)}…` : c.label;
+    return `<text class="lbl${i < 3 ? " big" : ""}" x="${X.toFixed(1)}" y="${(Y + 2).toFixed(1)}" text-anchor="${anchor}">${esc(label)}</text>`;
   }).join("");
-  return `<svg class="sf-donut" viewBox="0 0 100 100" role="img" aria-label="${esc(center)} ${esc(sub)}"><g transform="rotate(-90 50 50)">${arcs}</g>
-    <text x="50" y="${sub ? 50 : 55}" text-anchor="middle" font-size="15" font-weight="700" fill="#e7ebf3">${esc(center)}</text>
-    ${sub ? `<text x="50" y="62" text-anchor="middle" font-size="6.5" fill="#6f7a90">${esc(sub)}</text>` : ""}</svg>`;
+  const box = labels ? "-170 -128 340 256" : "-108 -108 216 216";
+  return `<svg viewBox="${box}" role="img" aria-label="${esc(d.title)}: ${fmt(d.asks)} asks, colored by the agency's answer">
+    <g class="face"><circle class="halo" r="80"/><g class="spin">${dots}</g>${words}
+    ${num ? `<text class="num" x="0" y="${cap2 ? 2 : 7}" text-anchor="middle">${esc(num)}</text>` : ""}
+    ${cap ? `<text class="cap" x="0" y="${cap2 ? 14 : 19}" text-anchor="middle">${esc(cap)}</text>` : ""}
+    ${cap2 ? `<text class="cap2" x="0" y="24" text-anchor="middle">${esc(cap2)}</text>` : ""}</g></svg>`;
+}
+
+/** A still preview of one rule's map, with its largest topic areas named. It ripples once as it loads
+ * and again on hover. `el` becomes a link to the map. */
+export async function ringPreview(el, key, { href = `/rule/${key}`, labels = 6 } = {}) {
+  el.classList.add("sf-orbit");
+  el.innerHTML = `<div class="sf-skel" style="width:70%;aspect-ratio:1;border-radius:50%;margin:auto"></div>`;
+  const d = await loadRing(key);
+  if (!d) { el.innerHTML = `<div class="sf-muted" style="text-align:center;padding-top:40%">No map yet</div>`; return; }
+  if (el.tagName === "A") el.href = href;
+  el.innerHTML = ringSvg(d, { labels, num: fmt(d.asks), cap: "asks, by the agency's answer" });
+  if (REDUCED) return;
+  const ripple = () => { el.classList.remove("ripple"); void el.offsetWidth; el.classList.add("ripple"); };
+  el.classList.add("enter");  // the dots fade in around the ring, then one ripple follows them
+  setTimeout(() => { el.classList.remove("enter"); ripple(); }, 1000);
+  el.addEventListener("mouseenter", ripple);
+}
+
+/** The home page's large ring: one ready rule at a time, turning slowly, cross-fading to the next
+ * rule every 12 seconds. Hovering pauses it; so does scrolling it out of view. */
+export async function ringHero(el, rules) {
+  el.innerHTML = `<a class="sf-orbit rotate" aria-label="Open the outcome map"></a><div class="sf-art-cap"></div>`;
+  const ring = el.querySelector(".sf-orbit"), cap = el.querySelector(".sf-art-cap");
+  const data = (await Promise.all(rules.map((r) => loadRing(r.key)))).map((d, i) => d && { d, r: rules[i] }).filter(Boolean);
+  if (!data.length) { ring.innerHTML = ""; return; }
+  let i = 0, timer = null, hover = false, away = false;
+  const draw = (fade) => {
+    const { d, r } = data[i];
+    const paint = () => {
+      ring.href = `/rule/${r.key}`;
+      ring.innerHTML = ringSvg(d, { num: fmt(d.asks), cap: "things commenters asked for", cap2: `${fmt(r.changed)} changed the rule text, as asked` });
+      if (!REDUCED) { ring.classList.add("enter"); setTimeout(() => ring.classList.remove("enter"), 1900); }
+      cap.innerHTML = `<a href="${esc(r.href)}">${esc(r.title)}</a><br>Each dot is one ask, colored by the agency's answer
+        ${data.length > 1 ? `<div class="sf-art-dots">${data.map((_, k) => `<button type="button" aria-label="Show ${esc(data[k].r.title)}" class="${k === i ? "on" : ""}" data-k="${k}"></button>`).join("")}</div>` : ""}`;
+      cap.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", () => { i = +b.dataset.k; draw(true); schedule(); }));
+    };
+    const face = ring.querySelector(".face");
+    if (fade && face && !REDUCED) { face.classList.add("out"); setTimeout(paint, 600); } else paint();
+  };
+  const schedule = () => {
+    clearTimeout(timer);
+    if (REDUCED || data.length < 2) return;
+    timer = setTimeout(() => { if (!hover && !away) { i = (i + 1) % data.length; draw(true); } schedule(); }, 12000);
+  };
+  ring.addEventListener("mouseenter", () => { hover = true; });
+  ring.addEventListener("mouseleave", () => { hover = false; });
+  if ("IntersectionObserver" in window) new IntersectionObserver(([e]) => { away = !e.isIntersecting; ring.classList.toggle("away", away); }).observe(ring);
+  draw(false);
+  schedule();
 }
 
 // ------------------------------------------------------------------ Iris, the drop with one eye

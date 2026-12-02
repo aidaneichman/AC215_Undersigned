@@ -3,7 +3,7 @@
 // the rest sit on a shelf, and rules found only on the Federal Register follow with a Request button.
 // Nothing found shows what to try and a request by docket ID.
 import { $, $$, boot, api, esc, fmt, day, pipeline, requestDialog, modal, STAGE, toast } from "./ui.js";
-import { vbar, donut, badge, skeletonTiles } from "./store.js";
+import { vbar, ringPreview, badge, skeletonTiles } from "./store.js";
 
 const URLQ = new URLSearchParams(location.search);
 const st = { rows: [], fr: [], frSeq: 0, seq: 0, q: URLQ.get("q") || "", sort: URLQ.get("sort") === "date" ? "date" : "relevance",
@@ -18,7 +18,7 @@ const when = (r) => (r.status === "ready" ? `Final ${esc(r.final)}` : r.stage ==
 const afterRequest = (docket) => () => { location.href = `/requests?d=${encodeURIComponent(docket)}`; };
 
 function best(r) {
-  return `<div class="sf-best"><a class="art" href="${esc(r.href)}" aria-label="Open ${esc(r.title)}">${donut(r.verdicts, { center: fmt(r.asks), sub: "asks" })}</a>
+  return `<div class="sf-best"><a class="art" data-ring="${esc(r.key)}" aria-label="Open the outcome map for ${esc(r.title)}"></a>
     <div>${badge("ready")}<h2><a href="${esc(r.href)}" style="color:inherit;text-decoration:none">${esc(r.title)}</a></h2>
       <div class="sf-muted">${esc(r.agency)} · ${esc(r.proposed ? `Proposed ${r.proposed} · ` : "")}${when(r)} · <span class="sf-mono">${esc(r.docket)}</span></div>
       <div style="margin:10px 0 6px">${vbar(r.verdicts)}</div>
@@ -86,6 +86,7 @@ function draw() {
   $("#title").innerHTML = st.q ? `Results for “${esc(st.q)}” <span class="sf-muted" style="font-size:14px;font-weight:500">${rows.length} in the catalog</span>` : "All rules";
   const top = st.q && st.sort === "relevance" && rows[0]?.status === "ready" ? rows[0] : null;
   $("#best").innerHTML = top ? `<div class="sf-sec-h" style="margin:0 0 8px"><span class="sf-muted" style="font:600 11px Inter;letter-spacing:.07em;text-transform:uppercase">Best match</span></div>${best(top)}` : "";
+  $$("#best [data-ring]").forEach((a) => ringPreview(a, a.dataset.ring, { labels: 0 }));
   const rest = top ? rows.slice(1) : rows;
   $("#more-h").textContent = top ? "More results" : st.q ? "In the catalog" : "The catalog";
   $("#more").innerHTML = rest.map(tile).join("");

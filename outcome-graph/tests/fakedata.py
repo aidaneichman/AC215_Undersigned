@@ -49,15 +49,15 @@ def _rule(root: Path, docket: str, graph: dict, details: dict, entries: list[dic
 
 def write(root: Path) -> None:
     main_nodes = [
-        {"id": "ch:9", "kind": "chapter", "label": "Service line replacement", "chapter": "9"},
+        {"id": "ch:9", "kind": "chapter", "label": "Service line replacement", "chapter": "9", "x": 0.0, "y": 40.0},
         {"id": "topic:9.7", "kind": "topic", "label": "Replacement deadlines", "code": "9.7",
          "chapter": "9", "comments": 4, "verdicts": {"adopted": 1, "declined": 1, "partly_adopted": 1}},
         {"id": "ask:9.7:0", "kind": "ask", "label": "Use a cumulative average replacement rate",
-         "verdict": "adopted", "code": "9.7", "chapter": "9", "for": 2, "changed": 1},
+         "verdict": "adopted", "code": "9.7", "chapter": "9", "for": 2, "changed": 1, "x": -4.0, "y": 49.0},
         {"id": "ask:9.7:1", "kind": "ask", "label": "Allow twenty years for small systems",
-         "verdict": "declined", "code": "9.7", "chapter": "9", "for": 1, "against": 1},
+         "verdict": "declined", "code": "9.7", "chapter": "9", "for": 1, "against": 1, "x": 0.0, "y": 50.0},
         {"id": "ask:9.7:2", "kind": "ask", "label": "Fund replacement of private service lines",
-         "verdict": "partly_adopted", "code": "9.7", "chapter": "9", "for": 1},
+         "verdict": "partly_adopted", "code": "9.7", "chapter": "9", "for": 1, "x": 4.0, "y": 49.0},
         {"id": "org:0", "kind": "org", "label": "Denver Water", "stakeholder": "utility",
          "comments": 2, "record": {"won": 1, "lost": 1}},
         {"id": "org:1", "kind": "org", "label": "Unleaded Kids", "stakeholder": "advocacy",

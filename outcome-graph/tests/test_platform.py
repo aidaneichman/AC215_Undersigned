@@ -434,3 +434,19 @@ def test_follow_only_for_signed_in_accounts_with_a_database(monkeypatch):
     platform_api._follow({"id": "dev:ana"}, "D-1")  # a dev identity has no users row to follow with
     platform_api._follow({"id": "u1"}, "D-1")
     assert calls == [("u1", "D-1", True)]
+
+
+# ------------------------------------------------------------------ the small map for previews
+def test_ring_has_every_ask_inside_the_unit_circle(client):
+    d = client.get("/api/rule/TEST-0001/ring").json()
+    assert d["asks"] == len(d["dots"]) > 0
+    assert all(x * x + y * y <= 1.0001 for x, y, _, _ in d["dots"])  # scaled so the outer edge is 1
+    assert {v for _, _, v, _ in d["dots"]} <= set(range(5))
+    assert d["changed"] == sum(c for *_, c in d["dots"])
+    assert d["order"] == ["adopted", "partly_adopted", "already_required", "clarified", "declined"]
+    assert all(c["label"] for c in d["chapters"])
+
+
+def test_ring_is_only_for_rules_with_an_outcome_map(client):
+    r = client.get("/api/rule/TST-2025-0001/ring")  # listed from the Federal Register only
+    assert r.status_code == 404
