@@ -220,9 +220,9 @@ body.chb > .sf-top .bell-slot, body.chb > .sf-top .sf-acct { display: none; }  /
 .sf-scrim { position: fixed; inset: 0; z-index: 90; background: rgba(4, 6, 10, .55); opacity: 0; transition: opacity .18s; }
 .sf-scrim.on { opacity: 1; }
 .sf-over { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); z-index: 91; display: flex; flex-direction: column; background: var(--sf-bg2);
-  border-left: 1px solid var(--sf-line2); box-shadow: -20px 0 40px rgba(0, 0, 0, .4); transform: translateX(100%); transition: transform .2s ease;
+  border-left: 1px solid var(--sf-line2); transform: translateX(100%); transition: transform .2s ease, box-shadow .2s ease;
   font: 13px/1.5 Inter, system-ui, sans-serif; color: var(--sf-ink2); }
-.sf-over.on { transform: none; }
+.sf-over.on { transform: none; box-shadow: -20px 0 40px rgba(0, 0, 0, .4); }
 .sf-over-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--sf-line); }
 .sf-over-head b { display: block; color: var(--sf-ink); font-weight: 650; }
 .sf-over-head small { color: var(--sf-ink3); font-size: 11.5px; }
@@ -346,3 +346,5 @@ html[data-theme="light"] .pal-box, html[data-theme="light"] .pk-box, html[data-t
 html[data-theme="light"] .acct-in, html[data-theme="light"] .dev-btn, html[data-theme="light"] .bell-btn { color: var(--sf-ink); border-color: var(--sf-line2); background: var(--sf-surface); }
 html[data-theme="light"] footer.foot { color: var(--sf-ink3); border-top-color: var(--sf-line); }
 html[data-theme="light"] footer.foot a { color: var(--sf-ink2); }
+html[data-theme="light"] body.chb .ch-top { background: var(--sf-topbg); }
+html[data-theme="light"] body.chb .ch-crumbs b { color: var(--sf-ink); }
