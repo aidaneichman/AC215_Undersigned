@@ -13,7 +13,7 @@ test("home shows the catalog's ready rules", async ({ page }) => {
 test("a search features the best match and opens its rule page", async ({ page }) => {
   await page.goto("/");
   await page.locator(".sf-hero input[name=q]").fill("lead and copper");
-  await page.locator(".sf-hero button").click();
+  await page.getByRole("button", { name: "Search rules" }).click();
   await expect(page).toHaveURL(/\/rules\?q=lead/);
   const best = page.locator("#best .sf-best");
   await expect(best).toContainText("Lead and Copper Rule");
