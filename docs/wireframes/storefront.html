@@ -66,6 +66,11 @@
   .kpis b { display: block; font-size: 20px; letter-spacing: -0.02em; }
   .kpis span { color: var(--ink-3); font-size: 11.5px; }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .stages { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .stages div { padding: 7px 8px; border-radius: 8px; border: 1px solid var(--line); color: var(--ink-3); font-size: 11.5px; line-height: 1.35; }
+  .stages div b { display: block; color: var(--ink); font-size: 12px; font-weight: 600; }
+  .stages div.done { border-color: rgba(61, 220, 151, .3); }
+  .stages div.done b::before { content: "✓ "; color: var(--adopted); }
   .box { display: flex; flex-direction: column; gap: 8px; padding: 14px; }
   .box .btn { width: 100%; }
   .fab { position: absolute; right: 26px; bottom: 58px; display: flex; align-items: center; gap: 10px; z-index: 5; }
@@ -185,10 +190,17 @@
             <div class="bars"><div data-go="5"><span class="t">§ 141.84 Service lines</span><span class="track"><i style="width:100%"></i></span><span class="v">107</span></div>
               <div><span class="t">§ 141.85 Public education</span><span class="track"><i style="width:56%"></i></span><span class="v">60</span></div>
               <div><span class="t">§ 141.92 Schools and child care</span><span class="track"><i style="width:54%"></i></span><span class="v">58</span></div>
-              <div><span class="t">§ 141.86 Tap sampling</span><span class="track"><i style="width:53%"></i></span><span class="v">57</span></div></div></div>
+              </div></div>
           <div><div class="shelf-h"><span class="h2">Campaigns</span><span class="muted">letters</span></div>
             <div class="rows"><div><span>Replace all lead pipes by 2037</span><span>160</span></div><div><span>People served water above 1 and 5 ppb</span><span>64</span></div>
-              <div><span>Stronger rules for low-wealth communities</span><span>48</span></div><div><span>Hold one city to the 10-year standard</span><span>15</span></div></div></div>
+              <div><span>Stronger rules for low-wealth communities</span><span>48</span></div></div></div>
+        </div>
+        <div class="two">
+          <div><div class="shelf-h"><span class="h2">Where this rule is</span><span class="muted">final rule published</span></div>
+            <div class="stages"><div class="done"><b>Proposed</b>Dec 6, 2023</div><div class="done"><b>Comments close</b>Feb 5, 2024</div><div class="done"><b>Final rule</b>Oct 30, 2024</div><div class="done"><b>Outcomes traced</b>832 asks</div></div></div>
+          <div><div class="shelf-h"><span class="h2">Topic areas</span><span class="muted">asks · adopted or partly · changed</span></div>
+            <div class="rows"><div><span>Service line replacement</span><span>147 · 34 · 25</span></div><div><span>Schools and child care</span><span>80 · 8 · 5</span></div>
+              <div><span>Costs and benefits</span><span>77 · 16 · 13</span></div></div></div>
         </div>
       </div>
       <div class="card box"><span class="badge ready" style="align-self:flex-start">Ready</span>

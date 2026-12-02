@@ -299,6 +299,20 @@ const PIECES = {
   skeleton: (el) => skeleton(el.dataset.kind, +el.dataset.n || 4),
 };
 
+// Small line icons on the rule tabs, as in the app.
+const TAB_ICON = {
+  Overview: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/>',
+  Sections: '<path d="M14.5 5.5C13.6 4.5 12.4 4 11 4 9 4 7.5 5.2 7.5 6.9c0 3.8 9 3 9 7.2 0 1.6-1.4 2.7-3.3 2.9M9.5 7c-1.9.2-3.2 1.4-3.2 3 0 4.2 9 3.4 9 7.1 0 1.7-1.5 2.9-3.5 2.9-1.4 0-2.6-.5-3.5-1.5"/>',
+  Campaigns: '<rect x="8.5" y="8.5" width="11.5" height="12" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8.5a2 2 0 0 0 2 2h2.5"/>',
+  Outcomes: '<circle cx="12" cy="12" r="8.5" stroke-dasharray="1.6 2.6"/><circle cx="12" cy="12" r="3.2"/>',
+  Changes: '<path d="M12 4v16"/><path d="M4.5 9h4.5M6.75 6.75v4.5"/><path d="M15 15h4.5"/>',
+  Team: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/><path d="M16 4.8a3 3 0 0 1 0 6M18 14.8c1.9.7 3 2.6 3 5.2"/>',
+};
+document.querySelectorAll(".tabs a").forEach((a) => {
+  const d = TAB_ICON[a.textContent.trim().split(" ")[0]];
+  if (d) a.insertAdjacentHTML("afterbegin", `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`);
+});
+
 document.querySelectorAll("[data-wf]").forEach((el) => {
   const make = PIECES[el.dataset.wf];
   if (make) el.innerHTML = make(el);
