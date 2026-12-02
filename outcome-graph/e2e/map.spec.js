@@ -7,7 +7,9 @@ const QUERY = "wide-mouth";
 
 test("opening a topic lists its asks", async ({ page }) => {
   await page.goto("/rule/LCRI");
-  await expect(page.locator("#loading")).toHaveCount(0);
+  // The CI runner draws WebGL in software, so building the map takes about 8 s there, and part of that
+  // lands after the load event that goto waits for. The default 5 s expect is too tight for that.
+  await expect(page.locator("#loading")).toHaveCount(0, { timeout: 20_000 });
 
   await page.locator("#search").fill(QUERY);
   const topic = page.locator(`#results .res[data-id="${TOPIC}"]`);

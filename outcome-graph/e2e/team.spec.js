@@ -18,6 +18,11 @@ async function signIn(page, email, password) {
   }, { email, password });
 }
 
+// Two team rooms render their 3D scene at once in software WebGL on the CI runner, which starves the
+// pages for seconds at a time. Without WebGL the room shows only the member list, which is what this
+// test checks, so it runs with WebGL off.
+test.use({ launchOptions: { args: ["--disable-webgl"] } });
+
 test("a second person joins with an invite link", async ({ browser }) => {
   const stamp = Date.now();
   const ownerEmail = `ada-${stamp}@example.com`;
