@@ -2,7 +2,7 @@
 // Outcomes is the existing map page and Changes the existing rewrite page. This file draws the rest,
 // and an honest "not built yet" for any tab the rule has no data for.
 import { $, $$, boot, api, esc, fmt, demo, day, ago, who, pipeline, requestDialog, gate, STAGE, toast } from "./ui.js";
-import { ringPreview, legend, badge, irisFab } from "./store.js";
+import { ringPreview, loadRing, legend, badge, irisFab } from "./store.js";
 
 const [, , KEY, TAB = "overview"] = location.pathname.split("/").map(decodeURIComponent);
 const Q = new URLSearchParams(location.search);
@@ -116,6 +116,7 @@ function overview() {
     <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
       <div class="sf-kpis">${kpis.map(([n, l, em]) => `<div><b${em ? ' style="color:var(--sf-em)"' : ""}>${n}</b><span>${l}</span></div>`).join("")}</div>
       ${legend(s.verdicts, s.changed, "Rule text changed as asked")}
+      <div class="sf-muted" id="changed-note" style="font-size:12px;margin-top:-6px"></div>
       <div class="sf-two">
         <section><div class="sf-sec-h"><span class="sf-h2">${r.has.sections ? "Sections most argued" : "Topics with most asks"}</span>${r.has.sections ? `<a href="/rule/${esc(r.key)}/sections">All sections ›</a>` : `<a href="/rule/${esc(r.key)}">On the map ›</a>`}</div>
           <div class="sf-bars" id="top-sections">${r.has.sections ? `<div class="sf-skel" style="height:90px"></div>` : topicBars(s.chapters)}</div></section>
@@ -144,6 +145,12 @@ async function fillOverview() {
   const r = D.rule;
   if (r.status !== "ready") return;
   $$("[data-ring]").forEach((a) => ringPreview(a, a.dataset.ring, { labels: 0 }));
+  // The map counts every ask whose text changed in some way; this page counts the ones changed as asked.
+  loadRing(r.key).then((d) => {
+    if (d && d.changed !== D.stats.changed) {
+      $("#changed-note").textContent = `${fmt(D.stats.changed)} asks changed the rule text the way commenters asked. The Oversight map shows ${fmt(d.changed)}: it also counts asks whose text changed in some other way.`;
+    }
+  });
   if (r.has.sections) {
     const d = await api(`/api/rule/${encodeURIComponent(KEY)}/sections`);
     const top = d._err ? [] : [...d.sections].sort((a, b) => b.passages - a.passages).slice(0, 5);
