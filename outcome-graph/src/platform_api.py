@@ -164,7 +164,8 @@ def platform_me(request: Request) -> dict:
     if not u:
         return {"me": None, "dev": teams.DEV, "seeded": SEEDED}
     team = _team(u)
-    return {"me": u, "admin": _is_admin(u), "team": team, "claim": _claim(u, team), "dev": teams.DEV, "seeded": SEEDED}
+    return {"me": u, "admin": _is_admin(u), "team": team, "claim": _claim(u, team), "dev": teams.DEV, "seeded": SEEDED,
+            "requests": {"open": len(_open_requests(u)), "max": MAX_OPEN_REQUESTS}}  # fmt: skip
 
 
 # ------------------------------------------------------------------ the rules catalog

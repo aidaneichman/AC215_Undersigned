@@ -125,6 +125,17 @@ export function takePendingRequest(w) {
   return pending;
 }
 
+/** "N of 3 requests left" for a signed-in account. Empty when signed out. */
+export function slotsNote(w) {
+  const q = w?.requests;
+  if (!w?.me || !q) return "";
+  const left = Math.max(0, q.max - q.open);
+  const line = left === 0
+    ? `0 of ${q.max} requests left. You can ask for another once one of them is ready, rejected or stopped.`
+    : `${left} of ${q.max} requests left`;
+  return `<p class="sf-muted sf-slots">${line}</p>`;
+}
+
 /** The request-a-rule dialog, used by the catalog and a rule's overview. */
 export function requestDialog(rule, w, done) {
   if (!w?.me) { rememberRequest(rule?.docket); signIn(); return; }
@@ -132,6 +143,7 @@ export function requestDialog(rule, w, done) {
     <p>An admin approves the request. Then the pipeline runs: collect the comments, split them into passages, link passages to rule sections. Outcomes also needs the agency's response document.</p>
     <label class="fld">Why do you need it?<textarea class="ta" rows="3" maxlength="400" placeholder="We are drafting a comment and want to see what was argued section by section."></textarea></label>
     <label class="fld">Organization<input class="inp" maxlength="80" value="${esc(w.team?.org || "")}"></label>
+    ${slotsNote(w)}
     <div class="row-btns"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" id="rq-go">Send request</button></div>`);
   $("#rq-go", m.el).addEventListener("click", async () => {
     const r = await api("/api/requests", { json: { docket: rule.docket, why: $("textarea", m.el).value, org: $("input", m.el).value } });
