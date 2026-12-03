@@ -4,8 +4,10 @@ Runs on a schedule (Cloud Scheduler -> Cloud Run Job in production; the `watcher
 compose.yaml locally). Each run:
 
 1. Marks every rule with a built bundle `ready`, with its ask counts.
-2. Asks the Federal Register API (public, no key) for EPA rules and proposed rules under 40 CFR 141,
-   groups them by docket, and drops meeting notices, corrections and test-method approvals.
+2. Asks the Federal Register API (public, no key) for the rules in federal_register.WATCH (EPA
+   drinking water, 40 CFR 141, for now), groups them by docket, and drops meeting notices,
+   corrections and test-method approvals. Then looks up, by docket, every other rule already in the
+   table (rules people requested from any agency), so their followers hear when they change.
 3. Gives every other docket a status:
      final rule out, no bundle                      awaiting_rtc (the response document is needed)
      proposed, comment period still open            open_for_comment
@@ -23,7 +25,6 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import os
-import re
 import sys
 import time
 from pathlib import Path
@@ -33,66 +34,32 @@ import httpx
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import config
 import db
+import federal_register as fr
 from store import available
 
 ROOT = Path(__file__).resolve().parents[3]
-FR = "https://www.federalregister.gov/api/v1/documents.json"
-SKIP = re.compile(r"public meeting|virtual engagement|expedited approval|correction|methods request|webinar|"
-                  r"advisory council|delay of effective|extension of comment", re.IGNORECASE)  # fmt: skip
+REFRESH_LIMIT = 50  # requested dockets looked up per run, to stay polite to the API
 
 
-def fetch(pages: int = 3) -> list[dict]:
-    out = []
-    params = [("conditions[agencies][]", "environmental-protection-agency"), ("conditions[cfr][title]", "40"),
-              ("conditions[cfr][part]", "141"), ("conditions[type][]", "RULE"), ("conditions[type][]", "PRORULE"),
-              ("order", "newest"), ("per_page", "100")] + [
-        ("fields[]", f) for f in ("title", "type", "publication_date", "docket_ids", "comments_close_on", "html_url")]  # fmt: skip
-    with httpx.Client(timeout=30, headers={"User-Agent": "oversight-rule-watcher"}) as c:
-        for page in range(1, pages + 1):
-            r = c.get(FR, params=params + [("page", str(page))])
-            r.raise_for_status()
-            d = r.json()
-            out += d.get("results", [])
-            if page >= d.get("total_pages", 1):
-                break
-    return out
-
-
-def docket_of(doc: dict) -> str | None:
-    for d in doc.get("docket_ids") or []:
-        m = re.search(r"EPA-(?:HQ-)?OW-\d{4}-\d{4}", d)
-        if m:
-            return m.group(0).replace("EPA-OW-", "EPA-HQ-OW-")
-    return None
-
-
-def statuses(docs: list[dict], built: dict[str, dict], today: dt.date) -> list[dict]:
-    by: dict[str, list[dict]] = {}
-    for doc in docs:
-        k = docket_of(doc)
-        if k and not SKIP.search(doc["title"]):
-            by.setdefault(k, []).append(doc)
-    rows = []
-    for docket, ds in by.items():
-        ds.sort(key=lambda d: d["publication_date"])
-        finals = [d for d in ds if d["type"] == "Rule"]
-        props = [d for d in ds if d["type"] == "Proposed Rule"]
-        latest = (finals or props)[-1]
-        row = {"docket": docket, "title": latest["title"], "fr_url": latest.get("html_url"), "short": None,
-               "proposed_on": props[0]["publication_date"] if props else None,
-               "final_on": finals[0]["publication_date"] if finals else None,
-               "comments_close": props[-1].get("comments_close_on") if props else None,
-               "bundle_version": None, "asks": None, "changed": None}  # fmt: skip
-        if docket in built:
-            continue  # handled from the bundle
-        if finals:
-            row["status"] = "awaiting_rtc"
-        elif row["comments_close"] and dt.date.fromisoformat(row["comments_close"]) >= today:
-            row["status"] = "open_for_comment"
-        else:
-            row["status"] = "proposed"
-        rows.append(row)
-    return rows
+def watched(today: dt.date, built: dict[str, dict], known: list[str], log: list[str]) -> tuple[int, list[dict]]:
+    """Rows for every watched rule, then for every other known docket not built yet."""
+    docs: list[dict] = []
+    for w in fr.WATCH:
+        try:
+            docs += fr.fetch(w["conditions"])
+        except fr.SearchFailed as e:
+            log.append(f"{w['name']}: {e}")
+    rows = fr.rules_from(docs, today, skip=set(built))
+    seen = {r["docket"] for r in rows} | set(built)
+    for docket in [d for d in known if d not in seen][:REFRESH_LIMIT]:
+        try:
+            r = fr.lookup(docket, today)
+        except fr.SearchFailed as e:
+            log.append(f"{docket}: {e}")
+            continue
+        if r:
+            rows.append(r)
+    return len(docs), rows
 
 
 def ready_rows(built: dict[str, dict]) -> list[dict]:
@@ -115,12 +82,8 @@ def once(build: bool = False) -> dict:
     for r in ready_rows(built):
         db.upsert_rule(r)
     before = set(prev)
-    try:
-        docs = fetch()
-    except httpx.HTTPError as e:
-        log.append(f"Federal Register fetch failed: {e}")
-        docs = []
-    rows = statuses(docs, built, dt.date.today())
+    known = [d for d, status in prev.items() if status not in ("ready", "processing")]
+    seen, rows = watched(dt.date.today(), built, known, log)
     for r in rows:
         db.upsert_rule(r)
         if r["status"] == "awaiting_rtc" and (ROOT / f"data/raw/{r['docket']}/rtc/rtc.pdf").exists():
@@ -133,14 +96,15 @@ def once(build: bool = False) -> dict:
         log.append(email_digest())
     except Exception as e:  # noqa: BLE001  (the inbox must never stop the watcher)
         log.append(f"notifications failed: {e}")
-    log.append(f"{len(docs)} Federal Register documents, {len(rows)} unbuilt dockets, new: {', '.join(new) or 'none'}")
+    log.append(f"{seen} Federal Register documents, {len(rows)} unbuilt dockets, new: {', '.join(new) or 'none'}")
     db.q("UPDATE ingest_runs SET finished_at = now(), seen = %s, new = %s, log = %s WHERE id = %s",
-         len(docs), len(new), "\n".join(log), run)  # fmt: skip
-    return {"seen": len(docs), "new": new, "log": log}
+         seen, len(new), "\n".join(log), run)  # fmt: skip
+    return {"seen": seen, "new": new, "log": log}
 
 
 LABEL = {"open_for_comment": "Open for comment", "proposed": "Comment period closed", "awaiting_rtc": "Final rule published",
-         "ready": "Mapped: see what EPA did with every comment", "processing": "Being mapped"}  # fmt: skip
+         "ready": "Mapped: see what the agency did with every comment", "processing": "Being mapped",
+         "failed": "Couldn't be mapped yet"}  # fmt: skip
 
 
 def _push(user_ids, kind: str, title: str, body: str, url: str, key: str) -> int:

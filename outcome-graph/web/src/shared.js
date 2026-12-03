@@ -3,6 +3,7 @@
 import "./shared.css";
 import { authFetch, clientId, onMe, ready, signedIn, toast } from "./auth.js";
 import { teamFetch, beat, beaten } from "./team-client.js";
+import { storeNav, placeOf } from "./nav.js";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 export const fmt = (n) => Number(n || 0).toLocaleString("en-US");
@@ -24,10 +25,8 @@ export function track(name, props = {}) {
 }
 
 // ------------------------------------------------------------------ site header, every page
-// The platform's map: the person's own work first (Home, Watchlist, My comments, Teams, Org profile),
-// then the research layer (Explore) and the ways in for other tools (Developers).
-// The map is the product, so the header only carries the brand, the team room and the identity menu.
-// The older pages (watchlist, comments, teams, explore, developers, admin) still exist, unlinked.
+// The storefront top nav (nav.js): Rules, Teams, Requests, Methods, a rules search, the updates bell and
+// the account. Which place is lit comes from the address, so every page gets it right without passing it.
 export const NAV = [];
 const DEV_NAMES = ["Aidan", "Aadil", "Livia", "Rishi", "Andrew"];  // the demo team seeded by the local server
 let WHO = null;
@@ -36,17 +35,10 @@ export function whoami() {
   if (!WHO) WHO = ready.then(() => teamFetch("/api/platform/me")).then((r) => (r.ok ? r.json() : { me: null })).catch(() => ({ me: null }));
   return WHO;
 }
-export function siteHeader(el, { active = "" } = {}) {
-  el.classList.add("site-top");
-  el.innerHTML = `<a class="logo" href="/"><span class="ring"></span><b>Undersigned</b></a>
-    <nav class="site-nav">${NAV.map(([k, l, h]) => `<a href="${h}" data-k="${k}" class="${active === k ? "on" : ""}">${l}</a>`).join("")}</nav>
-    <div class="site-right"><button type="button" class="kbtn" data-palette aria-label="Search"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><kbd>⌘K</kbd></button>
-    <span class="bell-slot"></span><span class="dev-id" hidden></span><div class="acct" id="account"></div></div>`;
-  whoami().then((w) => {
-    const nav = el.querySelector(".site-nav");
-    if (w.me) nav.insertAdjacentHTML("beforeend", `<a href="/team" data-k="team" class="${active === "team" ? "on" : ""}">Team room</a>`);
-    devIdentity(el.querySelector(".dev-id"), w);
-  });
+export function siteHeader(el) {
+  const q = location.pathname === "/rules" ? new URLSearchParams(location.search).get("q") || "" : "";
+  storeNav(el, { active: placeOf(location.pathname), q });
+  whoami().then((w) => devIdentity(el.querySelector(".dev-id"), w));
 }
 // Local dev only: pick which demo teammate this tab is. The server honours it only with DEV_TEAMS=1.
 function devIdentity(slot, w) {
@@ -80,7 +72,7 @@ const ACTIONS = [
   { label: "Watchlist: rules, topics and agencies you follow", hint: "Watchlist", url: "/watchlist" },
   { label: "My comments and what the agency did with them", hint: "Comments", url: "/comments" },
   { label: "Team workspace: assignments and memo", hint: "Teams", url: "/teams" },
-  { label: "Rules catalog and rule requests", hint: "Explore", url: "/explore" },
+  { label: "Rules: search, open, or request one", hint: "Rules", url: "/rules" },
   { label: "API, exports and the calendar feed", hint: "Developers", url: "/developers" },
   { label: "Add comment deadlines to your calendar", hint: "Calendar", url: "/calendar.ics" },
 ];

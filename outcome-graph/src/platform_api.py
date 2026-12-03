@@ -17,10 +17,12 @@ import csv
 import io
 import itertools
 import json
+import math
 import os
 import re
 import secrets
 import threading
+from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -30,8 +32,10 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
+import catalog_search
 import config
 import db
+import federal_register
 import hub
 import teams
 from store import ROOT, available
@@ -40,9 +44,10 @@ router = APIRouter()
 HERE = Path(__file__).resolve().parent
 SEEDED = not db.enabled() and teams.DEV  # the demo team only exists in local dev without a database
 DEV_ADMINS = {n.strip().lower() for n in os.environ.get("DEV_ADMINS", "aidan").split(",") if n.strip()}
-PIPELINE = ["waiting", "collect", "split", "link", "ready"]  # a request's states, in order; plus "rejected"
+PIPELINE = ["waiting", "collect", "split", "link", "ready"]  # a request's states, in order; plus "rejected" and "failed"
 PIPE_LABEL = {"waiting": "Waiting for approval", "collect": "Collecting comments", "split": "Splitting into passages",
-              "link": "Linking passages to sections", "ready": "Ready", "rejected": "Rejected"}  # fmt: skip
+              "link": "Linking passages to sections", "ready": "Ready", "rejected": "Rejected",
+              "failed": "Couldn't build"}  # fmt: skip
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS platform_items (
@@ -238,17 +243,22 @@ def catalog(u: dict | None = None) -> list[dict]:
     if db.enabled():
         fr = [{**r, **{k: (str(r[k]) if r.get(k) else None) for k in ("proposed_on", "final_on", "comments_close")}}
               for r in db.rules() if r["status"] != "ready"]  # fmt: skip
-    else:
-        fr = _fr_snapshot()["rules"]
+    else:  # no database: the saved snapshot, plus rules requested from the Federal Register this session
+        fr = _fr_snapshot()["rules"] + _all("listed")
+    listed = {r["docket"] for r in rows}
     for r in fr:
+        if r["docket"] in listed:
+            continue
+        listed.add(r["docket"])
+        q = reqs.get(r["docket"])
         when = r.get("final_on") or r.get("comments_close") or r.get("proposed_on")
-        if not when or int(str(when)[:4]) < 2019:
+        if (not when or int(str(when)[:4]) < 2019) and not q:  # older rules only when someone asked for them
             continue
         close = r.get("comments_close")
         demo_close = False  # kept in the row shape; no comment window is faked any more
         stage = "final" if r.get("final_on") else "open" if close and close >= str(today) else "closed"
-        q = reqs.get(r["docket"])
-        row = {"docket": r["docket"], "short": None, "key": r["docket"], "title": r["title"], "agency": "EPA",
+        row = {"docket": r["docket"], "short": None, "key": r["docket"], "title": r["title"], "agency": r.get("agency") or "EPA",
+               "comments": r.get("comments"),
                "status": "requested" if q and q["state"] != "rejected" else "summary", "stage": stage,
                "proposed_on": r.get("proposed_on"), "final_on": r.get("final_on"), "comments_close": close,
                "comments_close_real": r.get("comments_close") if demo_close else None, "demo_close": demo_close,
@@ -291,16 +301,38 @@ def _rule(key: str, u: dict | None = None) -> dict:
 
 
 @router.get("/api/catalog")
-def get_catalog(request: Request) -> dict:
+def get_catalog(request: Request, q: str = "", sort: str = "relevance") -> dict:
+    """The catalog, optionally searched (q) and sorted by relevance or date. The counts are over the
+    whole catalog, so the filter pills keep their totals while a search narrows the list."""
+    if sort not in catalog_search.SORTS:
+        raise HTTPException(400, f"sort must be one of {', '.join(catalog_search.SORTS)}")
     u = _who(request)
-    rows = catalog(u)
+    every = catalog(u)
+    rows = every if not q.strip() and sort == "relevance" else catalog_search.rank(every, q, sort)
     watched = {w["key"] for w in _all("watch", owner=u["id"]) if w["kind"] == "rule"} if u else set()
     for r in rows:
         r["watching"] = r["docket"] in watched
     snap = _fr_snapshot()
-    return {"rules": rows, "counts": {s: sum(1 for r in rows if r["status"] == s) for s in ("ready", "summary", "requested")},
+    return {"rules": rows, "q": q, "sort": sort,
+            "counts": {s: sum(1 for r in every if r["status"] == s) for s in ("ready", "summary", "requested")},
             "source": "the rule watcher's table" if db.enabled() else f"Federal Register snapshot of {snap.get('fetched_on')}",
-            "scope": "EPA drinking water rules (40 CFR part 141) since 2019"}  # fmt: skip
+            "scope": "Rules the daily watcher follows (EPA drinking water, 40 CFR part 141, since 2019) and any rule someone has requested, from any agency"}  # fmt: skip
+
+
+@router.get("/api/catalog/federal-register")
+def federal_register_search(q: str = "", sort: str = "relevance") -> dict:
+    """Rules on the Federal Register that match the search but are not in the catalog yet, one per
+    docket, so they can be requested."""
+    if not q.strip():
+        raise HTTPException(400, "Type something to search the Federal Register for.")
+    if sort not in catalog_search.SORTS:
+        raise HTTPException(400, f"sort must be one of {', '.join(catalog_search.SORTS)}")
+    in_catalog = {r["docket"] for r in catalog()}
+    try:
+        rows = federal_register.search(q.strip(), sort, skip=in_catalog)
+    except federal_register.SearchFailed as e:
+        raise HTTPException(502, "The Federal Register search did not answer. Try again in a minute.") from e
+    return {"rules": [{**r, "key": r["docket"]} for r in rows], "q": q, "sort": sort}
 
 
 @router.get("/api/rule/{key}")
@@ -337,6 +369,31 @@ def rule_overview(key: str, request: Request) -> dict:
                      "team": team and {"name": team["name"], "assignments": sum(1 for a in _all("assign", team=team["id"]) if a["docket"] == r["docket"]),
                                        "watching": any(w["key"] == r["docket"] for w in _all("watch", team=team["id"]))}}  # fmt: skip
     return out
+
+
+VERDICT_INDEX = {"adopted": 0, "partly_adopted": 1, "already_required": 2, "clarified": 3, "declined": 4}
+
+
+@router.get("/api/rule/{key}/ring")
+def rule_ring(key: str) -> dict:
+    """A small copy of the Oversight map for previews: every ask at its place on the ring, its verdict
+    and whether the rule text changed, plus where each topic area sits. Positions are scaled so the
+    ring's outer edge is 1, with y pointing up as on the map. The full graph is 0.5 to 1.5 MB; this is
+    about 25 KB."""
+    r = _rule(key)
+    if r["status"] != "ready":
+        raise HTTPException(404, f"{r['title']} has no outcome map yet")
+    nodes = hub._S(r["docket"]).nodes.values()
+    asks = [n for n in nodes if n["kind"] == "ask"]
+    if not asks or any("x" not in n for n in asks):
+        raise HTTPException(404, f"The outcome map for {r['title']} has no layout")
+    scale = max(math.hypot(n["x"], n["y"]) for n in asks) or 1
+    dots = [[round(n["x"] / scale, 4), round(n["y"] / scale, 4), VERDICT_INDEX.get(n.get("verdict"), 3), int(bool(n.get("changed")))] for n in asks]
+    per_chapter = Counter(n.get("chapter") for n in asks)
+    chapters = [{"label": n["label"], "x": round(n["x"] / scale, 4), "y": round(n["y"] / scale, 4), "asks": per_chapter[n["chapter"]]}
+                for n in nodes if n["kind"] == "chapter" and "x" in n]  # fmt: skip
+    return {"key": r["key"], "title": r["title"], "asks": len(dots), "changed": sum(d[3] for d in dots), "changed_as_asked": r["changed"],
+            "verdicts": r["verdicts"], "order": list(VERDICT_INDEX), "dots": dots, "chapters": chapters}  # fmt: skip
 
 
 # ------------------------------------------------------------------ Sections tab: passages linked to rule sections
@@ -893,21 +950,90 @@ def _request_admin(q: dict, rows: dict[str, dict]) -> dict:
             "demo": bool(q.get("demo")), "created_at": q.get("created_at"), "updated_at": q.get("updated_at")}  # fmt: skip
 
 
+MAX_OPEN_REQUESTS = 3  # per account: requests still waiting or running
+CLOSED = ("ready", "rejected", "failed")  # a request in one of these states no longer counts as open
+
+
+def _open_requests(u: dict) -> list[dict]:
+    """This person's requests that are still waiting or running."""
+    return [q for q in _all("request")
+            if q["state"] not in CLOSED and any(w["id"] == u["id"] for w in q.get("requesters") or [])]  # fmt: skip
+
+
+def _holds_open(u: dict, q: dict) -> bool:
+    """Whether this person is already a requester on this request and it is still open. Only then is
+    asking again free: re-asking for a closed request opens it again, which takes a slot."""
+    return q["state"] not in CLOSED and any(w["id"] == u["id"] for w in q.get("requesters") or [])
+
+
+def _check_open_requests(u: dict) -> None:
+    if len(_open_requests(u)) >= MAX_OPEN_REQUESTS:
+        raise HTTPException(409, f"You already have {MAX_OPEN_REQUESTS} open requests. You can ask for another "
+                                 "once one of them is ready, rejected or stopped.")  # fmt: skip
+
+
+def _follow(u: dict, docket: str) -> None:
+    """Requesting a rule follows it, so the watcher's notifications (and email digest) reach the
+    requester when its status changes. Only signed-in accounts have a row to follow with."""
+    if db.enabled() and not str(u["id"]).startswith("dev:"):
+        db.follow(u["id"], docket, True)
+
+
+def record_pipeline(docket: str, note: str, state: str | None = None) -> dict | None:
+    """Add a pipeline note to a request's history, and move it to `state` if given. None when there is
+    no request for the docket."""
+    q = _get("request", docket)
+    if not q:
+        return None
+    s = state or q["state"]
+    hist = (q.get("history") or []) + [{"state": s, "at": _now(), "by": "pipeline", "note": note}]
+    return _put("request", docket, {"title": q.get("title"), "state": s, "requesters": q.get("requesters") or [],
+                                    "history": hist, "demo": q.get("demo")})  # fmt: skip
+
+
+def _list_from_federal_register(docket: str) -> dict:
+    """Look a docket up on the Federal Register and add it to the catalog (the rules table, or memory
+    without a database). 404 if the Federal Register has no rule under that docket."""
+    try:
+        row = federal_register.lookup(docket.strip().upper())
+    except federal_register.SearchFailed as e:
+        raise HTTPException(502, "The Federal Register did not answer. Try again in a minute.") from e
+    if not row:
+        raise HTTPException(404, f"No rule {docket} in the catalog or on the Federal Register.")
+    if db.enabled():
+        db.upsert_rule(row)
+    else:
+        _put("listed", row["docket"], row)
+    return row
+
+
 @router.post("/api/requests")
 def request_rule(body: RequestIn, request: Request) -> dict:
-    """Ask for a catalog rule to be processed. A second request for the same rule joins the first."""
+    """Ask for a rule to be processed. A second request for the same rule joins the first. A docket
+    that is not in the catalog is looked up on the Federal Register and listed first. Each account can
+    have at most MAX_OPEN_REQUESTS open at once; re-asking for one you already made is free."""
     u = _need(request)
-    r = _rule(body.docket, u)
+    try:
+        r = _rule(body.docket, u)
+    except HTTPException:  # not in the catalog yet: find it on the Federal Register and list it
+        _check_open_requests(u)
+        row = _list_from_federal_register(body.docket)
+        # Not _rule() yet: the catalog only shows a rule from before 2019 once someone has asked for it,
+        # so the request below has to exist before the row can be loaded back.
+        r = {"docket": row["docket"], "title": row["title"], "status": "summary"}
     if r["status"] == "ready":
         raise HTTPException(400, "That rule is already built.")
     q = _get("request", r["docket"]) or {"state": "waiting", "requesters": [], "history": [{"state": "waiting", "at": _now(), "by": u["name"]}]}
+    if not _holds_open(u, q):
+        _check_open_requests(u)
     who = [w for w in q.get("requesters", []) if w["id"] != u["id"]]
     who.append({"id": u["id"], "name": u["name"], "org": (body.org or "").strip()[:80] or None, "why": (body.why or "").strip()[:400] or None, "at": _now()})
-    if q["state"] == "rejected":
+    if q["state"] in ("rejected", "failed"):  # asking again reopens it, and it takes a slot again (see _holds_open)
         q["state"] = "waiting"
         q.setdefault("history", []).append({"state": "waiting", "at": _now(), "by": u["name"]})
     _put("request", r["docket"], {"title": r["title"], "state": q["state"], "requesters": who, "history": q.get("history") or [], "demo": q.get("demo")})
-    return {"rule": _rule(body.docket, u)}
+    _follow(u, r["docket"])
+    return {"rule": _rule(r["docket"], u)}
 
 
 @router.get("/api/requests")
@@ -928,7 +1054,8 @@ def admin_requests(request: Request) -> dict:
     items.sort(key=lambda q: (PIPELINE.index(q["state"]) if q["state"] in PIPELINE else 9, q["created_at"] or ""))
     count = lambda *s: sum(1 for q in items if q["state"] in s)
     return {"requests": items, "pipeline": PIPELINE, "labels": PIPE_LABEL,
-            "counts": {"waiting": count("waiting"), "running": count("collect", "split", "link"), "ready": count("ready"), "rejected": count("rejected")},
+            "counts": {"waiting": count("waiting"), "running": count("collect", "split", "link"), "ready": count("ready"), "rejected": count("rejected"),
+                       "failed": count("failed")},
             "manual": SEEDED or not db.enabled()}  # fmt: skip
 
 
@@ -949,7 +1076,7 @@ def admin_advance(docket: str, body: Advance, request: Request) -> dict:
         s = "rejected"
     elif body.action == "advance" and s in PIPELINE[1:-1]:
         s = PIPELINE[PIPELINE.index(s) + 1]
-    elif body.action == "reopen" and s == "rejected":
+    elif body.action == "reopen" and s in ("rejected", "failed"):
         s = "waiting"
     else:
         raise HTTPException(400, f"Can't {body.action} a request that is {PIPE_LABEL[q['state']].lower()}.")

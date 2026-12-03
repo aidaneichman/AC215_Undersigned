@@ -1,5 +1,7 @@
 # Evidence
 
+Milestone 4's screenshots of the application are in [`oversight/`](oversight/README.md).
+
 Logs and small sample artifacts showing the pipeline runs end-to-end (Milestone 2 deliverable). The data itself is DVC-tracked, not committed here; these are excerpts.
 
 ## Pipeline
