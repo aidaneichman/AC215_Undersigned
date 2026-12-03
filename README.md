@@ -24,7 +24,7 @@ touch .env
 docker compose up -d --build oversight-db oversight-auth oversight
 ```
 
-Open http://localhost:8080. The three finished rules come with the repository. Sign in with the Google button. It opens the local Auth emulator, a stand-in for Google: add an account with any name and email, then sign in. Iris and the comment coach need `ANTHROPIC_API_KEY` in `.env`, and everything else works without it. Stop it with `docker compose down`.
+Open http://localhost:8080. The three finished rules come with the repository. Sign in with the Google button. It opens the local Auth emulator, a stand-in for Google: add an account with any name and email, then sign in. Sign in as admin@example.com to open the request queue at /admin. Iris and the comment coach need `ANTHROPIC_API_KEY` in `.env`, and everything else works without it. Stop it with `docker compose down`.
 
 | Read this | For |
 |---|---|
