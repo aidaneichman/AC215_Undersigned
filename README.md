@@ -532,6 +532,12 @@ read). It exits non-zero if the processor wrote no letters.
   `scripts/evaluate_containment.py` prints all of these. Details in [`docs/evidence/campaign-builder/containment.md`](docs/evidence/campaign-builder/containment.md).
 - **MinHash** (`src/minhash_grouping.py`). Jaccard similarity of five-word phrases with MinHash LSH. Right
   for near-identical copies; misses personalized ones (above).
+- **Reworded letters (U-17).** Phrase-based grouping does not survive LLM rewording. On the sample, after
+  Claude reworded the 18 grouped campaign letters, containment put 2 of 18 light paraphrases and none of
+  the medium or heavy rewrites with their campaign's original letters. MinHash at 0.5 and 0.8 found none.
+  Light rewrites mostly grouped with each other, so a reworded campaign shows as extra groups or as
+  individual comments. No run grouped letters wrongly. `scripts/reworded_minhash.py` reruns it; details in
+  [`docs/evidence/campaign-builder/reworded.md`](docs/evidence/campaign-builder/reworded.md).
 - **Exact match** (`src/exact_match.py`). Two letters are one group when their text is identical after
   normalizing: HTML tags from the API removed, case and punctuation ignored, whitespace collapsed. A group
   is named after its earliest `letter_id`. A letter that matches nothing is an individual comment and gets
@@ -546,7 +552,7 @@ read). It exits non-zero if the processor wrote no letters.
   of one. `score_frames` takes the two parquet tables directly.
 
 ```bash
-cd campaign-builder && uv run pytest && uv run ruff check .        # 56 tests, offline
+cd campaign-builder && uv run pytest && uv run ruff check .        # 63 tests, offline
 uv run python src/exact_match.py --letters ../data/derived/letters/EPA-HQ-OW-2022-0801/letters.parquet --out assignments.parquet --score
 ```
 

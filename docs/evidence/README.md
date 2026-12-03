@@ -75,6 +75,8 @@ API logged it, in [`frontend/`](frontend/README.md).
 
 Exact-match grouping and the B-cubed scorer (U-09): the tests by name (20 at capture on 12 Oct) and the grouper's first run on the
 development docket's inline comment bodies are in [`campaign-builder/`](campaign-builder/README.md).
+Containment grouping (U-05) is in [`campaign-builder/containment.md`](campaign-builder/containment.md).
+Grouping on LLM-reworded letters (U-17) is in [`campaign-builder/reworded.md`](campaign-builder/reworded.md).
 
 ## data-processor
 
