@@ -75,7 +75,7 @@ async function report() {
     <section class="op-sum">
       <div class="op-stats">
         <div class="st st-all"><span class="st-k">Asked</span><b class="num">${fmt(c.asked)}</b></div>
-        ${stat("adopted", "Adopted")}${stat("partly_adopted", "Partly")}${stat("declined", "Rejected")}${stat("clarified", "Explained")}${stat("already_required", "Already in rule")}
+        ${stat("adopted", "Adopted")}${stat("partly_adopted", "Partly")}${stat("declined", "Declined")}${stat("clarified", "Explained")}${stat("already_required", "Already in rule")}
         <div class="op-bar">${outcomeBar(c)}<span class="muted"><b class="num">${fmt(c.changed)}</b> of ${fmt(c.asked)} changed the rule text${c.edited ? ` · <span title="EPA edited the text but did not adopt these asks">${fmt(c.edited)} edited, not as asked</span>` : ""}</span></div>
       </div>
       ${petitionBox(R.petition)}
@@ -117,7 +117,7 @@ async function index() {
         ${other.length ? `<i>·</i><span class="muted" title="${esc(o.names.join("; "))}">Also filed as ${esc(other.join("; "))}</span>` : ""}</div></div>
       <div class="op-acts">${d.me && !R.claimed ? `<button type="button" class="b" data-act="claim">${ICON.org}This is my organization</button>` : ""}${shareBtn}</div></header>
     <div class="ot">
-      <div class="ot-r ot-head"><span>Rule</span><span>Final</span><span class="r">Asked</span><span>Outcome</span><span class="r">Adopted</span><span class="r">Rejected</span><span class="r" title="EPA explained its position and did not adopt the ask">Explained</span><span>Petition window</span><span>Most shared with</span></div>
+      <div class="ot-r ot-head"><span>Rule</span><span>Final</span><span class="r">Asked</span><span>Outcome</span><span class="r">Adopted</span><span class="r">Declined</span><span class="r" title="EPA explained its position and did not adopt the ask">Explained</span><span>Petition window</span><span>Most shared with</span></div>
       ${R.rules.map((x) => `<a class="ot-r" href="/org/${esc(o.slug)}/rule/${esc(x.key)}">
         <span class="ot-t"><b>${esc(x.key)}</b><span class="muted">${esc(x.title)}</span></span><span>${date(x.final_on)}</span>
         <span class="r num">${fmt(x.counts.asked)}</span><span>${outcomeBar(x.counts)}</span>

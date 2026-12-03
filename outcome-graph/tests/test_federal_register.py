@@ -80,6 +80,15 @@ def test_documents_group_into_one_row_per_docket():
     ]
 
 
+def test_abstract_comes_from_the_newest_document_that_has_one():
+    final = doc("f1", "Rule", "2024-04-29", docket="ED-2021-OCR-0166")
+    amendment = doc("f2", "Rule", "2024-08-01", docket="ED-2021-OCR-0166")
+    amendment["abstract"] = None
+    [row] = fr.rules_from([final, amendment], TODAY)
+    assert row["fr_url"] == "https://fr.test/f2"  # the newest document is still the one linked
+    assert row["abstract"] == "Abstract of f1"
+
+
 def test_params_ask_for_rules_and_proposed_rules_only():
     p = fr.params([("conditions[term]", "lead")], order="relevance", per_page=50, page=2)
     assert ("conditions[term]", "lead") in p

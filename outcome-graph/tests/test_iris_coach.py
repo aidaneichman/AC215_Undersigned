@@ -51,6 +51,18 @@ def test_ask_streams_answer_with_tab_history(client, agent_on):
         call["history"] == [{"role": "user", "content": "before"}] and call["prompt"] == "Who won?"
     )
     assert call["docket"] == MAIN and call["history_search"] is None
+    assert call["ui"] is True  # the map page: Iris can light up nodes
+
+
+def test_ask_from_a_page_without_the_map_has_no_show_on_graph(client, agent_on, monkeypatch):
+    import config
+
+    monkeypatch.setattr(config, "LLM_BACKEND", "vertex")
+    agent_on["events"] = [{"type": "done", "text": "Answer.", "trace": []}]
+    client.post("/api/ask", json={"question": "Q?", "graph": False})
+    call = agent_on["calls"][0]
+    assert call["ui"] is False
+    assert "show_on_graph" not in call["system"]
 
 
 def test_ask_saves_signed_in_chat(client, agent_on, signed_in, monkeypatch):

@@ -28,7 +28,7 @@ router = APIRouter()
 
 PETITION_DAYS = 45  # SDWA 1448(a): petitions for review within 45 days of promulgation
 ORDER = ["clarified", "declined", "partly_adopted", "adopted", "already_required"]  # what matters for a petition first
-LABEL = {"adopted": "Adopted", "partly_adopted": "Partly adopted", "declined": "Rejected", "clarified": "Explained",
+LABEL = {"adopted": "Adopted", "partly_adopted": "Partly adopted", "declined": "Declined", "clarified": "Explained",
          "already_required": "Already in rule"}  # fmt: skip
 
 

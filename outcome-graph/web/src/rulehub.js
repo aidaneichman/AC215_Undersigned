@@ -130,8 +130,11 @@ function overview() {
         ${s.chapters.slice(0, 6).map((c) => `<tr><td>${esc(c.label)}</td><td class="n">${c.asks}</td><td class="n">${c.moved}</td><td class="n">${c.changed}</td></tr>`).join("")}</tbody></table></div></section>
       <section class="sf-card sf-pad"><div class="sf-h2" style="margin-bottom:8px">Where this rule is</div>${stages(r)}</section>
     </div>
-    <aside class="sf-card sf-box">${badge("ready")}<div class="sf-dim" style="font-size:12.5px">Built from every letter and the agency's response to comments. Every quote is checked against the response document.</div>
+    <aside class="sf-card sf-box">${badge("ready")}<div class="sf-dim" style="font-size:12.5px">${r.has.sections && r.has.campaigns
+        ? "Built from every letter and the agency's response to comments."
+        : "Built from the agency's response to comments. Sections and campaigns are not built for this rule yet."} Every quote is checked against the response document.</div>
       <a class="sf-btn primary" href="/rule/${esc(r.key)}">Open the Oversight map</a>
+      <a class="sf-btn" href="/rules/${esc(r.key)}">See every ask</a>
       <button type="button" class="sf-btn" id="ask-iris">Ask Iris about this rule</button>
       <a class="sf-btn ghost" href="/api/export/${esc(r.key)}/asks.csv">Download the asks (CSV)</a>
       <hr><div class="sf-h2" style="font-size:13px">Your work on this rule</div>${work}<hr>${sources}</aside></div>`;
