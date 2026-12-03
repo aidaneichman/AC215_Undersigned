@@ -994,9 +994,14 @@ def record_pipeline(docket: str, note: str, state: str | None = None) -> dict | 
 
 def _list_from_federal_register(docket: str) -> dict:
     """Look a docket up on the Federal Register and add it to the catalog (the rules table, or memory
-    without a database). 404 if the Federal Register has no rule under that docket."""
+    without a database). 404 if the Federal Register has no rule under that docket. A docket that
+    exists only as notices gets its own 404: the record is there, and there is nothing to build."""
+    key = docket.strip().upper()
     try:
-        row = federal_register.lookup(docket.strip().upper())
+        row = federal_register.lookup(key)
+        if not row and federal_register.has_documents(key):
+            raise HTTPException(404, f"{key} is on the Federal Register, but it has no proposed or final rule. "
+                                      "Its documents are notices, so there is nothing to build.")  # fmt: skip
     except federal_register.SearchFailed as e:
         raise HTTPException(502, "The Federal Register did not answer. Try again in a minute.") from e
     if not row:

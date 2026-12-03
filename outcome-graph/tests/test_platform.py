@@ -279,7 +279,7 @@ def federal_register(monkeypatch):
     """The Federal Register, answered from TITLE_IX. Records what was asked."""
     import federal_register as fr
 
-    calls = {"search": [], "lookup": []}
+    calls = {"search": [], "lookup": [], "has_documents": [], "notices": False}
 
     def search(term, sort="relevance", today=None, skip=frozenset()):
         calls["search"].append((term, sort, set(skip)))
@@ -289,8 +289,13 @@ def federal_register(monkeypatch):
         calls["lookup"].append(docket)
         return dict(TITLE_IX) if docket == TITLE_IX["docket"] else None
 
+    def has_documents(docket):
+        calls["has_documents"].append(docket)
+        return calls["notices"]
+
     monkeypatch.setattr(fr, "search", search)
     monkeypatch.setattr(fr, "lookup", lookup)
+    monkeypatch.setattr(fr, "has_documents", has_documents)
     return calls
 
 
@@ -345,6 +350,19 @@ def test_unknown_docket_and_the_limit_before_any_lookup(client, federal_register
     assert federal_register["lookup"] == [
         "NOPE-2026-0001"
     ]  # the full account was refused without asking
+    assert federal_register["has_documents"] == ["NOPE-2026-0001"]
+
+
+def test_a_docket_of_notices_is_not_a_rule(client, federal_register):
+    federal_register["notices"] = True
+    missing = request(client, "faa-2013-0259", ANA)
+    assert missing.status_code == 404
+    assert missing.json()["detail"] == (
+        "FAA-2013-0259 is on the Federal Register, but it has no proposed or final rule. "
+        "Its documents are notices, so there is nothing to build."
+    )
+    assert federal_register["has_documents"] == ["FAA-2013-0259"]
+    assert platform_api._get("request", "FAA-2013-0259") is None
 
 
 def test_old_rules_stay_listed_once_requested(client, monkeypatch, federal_register):

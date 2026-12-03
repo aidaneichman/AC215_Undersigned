@@ -154,6 +154,16 @@ def test_search_and_lookup(answer):
     assert fr.lookup("NOPE-2026-0001", TODAY) is None
 
 
+def test_has_documents_sees_notices_that_lookup_skips(answer):
+    answer["pages"] = [{"results": [doc("n", "Notice", "2026-05-27", docket="FAA-2013-0259", title="A meeting")]}]
+    assert fr.has_documents("FAA-2013-0259") is True
+    sent = answer["sent"][-1]
+    assert sent.get("conditions[docket_id]") == "FAA-2013-0259"
+    assert sent.get("conditions[type][]") is None  # notices are not rules or proposed rules
+    answer["pages"] = [{"results": []}]
+    assert fr.has_documents("NOPE-2026-0001") is False
+
+
 def test_errors_become_search_failed(answer):
     answer["pages"] = [{"_status": 503}]
     with pytest.raises(fr.SearchFailed):
