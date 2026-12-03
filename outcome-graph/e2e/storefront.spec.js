@@ -48,9 +48,10 @@ test("a search with no match offers a request by docket ID", async ({ page }) =>
 });
 
 test("a rule that is not built asks a signed-out visitor to sign in", async ({ page }) => {
-  await page.goto("/rules");
+  // The demo catalog is three ready rules. A rule that is not built shows up from the Federal Register.
+  await page.goto("/rules?q=perchlorate");
   await expect(page.locator("#loading")).toBeHidden();
-  await expect(page.locator("#more .sf-tile.summary").first().getByRole("button", { name: "Sign in to request" })).toBeVisible();
+  await expect(page.locator("#fr .sf-tile.fr").first().getByRole("button", { name: "Sign in to request" })).toBeVisible({ timeout: 20_000 });
 });
 
 test("clicking a ready rule's card opens its overview", async ({ page }) => {
