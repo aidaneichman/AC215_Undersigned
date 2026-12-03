@@ -226,7 +226,7 @@ def test_admin_walks_a_request_through_the_states(client):
         d = advance(client, "TST-2025-0001", action).json()
         states.append(d["requests"][0]["state"])
     assert states == ["collect", "split", "link", "ready"]
-    assert d["counts"] == {"waiting": 0, "running": 0, "ready": 1, "rejected": 0}
+    assert d["counts"] == {"waiting": 0, "running": 0, "ready": 1, "rejected": 0, "failed": 0}
     assert (
         advance(client, "TST-2025-0001", "reject").status_code == 400
     )  # a ready rule cannot be rejected
@@ -368,3 +368,69 @@ def test_requesting_a_rule_from_before_2019(client, monkeypatch, federal_registe
     r = request(client, "ED-2008-OCR-0001", ANA)
     assert r.status_code == 200 and r.json()["rule"]["status"] == "requested"
     assert "ED-2008-OCR-0001" in dockets(client.get("/api/catalog").json()["rules"])
+
+
+# ------------------------------------------------------------------ the pipeline's results on a request
+def test_record_pipeline_notes_and_moves_the_request(client):
+    request(client, "TST-2025-0001", ANA)
+    advance(client, "TST-2025-0001", "approve")
+    q = platform_api.record_pipeline("TST-2025-0001", "Downloaded the response document.")
+    assert (
+        q["state"] == "collect" and q["history"][-1]["note"] == "Downloaded the response document."
+    )
+    q = platform_api.record_pipeline("TST-2025-0001", "No final rule yet.", "failed")
+    assert q["state"] == "failed" and q["history"][-1]["by"] == "pipeline"
+    assert platform_api.record_pipeline("NOPE-0000", "x") is None
+
+
+def test_a_failed_request_frees_a_slot_and_can_be_reopened(client):
+    for d in ("TST-2025-0001", "TST-2026-0002", "TST-2021-0003"):
+        request(client, d, ANA)
+    platform_api.record_pipeline("TST-2025-0001", "Build failed.", "failed")
+    assert (
+        request(client, "TST-2020-0004", ANA).status_code == 200
+    )  # failed no longer counts as open
+    d = client.get("/api/admin/requests", headers=ADMIN).json()
+    assert d["counts"]["failed"] == 1 and d["labels"]["failed"] == "Couldn't build"
+    assert advance(client, "TST-2025-0001", "reopen").json()["counts"]["failed"] == 0
+
+
+def test_asking_again_for_a_failed_request_reopens_it(client):
+    request(client, "TST-2025-0001", ANA)
+    platform_api.record_pipeline("TST-2025-0001", "Build failed.", "failed")
+    assert request(client, "TST-2025-0001", ANA).status_code == 200
+    q = platform_api._get("request", "TST-2025-0001")
+    assert q["state"] == "waiting" and q["history"][-1]["state"] == "waiting" and q["history"][-1]["by"] == "Ana"
+    mine = client.get("/api/requests", headers=ANA).json()["requests"]
+    assert [r["state"] for r in mine] == ["waiting"]  # open again, so it holds a slot
+
+
+def test_reopening_a_failed_request_counts_against_the_cap(client):
+    for d in ("TST-2025-0001", "TST-2026-0002", "TST-2021-0003"):
+        request(client, d, ANA)
+    platform_api.record_pipeline("TST-2025-0001", "Build failed.", "failed")
+    assert request(client, "TST-2020-0004", ANA).status_code == 200  # three open again
+    assert request(client, "TST-2025-0001", ANA).status_code == 409
+    assert platform_api._get("request", "TST-2025-0001")["state"] == "failed"
+
+
+def test_requesting_follows_the_rule(client, monkeypatch):
+    followed = []
+    monkeypatch.setattr(
+        platform_api, "_follow", lambda u, docket: followed.append((u["name"], docket))
+    )
+    request(client, "TST-2025-0001", ANA)
+    assert followed == [("Ana", "TST-2025-0001")]
+
+
+def test_follow_only_for_signed_in_accounts_with_a_database(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        platform_api.db, "follow", lambda uid, docket, on: calls.append((uid, docket, on))
+    )
+    monkeypatch.setattr(platform_api.db, "enabled", lambda: False)
+    platform_api._follow({"id": "u1"}, "D-1")
+    monkeypatch.setattr(platform_api.db, "enabled", lambda: True)
+    platform_api._follow({"id": "dev:ana"}, "D-1")  # a dev identity has no users row to follow with
+    platform_api._follow({"id": "u1"}, "D-1")
+    assert calls == [("u1", "D-1", True)]

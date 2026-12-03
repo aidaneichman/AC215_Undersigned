@@ -42,9 +42,10 @@ router = APIRouter()
 HERE = Path(__file__).resolve().parent
 SEEDED = not db.enabled() and teams.DEV  # the demo team only exists in local dev without a database
 DEV_ADMINS = {n.strip().lower() for n in os.environ.get("DEV_ADMINS", "aidan").split(",") if n.strip()}
-PIPELINE = ["waiting", "collect", "split", "link", "ready"]  # a request's states, in order; plus "rejected"
+PIPELINE = ["waiting", "collect", "split", "link", "ready"]  # a request's states, in order; plus "rejected" and "failed"
 PIPE_LABEL = {"waiting": "Waiting for approval", "collect": "Collecting comments", "split": "Splitting into passages",
-              "link": "Linking passages to sections", "ready": "Ready", "rejected": "Rejected"}  # fmt: skip
+              "link": "Linking passages to sections", "ready": "Ready", "rejected": "Rejected",
+              "failed": "Couldn't build"}  # fmt: skip
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS platform_items (
@@ -922,8 +923,8 @@ def _request_admin(q: dict, rows: dict[str, dict]) -> dict:
             "demo": bool(q.get("demo")), "created_at": q.get("created_at"), "updated_at": q.get("updated_at")}  # fmt: skip
 
 
-MAX_OPEN_REQUESTS = 3  # per account: requests not yet ready or rejected
-CLOSED = ("ready", "rejected")  # a request in one of these states no longer counts as open
+MAX_OPEN_REQUESTS = 3  # per account: requests still waiting or running
+CLOSED = ("ready", "rejected", "failed")  # a request in one of these states no longer counts as open
 
 
 def _open_requests(u: dict) -> list[dict]:
@@ -941,7 +942,26 @@ def _holds_open(u: dict, q: dict) -> bool:
 def _check_open_requests(u: dict) -> None:
     if len(_open_requests(u)) >= MAX_OPEN_REQUESTS:
         raise HTTPException(409, f"You already have {MAX_OPEN_REQUESTS} open requests. You can ask for another "
-                                 "once one of them is ready or rejected.")  # fmt: skip
+                                 "once one of them is ready, rejected or stopped.")  # fmt: skip
+
+
+def _follow(u: dict, docket: str) -> None:
+    """Requesting a rule follows it, so the watcher's notifications (and email digest) reach the
+    requester when its status changes. Only signed-in accounts have a row to follow with."""
+    if db.enabled() and not str(u["id"]).startswith("dev:"):
+        db.follow(u["id"], docket, True)
+
+
+def record_pipeline(docket: str, note: str, state: str | None = None) -> dict | None:
+    """Add a pipeline note to a request's history, and move it to `state` if given. None when there is
+    no request for the docket."""
+    q = _get("request", docket)
+    if not q:
+        return None
+    s = state or q["state"]
+    hist = (q.get("history") or []) + [{"state": s, "at": _now(), "by": "pipeline", "note": note}]
+    return _put("request", docket, {"title": q.get("title"), "state": s, "requesters": q.get("requesters") or [],
+                                    "history": hist, "demo": q.get("demo")})  # fmt: skip
 
 
 def _list_from_federal_register(docket: str) -> dict:
@@ -981,10 +1001,11 @@ def request_rule(body: RequestIn, request: Request) -> dict:
         _check_open_requests(u)
     who = [w for w in q.get("requesters", []) if w["id"] != u["id"]]
     who.append({"id": u["id"], "name": u["name"], "org": (body.org or "").strip()[:80] or None, "why": (body.why or "").strip()[:400] or None, "at": _now()})
-    if q["state"] == "rejected":
+    if q["state"] in ("rejected", "failed"):  # asking again reopens it, and it takes a slot again (see _holds_open)
         q["state"] = "waiting"
         q.setdefault("history", []).append({"state": "waiting", "at": _now(), "by": u["name"]})
     _put("request", r["docket"], {"title": r["title"], "state": q["state"], "requesters": who, "history": q.get("history") or [], "demo": q.get("demo")})
+    _follow(u, r["docket"])
     return {"rule": _rule(r["docket"], u)}
 
 
@@ -1006,7 +1027,8 @@ def admin_requests(request: Request) -> dict:
     items.sort(key=lambda q: (PIPELINE.index(q["state"]) if q["state"] in PIPELINE else 9, q["created_at"] or ""))
     count = lambda *s: sum(1 for q in items if q["state"] in s)
     return {"requests": items, "pipeline": PIPELINE, "labels": PIPE_LABEL,
-            "counts": {"waiting": count("waiting"), "running": count("collect", "split", "link"), "ready": count("ready"), "rejected": count("rejected")},
+            "counts": {"waiting": count("waiting"), "running": count("collect", "split", "link"), "ready": count("ready"), "rejected": count("rejected"),
+                       "failed": count("failed")},
             "manual": SEEDED or not db.enabled()}  # fmt: skip
 
 
@@ -1027,7 +1049,7 @@ def admin_advance(docket: str, body: Advance, request: Request) -> dict:
         s = "rejected"
     elif body.action == "advance" and s in PIPELINE[1:-1]:
         s = PIPELINE[PIPELINE.index(s) + 1]
-    elif body.action == "reopen" and s == "rejected":
+    elif body.action == "reopen" and s in ("rejected", "failed"):
         s = "waiting"
     else:
         raise HTTPException(400, f"Can't {body.action} a request that is {PIPE_LABEL[q['state']].lower()}.")

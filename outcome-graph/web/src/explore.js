@@ -4,7 +4,7 @@ import { $, $$, boot, api, esc, fmt, demo, day, statusBadge, ruleWhen, pipeline,
 
 const st = { rows: [], fr: [], frSeq: 0, q: "", sort: "relevance", status: new URLSearchParams(location.search).get("status") || "all", stage: "", meta: null, w: null, timer: null };
 const PIPE = ["waiting", "collect", "split", "link", "ready"];
-const LABEL = { waiting: "Waiting for approval", collect: "Collecting comments", split: "Splitting into passages", link: "Linking passages to sections", ready: "Ready", rejected: "Rejected" };
+const LABEL = { waiting: "Waiting for approval", collect: "Collecting comments", split: "Splitting into passages", link: "Linking passages to sections", ready: "Ready", rejected: "Rejected", failed: "Couldn't build" };
 const TABS = [["sections", "Sections"], ["campaigns", "Campaigns"], ["outcomes", "Outcomes"], ["changes", "Changes"]];
 
 function card(r) {
