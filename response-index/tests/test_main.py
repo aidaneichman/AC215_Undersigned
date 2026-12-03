@@ -119,3 +119,30 @@ def test_a_verbatim_excerpt_is_found_in_its_letter(tmp_path, monkeypatch):
         "Commenter (0360) asks"
     )
     assert summary["entries_with_letter"] == 1 and summary["entries_located"] == 1
+
+
+def test_rule_pair_takes_the_final_rule_that_printed_the_most_sections(tmp_path):
+    rule_dir = tmp_path / "raw" / "federal_register" / GENERAL_DOCKET
+    rule_dir.mkdir(parents=True)
+    reg = "PART 63--AIR\n\n" + "".join(
+        f"Sec.  63.{n}  Title {n}.\n\n    (a) Text.\n" for n in range(1, 6)
+    )
+    docs = {
+        "p1": ("2022-01-01", "Proposed Rule", reg),
+        "p2": ("2023-01-01", "Proposed Rule", "No regulatory text in this notice."),
+        "f1": ("2024-01-01", "Rule", reg),  # the rule itself: five sections
+        "f2": (
+            "2024-06-01",
+            "Rule",
+            "PART 63--AIR\n\nSec.  63.3  Title 3.\n\n    (a) Text.\n",
+        ),  # a correction
+    }
+    for number, (date, kind, text) in docs.items():
+        (rule_dir / f"{number}.json").write_text(
+            json.dumps({"publication_date": date, "type": kind})
+        )
+        (rule_dir / f"{number}.txt").write_text(text)
+    proposed, final = m.rule_pair(GENERAL_DOCKET, tmp_path)
+    assert (proposed.stem, final.stem) == ("p1", "f1")
+    (rule_dir / "p1.txt").unlink()  # no proposal with regulatory text: no diff
+    assert m.rule_pair(GENERAL_DOCKET, tmp_path) is None

@@ -72,3 +72,36 @@ def test_alignment_ops_and_word_diff():
 
 def test_word_diff_marks():
     assert word_diff("a b c", "a x c") == "a [-b-] {+x+} c"
+
+
+AIR = """\
+The preamble cites Sec.  63.1543 in passing.
+PART 63--NATIONAL EMISSION STANDARDS FOR HAZARDOUS AIR POLLUTANTS FOR SOURCE CATEGORIES
+
+0
+3. Revise Sec.  63.1543 to read as follows:
+
+
+Sec.  63.1543  Standards for process fugitive emission sources.
+
+    (a) Each owner or operator must capture roofline emissions.
+
+Sec.  63.1543a  Standards for roofline vents.
+
+    (a) The combined limit is 2.3 pounds per hour.
+
+Sec.  63.15  Availability of information.
+
+    (a) Reports are available to the public.
+"""
+
+
+def test_any_cfr_part_and_letter_suffixed_sections():
+    found = sections(AIR)
+    assert list(found) == ["63.1543", "63.1543a", "63.15"]
+    assert found["63.1543a"] == (
+        "Standards for roofline vents.",
+        ["(a) The combined limit is 2.3 pounds per hour."],
+    )
+    # rows come out in section order: 63.15, then 63.1543, then 63.1543a
+    assert [r.section for r in diff(AIR, AIR)] == ["63.15", "63.1543", "63.1543a"]

@@ -36,7 +36,7 @@ import pandas as pd
 
 from locate import locate, normalize
 from parse import clean, parse, references
-from rule_diff import diff
+from rule_diff import diff, sections
 from split import split
 
 VERBATIM = 0.5  # share of 8-word chunks found for an excerpt to count as located
@@ -208,23 +208,24 @@ def summarize(docket, pdf, letters_path, data_dir, letters, codes, entries) -> d
 
 
 def rule_pair(docket: str, data_dir: Path) -> tuple[Path, Path] | None:
-    """The final rule and the last proposal before it that printed regulatory text."""
+    """The final rule, and the last proposal before it that printed regulatory text. The final rule
+    is the one that printed the most sections (latest on a tie): a docket's later rules are often
+    corrections or effective-date delays that print a few sections, or none. None when either is
+    missing: the map is then built without the diff."""
     rule_dir = data_dir / "raw" / "federal_register" / docket
     docs = []
     for meta_path in sorted(rule_dir.glob("*.json")):
         meta = json.loads(meta_path.read_text())
-        docs.append((meta["publication_date"], meta["type"], meta_path.with_suffix(".txt")))
-    finals = sorted(d for d in docs if d[1] == "Rule")
+        text = meta_path.with_suffix(".txt")
+        if text.exists():
+            n = len(sections(text.read_text(errors="replace")))
+            if n:
+                docs.append((meta["publication_date"], meta["type"], text, n))
+    finals = [d for d in docs if d[1] == "Rule"]
     if not finals:
         return None
-    final = finals[-1]
-    proposals = sorted(
-        d
-        for d in docs
-        if d[1] == "Proposed Rule"
-        and d[0] < final[0]
-        and "PART 14" in d[2].read_text(errors="replace")
-    )
+    final = max(finals, key=lambda d: (d[3], d[0]))
+    proposals = sorted(d for d in docs if d[1] == "Proposed Rule" and d[0] < final[0])
     return (proposals[-1][2], final[2]) if proposals else None
 
 
