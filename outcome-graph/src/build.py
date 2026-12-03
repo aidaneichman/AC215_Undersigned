@@ -4,6 +4,7 @@ Inputs (all under data/derived):
   responses/<docket>/codes.parquet      EPA's 138 topics and its summary response for each
   responses/<docket>/entries.parquet    every comment EPA quoted: organization, topic, excerpt, answer
   responses/<docket>/rule_diff.parquet  proposed vs final regulatory text, paragraph by paragraph
+                                        (optional: without it, sections have no title or changes)
   outcomes/<docket>/raw/<code>.json     asks and verdicts per topic (extract.py)
 
 Output: outcomes/<docket>/graph.json (what the page draws) and details.json (what a click opens).
@@ -22,6 +23,7 @@ Node kinds: chapter, topic, ask, section, org. Edges:
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import math
 import re
@@ -84,7 +86,33 @@ BLANK_TITLES = {
     "22.10": "Environmental justice analysis",
 }
 
-SECTION_RE = re.compile(r"§+\s*(14[12]\.\d+)")
+RULE_TEXT_FIELDS = ["section", "title", "op", "marker", "proposed", "final", "similarity", "diff"]
+
+
+def section_pattern(parts: set[str]) -> str:
+    """A CFR section number in one of the rule's parts: the parts its diff covers (141 and 142 for
+    the drinking water rules), or any part when there is no diff. "60.5397a" keeps its letter;
+    "141.84and" is read as 141.84."""
+    part = "|".join(sorted(parts)) if parts else r"\d{1,4}"
+    return rf"(?:{part})\.\d+(?:[a-z](?![a-z]))?"
+
+
+def rule_meta(docket: str) -> dict:
+    """Title and dates for a rule build.py has no entry for, from its Federal Register documents."""
+    docs = []
+    for p in sorted((ROOT / "data/raw/federal_register" / docket).glob("*.json")):
+        d = json.loads(p.read_text())
+        docs.append((d.get("publication_date") or "", d.get("type"), d.get("title") or ""))
+    finals = sorted(d for d in docs if d[1] == "Rule")
+    proposals = sorted(d for d in docs if d[1] == "Proposed Rule")
+    month = lambda day: dt.date.fromisoformat(day).strftime("%b %Y") if day else None
+    return {
+        "title": finals[-1][2] if finals else (proposals[-1][2] if proposals else docket),
+        "short": docket,
+        "proposed": month(proposals[-1][0]) if proposals else None,
+        "final": month(finals[-1][0]) if finals else None,
+        "chapters": {},
+    }
 
 STAKEHOLDERS = [  # first match wins; order matters
     ("federal", (r"senator|congress|representative\b|u\.s\. small business|advisory committee|"
@@ -254,10 +282,22 @@ def main() -> None:
     args = ap.parse_args()
     D = ROOT / f"data/derived/responses/{args.docket}"
     O = ROOT / f"data/derived/outcomes/{args.docket}"
+    O.mkdir(parents=True, exist_ok=True)  # extract.py makes it; a build with no asks yet does not
 
     codes = pd.read_parquet(D / "codes.parquet")
     entries = pd.read_parquet(D / "entries.parquet")
-    diff = pd.read_parquet(D / "rule_diff.parquet")
+    diff_path = D / "rule_diff.parquet"  # no diff when the proposed or final text was not printed
+    diff = pd.DataFrame(columns=RULE_TEXT_FIELDS)
+    if diff_path.exists():
+        diff = pd.read_parquet(diff_path)
+    sec_re = section_pattern({str(s).split(".")[0] for s in diff["section"]})
+    if "comment_start" in entries.columns:
+        # A layout read by response-index's splitter: no summary per topic, so EPA's replies in it
+        # stand in for one (as extract.py reads them).
+        for i, r in codes.iterrows():
+            if not (r["summary_response"] or "").strip():
+                replies = entries.loc[entries["code"] == r["code"], "response"].dropna()
+                codes.at[i, "summary_response"] = "\n\n".join(dict.fromkeys(replies))[:40000]
     entries["organization"] = entries["organization"].fillna("Unknown").str.strip()
 
     nodes: dict[str, dict] = {}
@@ -302,9 +342,14 @@ def main() -> None:
 
     # ---- chapters and topics
     n_by_code = entries.groupby("code").size().to_dict()
-    meta = DOCKETS.get(args.docket, {"title": args.docket, "short": args.docket, "chapters": {}})
+    meta = DOCKETS.get(args.docket) or rule_meta(args.docket)
     used = {chapter_of(c) for c in codes["code"]}
-    for ch, name in meta["chapters"].items():
+    chapters = meta["chapters"]
+    if not chapters:  # no hand-written names: the topic heading with that number, if there is one
+        heading = {c: t for c, t in zip(codes["code"], codes["title"]) if t}
+        order = sorted(used, key=lambda c: int(c) if c.isdigit() else -1)
+        chapters = {ch: heading.get(ch) or f"Chapter {ch}" for ch in order}
+    for ch, name in chapters.items():
         if ch not in used:
             continue
         nodes[f"ch:{ch}"] = {"id": f"ch:{ch}", "kind": "chapter", "label": name, "chapter": ch}
@@ -318,7 +363,7 @@ def main() -> None:
         }  # fmt: skip
         details[tid] = {"summary": r.summary_response}
         edge(tid, f"ch:{ch}", "in_chapter")
-        for sec, n in Counter(SECTION_RE.findall(r.summary_response or "")).items():
+        for sec, n in Counter(re.findall(rf"§+\s*({sec_re})", r.summary_response or "")).items():
             edge(tid, section_node(sec), "cites", n)
 
     # ---- asks and verdicts
@@ -342,7 +387,7 @@ def main() -> None:
             edge(aid, f"topic:{d['code']}", "asked_in")
             for sec in a.get("sections") or []:
                 sec = str(sec).replace("§", "").strip()
-                if re.fullmatch(r"14[12]\.\d+", sec):
+                if re.fullmatch(sec_re, sec):
                     edge(aid, section_node(sec), "about")
 
     # ---- organizations

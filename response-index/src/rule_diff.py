@@ -1,7 +1,7 @@
 """What changed in the regulatory text between the proposed and the final rule.
 
-Federal Register text puts the amended regulation after "PART 141--...", one "Sec.  141.84  Title."
-heading per section, each paragraph on a line indented four spaces. Between sections sit
+Federal Register text puts the amended regulation after "PART 141--..." (any CFR part: "PART 63--"),
+one "Sec.  141.84  Title." heading per section, each paragraph on a line indented four spaces. Between sections sit
 amendatory instructions ("0", "8. Revise Sec.  141.84 to read as follows:") and "* * * * *" for
 text left as it was; neither is regulation text, so both are dropped.
 
@@ -17,8 +17,9 @@ import difflib
 import re
 from dataclasses import dataclass
 
-PART = re.compile(r"^PART 14\d--", re.MULTILINE)
-SECTION = re.compile(r"^Sec\.\s+(\d{3}\.\d+)\s{2,}(\S.*)$")  # a reference has one space
+PART = re.compile(r"^PART \d{1,4}--", re.MULTILINE)  # "PART 141--", "PART 63--", any CFR part
+# "Sec.  141.84  Title." or "Sec.  60.5397a  Title."; a reference to a section has one space
+SECTION = re.compile(r"^Sec\.\s+(\d{1,4}\.\d+[a-z]*)\s{2,}(\S.*)$")
 PAGE = re.compile(r"^\[\[Page \d+\]\]$")
 INSTRUCTION = re.compile(r"^\d+\.\s+(Amend|Revise|Add|Remove|Redesignate)\b")
 TAG = re.compile(r"</?(?:html|head|title|body|pre|a)\b[^>]*>")  # not "< 0.015 mg/L"
@@ -151,10 +152,17 @@ def align(section: str, title: str, old: list[str], new: list[str]) -> list[Chan
     return rows
 
 
+def section_key(section: str) -> tuple[int, int, str]:
+    """Sort "60.5397a" after "60.5397" and "141.84" before "141.85"."""
+    part, rest = section.split(".", 1)
+    number = re.match(r"\d+", rest).group()
+    return int(part), int(number), rest[len(number) :]
+
+
 def diff(proposed_raw: str, final_raw: str) -> list[Change]:
     old, new = sections(proposed_raw), sections(final_raw)
     rows: list[Change] = []
-    for sec in sorted(set(old) | set(new), key=lambda s: tuple(int(x) for x in s.split("."))):
+    for sec in sorted(set(old) | set(new), key=section_key):
         title = (new.get(sec) or old.get(sec))[0]
         rows += align(sec, title, old.get(sec, ("", []))[1], new.get(sec, ("", []))[1])
     return rows

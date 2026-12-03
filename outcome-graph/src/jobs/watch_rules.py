@@ -184,12 +184,14 @@ def _build(docket: str) -> str:
         ["uv", "run", "--project", "outcome-graph", "python", "outcome-graph/src/assign.py", "--docket", docket, "--budget", "22"],
         ["uv", "run", "--project", "outcome-graph", "python", "outcome-graph/src/build.py", "--docket", docket],
     ]  # fmt: skip
-    db.q("UPDATE rules SET status = 'processing', updated_at = now() WHERE docket = %s", docket)
+    if db.enabled():  # a run on a laptop without the database just builds
+        db.q("UPDATE rules SET status = 'processing', updated_at = now() WHERE docket = %s", docket)
     for cmd in steps:
         env = {"DOCKET_IDS": docket, "DATA_DIR": str(ROOT / "data")}
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env={**os.environ, **env}, check=False)
         if r.returncode:
-            db.q("UPDATE rules SET status = 'failed', error = %s WHERE docket = %s", r.stderr[-1500:], docket)
+            if db.enabled():
+                db.q("UPDATE rules SET status = 'failed', error = %s WHERE docket = %s", r.stderr[-1500:], docket)
             return f"{docket}: failed at {cmd[-3] if len(cmd) > 3 else cmd}"
     return f"{docket}: built"
 

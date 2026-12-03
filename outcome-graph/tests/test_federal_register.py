@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 
 import httpx
 import pytest
@@ -157,3 +158,31 @@ def test_errors_become_search_failed(answer):
     answer["pages"] = [{"_status": 503}]
     with pytest.raises(fr.SearchFailed):
         fr.search("lead")
+
+
+def test_save_rule_texts_writes_text_and_fields_once(tmp_path, monkeypatch):
+    sent = []
+    listing = {"results": [
+        {"document_number": "2023-0001", "type": "Proposed Rule", "publication_date": "2023-02-01",
+         "title": "Copper smelting: proposed", "raw_text_url": "https://fr.test/p.txt"},
+        {"document_number": "2024-0002", "type": "Rule", "publication_date": "2024-05-01",
+         "title": "Copper smelting: final", "raw_text_url": "https://fr.test/f.txt"},
+    ]}  # fmt: skip
+    texts = {"/p.txt": "PART 63--AIR (proposed)", "/f.txt": "PART 63--AIR (final)"}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request.url)
+        if request.url.host == "fr.test":
+            return httpx.Response(200, text=texts[request.url.path])
+        return httpx.Response(200, json=listing)
+
+    monkeypatch.setattr(fr, "_client", lambda: httpx.Client(transport=httpx.MockTransport(handler)))
+    assert fr.save_rule_texts("EPA-HQ-OAR-2020-0430", tmp_path) == ["2023-0001", "2024-0002"]
+    folder = tmp_path / "EPA-HQ-OAR-2020-0430"
+    assert (folder / "2024-0002.txt").read_text() == "PART 63--AIR (final)"
+    meta = json.loads((folder / "2023-0001.json").read_text())
+    assert meta["type"] == "Proposed Rule" and meta["publication_date"] == "2023-02-01"
+    assert sent[0].params.get("conditions[docket_id]") == "EPA-HQ-OAR-2020-0430"
+    assert sent[0].params.get_list("conditions[type][]") == ["RULE", "PRORULE"]
+    fr.save_rule_texts("EPA-HQ-OAR-2020-0430", tmp_path)  # again: the listing only, no texts
+    assert len(sent) == 4 and sum(u.host == "fr.test" for u in sent) == 2

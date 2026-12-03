@@ -72,6 +72,16 @@ def run(docket: str, raw_dir: Path, build: bool, find_only: bool) -> dict:
         out = {"result": "error", "note": str(e)}
     if find_only:
         return out
+    if out["result"] in ("downloaded", "already_on_disk"):
+        # The proposed and final rule texts, for the proposed-vs-final diff. Without them the map is
+        # still built, just without what changed in each section.
+        try:
+            n = len(federal_register.save_rule_texts(docket, raw_dir / "federal_register"))
+            out["note"] += f" Rule texts: {n} Federal Register documents on disk."
+        except federal_register.SearchFailed as e:
+            out["note"] += (
+                f" Rule texts not fetched ({e}); the map will have no proposed-vs-final diff."
+            )
     built = None
     if build and out["result"] in ("downloaded", "already_on_disk"):
         done = watch_rules._build(docket)  # the watcher's pipeline runner, with its spend caps
