@@ -19,11 +19,12 @@ Run it with Docker, no keys needed:
 ```bash
 git clone https://github.com/aidaneichman/AC215_Undersigned.git
 cd AC215_Undersigned
+git checkout milestone4
 touch .env
 docker compose up -d --build oversight-db oversight-auth oversight
 ```
 
-Open http://localhost:8080. The three finished rules come with the repository. To sign in, use any email and password: it is a local stand-in for Google sign-in. Iris and the comment coach need `ANTHROPIC_API_KEY` in `.env`, and everything else works without it. Stop it with `docker compose down`.
+Open http://localhost:8080. The three finished rules come with the repository. Sign in with the Google button. It opens the local Auth emulator, a stand-in for Google: add an account with any name and email, then sign in. Iris and the comment coach need `ANTHROPIC_API_KEY` in `.env`, and everything else works without it. Stop it with `docker compose down`.
 
 | Read this | For |
 |---|---|
