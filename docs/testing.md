@@ -29,8 +29,8 @@ Each Python container has a `tests/` folder next to its `src/`. They run offline
 | Container | Tests | What they pin |
 |---|---|---|
 | `data-collector` | 18 | the Regulations.gov client with a stubbed API: paging, checkpoints, attachment downloads |
-| `data-processor` | 61 | one record per letter, PDF text and OCR, tokenization, attachment selection, pointer regressions |
-| `campaign-builder` | 56 | exact-match and MinHash grouping, containment for personalized letters, the B-cubed scorer on hand-worked examples, the saved pipeline contract |
+| `data-processor` | 72 | one record per letter, PDF text and OCR, tokenization, attachment selection, pointer regressions, EPA's campaign plan for a whole docket |
+| `campaign-builder` | 78 | exact-match and MinHash grouping, containment for personalized letters, letters reworded by a model and the meaning pass that finds them, the B-cubed scorer on hand-worked examples, the saved pipeline contract |
 | `passage-stage` | 53 | the citation reader (three families, lists, what it must not match), sentence splitting, glyph repair, the stage end to end |
 | `rule-passages` | 100 | Federal Register collection, chunking that never crosses a section, the ChromaDB store, BM25 and dense retrieval, merged ranking, the eval scorer, config |
 | `response-index` | 23 | parsing the response-to-comments layout, aligning proposed and final rule text, the stage end to end |
@@ -73,21 +73,21 @@ The stack for this comes up from a clean clone with no `.env` and no secrets: `d
 
 ### System tests: a real browser on the real application
 
-Playwright, in `outcome-graph/e2e/`, runs 10 tests. It drives Chromium against the Oversight compose stack: Postgres, the Auth emulator, and the page on port 8080. The `oversight-e2e` job runs `npx playwright test` and uploads the HTML report as `playwright-report`. A failed test keeps a screenshot and a trace in that report. These tests do not start the Chroma stack on ports 3000 and 8000. The two `curl` checks above are still what CI does for that older page.
+Playwright, in `outcome-graph/e2e/`, runs 12 tests. It drives Chromium against the Oversight compose stack: Postgres, the Auth emulator, and the page on port 8080. The `oversight-e2e` job runs `npx playwright test` and uploads the HTML report as `playwright-report`. A failed test keeps a screenshot and a trace in that report. These tests do not start the Chroma stack on ports 3000 and 8000. The two `curl` checks above are still what CI does for that older page.
 
 | Spec | What it covers |
 |---|---|
 | `map.spec.js` | On `/rule/LCRI`, a search for "wide-mouth" opens that topic and the Inspect panel lists its asks. |
 | `coach.spec.js` | The coach tab is removed when the stack has no model key. |
 | `team.spec.js` | One account creates a team and invites a second person, and both names show on the member list. |
-| `storefront.spec.js` | The home page lists the ready rules. A search opens the best match. A section lists the passages that cite it. Iris opens and closes. A search with no match offers a request by docket ID. The requests page asks a signed-out visitor to sign in. |
+| `storefront.spec.js` | The home page lists the ready rules. A search opens the best match. A ready rule's card opens its overview. A section lists the passages that cite it. Iris opens and closes. A search with no match offers a request by docket ID. Requesting a rule that is not built asks a signed-out visitor to sign in. The requests page asks a signed-out visitor to sign in. |
 | `tour.spec.js` | `?tour=1` starts the map tour, Next advances it, and Escape closes it. |
 
 A real answer from Iris is not tested in CI, because it costs money and changes every time. The backend tests check everything around it with a fake model.
 
 ## Coverage
 
-`--cov` is configured per container in `pyproject.toml` (`[tool.coverage.run] source = ["src"]`). CI writes `coverage.xml` for each container and uploads it as an artifact named `coverage-<container>`. `[tool.coverage.report] fail_under` fails the job below 50% for `api-service` and below 75% for `outcome-graph`; the other containers report without failing. As of 17 Nov 2026, `api-service` is at 94% (309 statements, 18 missed). On 3 Dec 2026, Oversight's backend (`outcome-graph`) is at 82% (4,646 statements, 815 missed), and the ten Python containers together are at 78% (9,827 statements, 2,129 missed). The lowest is `linker-train` at 13%, because most of it only runs inside a training job. The Oversight number leaves out `src/jobs/`, the scheduled jobs, which need the network and a database. The least covered files are the ones that build the data: `extract.py`, `assign.py` and `build.py`.
+`--cov` is configured per container in `pyproject.toml` (`[tool.coverage.run] source = ["src"]`). CI writes `coverage.xml` for each container and uploads it as an artifact named `coverage-<container>`. `[tool.coverage.report] fail_under` fails the job below 50% for `api-service` and below 75% for `outcome-graph`; the other containers report without failing. As of 17 Nov 2026, `api-service` is at 94% (309 statements, 18 missed). On 3 Dec 2026, Oversight's backend (`outcome-graph`) is at 82% (4,646 statements, 815 missed), and the ten Python containers together are at 78% (10,165 statements, 2,238 missed). The lowest is `linker-train` at 13%, because most of it only runs inside a training job. The Oversight number leaves out `src/jobs/`, the scheduled jobs, which need the network and a database. The least covered files are the ones that build the data: `extract.py`, `assign.py` and `build.py`.
 
 ## Before you commit
 
