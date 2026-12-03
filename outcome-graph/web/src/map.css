@@ -1,0 +1,45 @@
+/* The map page: one canvas, a thin header over it, one bar under it, one small floating panel. */
+body.mapbody { margin: 0; overflow: hidden; background: #080a11; height: 100vh; }
+#map { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; cursor: grab; }
+.mapbody #top { position: fixed; top: 0; left: 0; right: 0; z-index: 20; max-width: none; padding: 16px 24px; pointer-events: none;
+  background: linear-gradient(#080a11 30%, rgba(8,10,17,0)); }
+.mapbody #top > * { pointer-events: auto; }
+.mapbody #top .kbtn, .mapbody #top .bell-slot { display: none; }
+.mapbody #top .site-right { margin-left: auto; }
+
+.mp-bar { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); width: min(560px, calc(100vw - 32px)); z-index: 25; }
+.mp-bar label { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; border-radius: 14px; color: #8a96ad;
+  background: rgba(15,19,30,0.96); border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 10px 34px rgba(0,0,0,0.5); }
+.mp-bar label:focus-within { border-color: rgba(143,182,255,0.6); }
+.mp-bar input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #e7ebf3; font: 500 15px Inter, system-ui, sans-serif; }
+.mp-bar input::placeholder { color: #6f7a90; }
+.mp-hits { position: absolute; left: 0; right: 0; bottom: 56px; padding: 6px; border-radius: 12px; background: rgba(15,19,30,0.98);
+  border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 10px 34px rgba(0,0,0,0.5); }
+.mp-hits button { display: flex; justify-content: space-between; gap: 14px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px;
+  background: none; color: #c9d1e0; font: 500 13.5px Inter, system-ui, sans-serif; text-align: left; cursor: pointer; }
+.mp-hits button.on, .mp-hits button:hover { background: rgba(143,182,255,0.1); color: #fff; }
+.mp-hits em { font-style: normal; font-size: 11.5px; color: #6f7a90; white-space: nowrap; }
+
+.mp-panel { position: fixed; left: 0; top: 0; z-index: 22; width: 292px; padding: 14px 16px 14px; border-radius: 12px;
+  background: rgba(15,19,30,0.97); border: 1px solid rgba(255,255,255,0.13); box-shadow: 0 12px 36px rgba(0,0,0,0.55); color: #c9d1e0; }
+.mp-panel h2 { margin: 0 22px 6px 0; font: 650 14.5px/1.35 Inter, system-ui, sans-serif; color: #f1f4f9; letter-spacing: -0.005em; }
+.mp-panel p { margin: 0 0 3px; font: 400 13px/1.45 Inter, system-ui, sans-serif; color: #9aa6bd; }
+.mp-panel .mp-k { font: 600 11.5px Inter, system-ui, sans-serif; color: #9fdfe8; margin: 0 22px 8px 0; }
+.mp-panel .mp-quote { color: #d5dbe7; font-size: 13px; line-height: 1.5; }
+.mp-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
+.mp-btn { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.14);
+  background: rgba(255,255,255,0.03); color: #e7ebf3; font: 600 12.5px Inter, system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+.mp-btn:hover { border-color: rgba(143,182,255,0.6); }
+.mp-btn.primary { background: #3d7bff; border-color: #3d7bff; color: #fff; }
+.mp-x { position: absolute; right: 8px; top: 7px; width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: #6f7a90; font-size: 17px; line-height: 1; cursor: pointer; }
+.mp-x:hover { color: #fff; background: rgba(255,255,255,0.06); }
+.mp-demo { display: inline-block; padding: 0 4px; border: 1px dashed #47526a; border-radius: 4px; color: #6f7a90; font: 500 9.5px/14px "JetBrains Mono", monospace; text-transform: uppercase; letter-spacing: 0.04em; vertical-align: 1px; }
+
+.mp-tip { position: fixed; left: 0; top: 0; z-index: 30; max-width: 320px; padding: 5px 9px; border-radius: 7px; pointer-events: none;
+  background: rgba(20,25,38,0.97); border: 1px solid rgba(255,255,255,0.12); color: #e7ebf3; font: 500 12px/1.35 Inter, system-ui, sans-serif; }
+.mp-legend { position: fixed; left: 24px; bottom: 34px; z-index: 21; display: flex; flex-direction: column; gap: 5px; font: 500 11.5px Inter, system-ui, sans-serif; color: #8a96ad; }
+.mp-legend i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; }
+.mp-home { position: fixed; right: 24px; bottom: 32px; z-index: 21; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px;
+  background: rgba(15,19,30,0.96); border: 1px solid rgba(255,255,255,0.12); color: #9aa6bd; cursor: pointer; }
+.mp-home:hover { color: #fff; border-color: rgba(143,182,255,0.6); }
+@media (max-width: 640px) { .mp-legend { display: none; } .mp-panel { width: min(292px, calc(100vw - 24px)); } }

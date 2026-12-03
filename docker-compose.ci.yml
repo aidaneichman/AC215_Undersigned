@@ -1,0 +1,20 @@
+# docker compose -f docker-compose.yml -f docker-compose.ci.yml up ...
+# Only what the integration test needs: ChromaDB, rule-passages to fill it, the API, the frontend.
+# No secrets mount, no .env. The rule text is a committed copy (rule-passages/tests/fixtures).
+services:
+  rule-passages:
+    volumes: !override
+      - ./data:/app/data
+    environment:
+      RULE_DOCKETS: EPA-HQ-OW-2022-0801
+      RULE_OFFLINE: "1"   # CI copies the committed rule text into ./data first; no live fetch
+      CHROMA_HOST: chromadb
+      CHROMA_PORT: 8000
+  api-service:
+    volumes: !override
+      - ./data/derived/passages:/app/data/derived/passages:ro
+    depends_on: !override
+      chromadb:
+        condition: service_started
+      rule-passages:
+        condition: service_completed_successfully

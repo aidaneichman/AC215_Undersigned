@@ -63,9 +63,15 @@ def main() -> None:
     index = read_jsonl(raw / "comments_index.jsonl")
     details_dir = raw / "details"
     detail_files = sorted(details_dir.glob("*.json"))
-    ckpt = json.loads((raw / "index_checkpoint.json").read_text()) if (raw / "index_checkpoint.json").exists() else {}
+    ckpt = (
+        json.loads((raw / "index_checkpoint.json").read_text())
+        if (raw / "index_checkpoint.json").exists()
+        else {}
+    )
     manifest = read_jsonl(raw / "attachments_manifest.jsonl")
-    run_manifest = json.loads((raw / "manifest.json").read_text()) if (raw / "manifest.json").exists() else {}
+    run_manifest = (
+        json.loads((raw / "manifest.json").read_text()) if (raw / "manifest.json").exists() else {}
+    )
 
     # ---- non-canonical detail files (a mirror pull stores some records twice as "<id>(1).json")
     canonical = re.compile(rf"^{re.escape(a.docket)}-\d+\.json$")
@@ -107,7 +113,10 @@ def main() -> None:
         else:
             missing_on_disk.append(row["path"])
     docs_without_file = [
-        (cid, aid) for cid, aids in expected_docs.items() for aid in aids if aid not in have_docs.get(cid, set())
+        (cid, aid)
+        for cid, aids in expected_docs.items()
+        for aid in aids
+        if aid not in have_docs.get(cid, set())
     ]
     failed = run_manifest.get("attachments_failed", [])
 
@@ -151,7 +160,9 @@ def main() -> None:
     )
     L.append(f"| of which byte-identical to their canonical twin | {odd_dupes} |")
     L.append(f"| index checkpoint | `{json.dumps(ckpt)}` |")
-    L.append(f"| campaign records (duplicateComments > 1) | {sum(1 for c in copies.values() if c > 1)} |")
+    L.append(
+        f"| campaign records (duplicateComments > 1) | {sum(1 for c in copies.values() if c > 1)} |"
+    )
     L.append(f"| comments represented (sum of duplicateComments) | {sum(copies.values()):,} |\n")
     L.append("## Attachments\n")
     L.append("| check | value |\n| --- | --- |")
@@ -169,7 +180,9 @@ def main() -> None:
     L.append("Files by format: " + ", ".join(f"{k} {v}" for k, v in formats.most_common()) + "\n")
     if duplicate_listings:
         L.append(
-            "Duplicate listings (downloaded once each): " + ", ".join(f"{c}/{f}" for c, f in duplicate_listings) + "\n"
+            "Duplicate listings (downloaded once each): "
+            + ", ".join(f"{c}/{f}" for c, f in duplicate_listings)
+            + "\n"
         )
     if odd_names:
         L.append("<details><summary>Non-canonical detail file names</summary>\n")
@@ -191,14 +204,20 @@ def main() -> None:
             f"A PDF counts as a scan when its first pages average under {SCAN_CHARS_PER_PAGE} extractable characters per page. "
             f"{len(scans)} of {sum(formats.values()) - len(unreadable)} PDFs qualify; {len(unreadable)} could not be opened.\n"
         )
-        L.append(f"**Campaign records that are scans ({len(campaign_scans)})**, the ones that matter for grouping:\n")
-        L.append("| comment | copies | pages | chars/page | size | path |\n| --- | --- | --- | --- | --- | --- |")
+        L.append(
+            f"**Campaign records that are scans ({len(campaign_scans)})**, the ones that matter for grouping:\n"
+        )
+        L.append(
+            "| comment | copies | pages | chars/page | size | path |\n| --- | --- | --- | --- | --- | --- |"
+        )
         L += [
             f"| {s['comment_id']} | {s['copies']:,} | {s['pages']} | {s['chars_per_page']} | {s['size']} | `{s['path']}` |"
             for s in campaign_scans
         ]
         L.append("")
-        L.append(f"Individual-comment scans: {len(scans) - len(campaign_scans)} (list in `{out.stem}-scans.jsonl`).\n")
+        L.append(
+            f"Individual-comment scans: {len(scans) - len(campaign_scans)} (list in `{out.stem}-scans.jsonl`).\n"
+        )
         if unreadable:
             L.append("<details><summary>PDFs that could not be opened</summary>\n")
             L += [f"- {p}" for p in unreadable]
@@ -213,8 +232,7 @@ def main() -> None:
     out.write_text("\n".join(L))
     scans_path = out.with_name(f"{out.stem}-scans.jsonl")  # e.g. attachments-audit-cpp-scans.jsonl
     with open(scans_path, "w") as f:
-        for s in scans:
-            f.write(json.dumps(s) + "\n")
+        f.writelines(json.dumps(s) + "\n" for s in scans)
     print("\n".join(L[:30]))
     print(f"\nwrote {out}")
 

@@ -1,0 +1,4 @@
+.soon { max-width: 620px; padding: 64px 32px; }
+.soon h1 { margin: 0 0 8px; font-size: 20px; font-weight: 600; }
+.soon p { margin: 0 0 10px; line-height: 1.55; }
+.soon-links { display: flex; gap: 8px; margin-top: 16px; }

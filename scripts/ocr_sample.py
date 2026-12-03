@@ -167,7 +167,9 @@ def main() -> None:
     print(f"file:            {pdf}")
     print(f"page:            {a.page} of {len(convert_from_path(str(pdf), dpi=20))}")
     print(f"words:           {len(words)}")
-    print(f"common-word share: {common / max(1, len(words)):.0%}  (typical clean English text: 40-60%)")
+    print(
+        f"common-word share: {common / max(1, len(words)):.0%}  (typical clean English text: 40-60%)"
+    )
     print(f"letters share:   {alpha_ratio:.0%} of non-space characters (low means symbol noise)")
     print(f"image:           {png}")
     print(f"text:            {txt}")

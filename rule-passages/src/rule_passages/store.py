@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
 from collections.abc import Iterator
 from dataclasses import asdict
 
@@ -24,6 +25,10 @@ log = logging.getLogger("rule-passages")
 
 
 def connect(host: str, port: int) -> chromadb.ClientAPI:
+    """The ChromaDB server, or with CHROMA_PATH set, a collection stored in that folder. Cloud Run
+    serves the API from an image with the index inside it, so it needs no database server."""
+    if path := os.environ.get("CHROMA_PATH"):
+        return chromadb.PersistentClient(path=path)
     return chromadb.HttpClient(host=host, port=port)
 
 

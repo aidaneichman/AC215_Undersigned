@@ -163,16 +163,19 @@ class Client:
 
 # --------------------------------------------------------------------------- helpers
 
+
 def read_jsonl(path: Path) -> list[dict]:
     if not path.exists():
         return []
     with open(path) as f:
         return [json.loads(line) for line in f if line.strip()]
 
+
 def append_jsonl(path: Path, rows: list[dict]) -> None:
     with open(path, "a") as f:
         for row in rows:
             f.write(json.dumps(row) + "\n")
+
 
 def parse_shard(text: str | None) -> tuple[int, int]:
     """'k/n' -> (k, n), 1 <= k <= n. Missing or empty means (1, 1)."""
@@ -183,15 +186,18 @@ def parse_shard(text: str | None) -> tuple[int, int]:
         raise ValueError(f"bad SHARD {text!r}: need 1 <= k <= n")
     return k, n
 
+
 def in_shard(i: int, shard: tuple[int, int]) -> bool:
     k, n = shard
     return i % n == (k - 1)
+
 
 def safe_name(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "_", name)[:150] or "file"
 
 
 # --------------------------------------------------------------------------- stage 1
+
 
 def build_index(client: Client, docket: str, out: Path, max_records: int | None) -> int:
     """List every comment on the docket, walking lastModifiedDate windows past the 5,000 cap.
@@ -272,6 +278,7 @@ def build_index(client: Client, docket: str, out: Path, max_records: int | None)
         window_start = _to_filter_date(last_date)
         ckpt_path.write_text(json.dumps({"window_start": window_start, "total_reported": total}))
 
+
 def _checkpoint_satisfies(ckpt: dict, n_indexed: int, max_records: int | None) -> bool:
     """A complete checkpoint stands unless it was truncated by a cap the current run doesn't have.
 
@@ -281,6 +288,7 @@ def _checkpoint_satisfies(ckpt: dict, n_indexed: int, max_records: int | None) -
     if not ckpt.get("truncated"):
         return True
     return bool(max_records) and n_indexed >= max_records
+
 
 def _finish_index(docket: str, ckpt_path: Path, n_indexed: int, total: int | None) -> int:
     """Mark the index complete only if it holds every comment the API reported (#27)."""
@@ -295,6 +303,7 @@ def _finish_index(docket: str, ckpt_path: Path, n_indexed: int, total: int | Non
     ckpt_path.write_text(json.dumps({"complete": True, "total_reported": total}))
     log.info("[%s] index complete, %d comments (API reports %s)", docket, n_indexed, total)
     return n_indexed
+
 
 def _trim_index(index_path: Path, max_records: int) -> int:
     """Keep the first max_records index lines, so a smoke test fetches that many details."""
@@ -317,6 +326,7 @@ def _to_filter_date(iso: str, back_off_seconds: int = 60) -> str:
 
 
 # --------------------------------------------------------------------------- stage 2
+
 
 def read_record_ids(path: Path) -> list[str]:
     """Comment ids from a list file: one per line, blank lines and # comments ignored."""
@@ -409,6 +419,7 @@ def fetch_details(
 
 # --------------------------------------------------------------------------- stage 3
 
+
 def fetch_attachments(
     client: Client,
     docket: str,
@@ -467,6 +478,7 @@ def fetch_attachments(
 
 
 # --------------------------------------------------------------------------- main
+
 
 def collect_docket(
     client: Client,

@@ -19,7 +19,7 @@ import os
 import re
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -28,8 +28,14 @@ TOKEN = os.environ.get("GITHUB_TOKEN", "")
 ROOT = Path(__file__).resolve().parent.parent
 OUT = Path(os.environ.get("OUT_DIR", ROOT / "site"))
 ET = ZoneInfo("America/New_York")
-LANES = [("Livia", "collector, data, DVC"), ("Andrew", "processing"), ("Aadil", "grouping, evaluation"),
-         ("Aidan", "rule retrieval, compose"), ("Rishi", "API, frontend"), ("Everyone", "")]
+LANES = [
+    ("Livia", "collector, data, DVC"),
+    ("Andrew", "processing"),
+    ("Aadil", "grouping, evaluation"),
+    ("Aidan", "rule retrieval, compose"),
+    ("Rishi", "API, frontend"),
+    ("Everyone", ""),
+]
 STATUS_NAME = {"d": "done", "r": "in review", "s": "started", "n": "not started"}
 
 
@@ -62,7 +68,12 @@ def paged(path: str, params: dict, limit: int = 300) -> list[dict]:
 def references(pr: dict, number: int) -> bool:
     text = f"{pr.get('title', '')} {pr.get('body') or ''}"
     text = re.sub(r"`[^`]*`", "", text)  # examples in code spans are not references
-    return bool(re.search(rf"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?|part of)\s+#{number}\b", text))
+    return bool(
+        re.search(
+            rf"(?i)\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?|part of)\s+#{number}\b",
+            text,
+        )
+    )
 
 
 def ticket_status(issue: dict, open_prs: list[dict]) -> tuple[str, str]:
@@ -112,21 +123,51 @@ def collect(plan: dict) -> dict:
         if not m:
             continue
         code, pr = ticket_status(issue, open_prs)
-        owner = next((l["name"][6:].title() for l in issue["labels"] if l["name"].startswith("owner-")), "Everyone")
+        owner = next(
+            (
+                lab["name"][6:].title()
+                for lab in issue["labels"]
+                if lab["name"].startswith("owner-")
+            ),
+            "Everyone",
+        )
         short = plan["short"].get(m.group(1)) or issue["title"][5:27]
-        note = f"PR #{pr}" if code == "r" else plan.get("notes", {}).get(m.group(1), "") if code in "s" else ""
-        tickets.append({"id": m.group(1), "number": issue["number"], "title": issue["title"], "short": short,
-                        "owner": owner, "status": code, "note": note, "url": issue["html_url"]})
+        note = (
+            f"PR #{pr}"
+            if code == "r"
+            else plan.get("notes", {}).get(m.group(1), "")
+            if code in "s"
+            else ""
+        )
+        tickets.append(
+            {
+                "id": m.group(1),
+                "number": issue["number"],
+                "title": issue["title"],
+                "short": short,
+                "owner": owner,
+                "status": code,
+                "note": note,
+                "url": issue["html_url"],
+            }
+        )
     tickets.sort(key=lambda t: t["id"])
     commits = api("/commits", {"sha": "main", "per_page": 8}) or []
-    runs = (api("/actions/workflows/ci.yml/runs", {"branch": "main", "per_page": 1}) or {}).get("workflow_runs", [])
-    return {"tickets": tickets, "open_prs": open_prs, "commits": commits, "ci": runs[0] if runs else None,
-            "merged": [p for p in pulls if p.get("merged_at")][:5]}
+    runs = (api("/actions/workflows/ci.yml/runs", {"branch": "main", "per_page": 1}) or {}).get(
+        "workflow_runs", []
+    )
+    return {
+        "tickets": tickets,
+        "open_prs": open_prs,
+        "commits": commits,
+        "ci": runs[0] if runs else None,
+        "merged": [p for p in pulls if p.get("merged_at")][:5],
+    }
 
 
 def chip(t: dict) -> str:
     sub = f"<small>{esc(t['note'])}</small>" if t["note"] else "<small></small>"
-    return (f'<a class="chip {t["status"]}" href="{esc(t["url"])}"><b>{t["id"]}</b> {esc(t["short"])}{sub}</a>')
+    return f'<a class="chip {t["status"]}" href="{esc(t["url"])}"><b>{t["id"]}</b> {esc(t["short"])}{sub}</a>'
 
 
 def lanes_html(tickets: list[dict]) -> str:
@@ -135,8 +176,10 @@ def lanes_html(tickets: list[dict]) -> str:
         mine = [t for t in tickets if t["owner"] == name]
         if not mine:
             continue
-        out += (f'<div class="lane"><div class="who"><b>{name}</b><small>{esc(role)}</small></div>'
-                f'<div class="chips">{"".join(chip(t) for t in mine)}</div></div>')
+        out += (
+            f'<div class="lane"><div class="who"><b>{name}</b><small>{esc(role)}</small></div>'
+            f'<div class="chips">{"".join(chip(t) for t in mine)}</div></div>'
+        )
     return out
 
 
@@ -160,9 +203,15 @@ def prs_html(data: dict) -> str:
         return "<p class='quiet'>No open pull requests.</p>"
     rows = ""
     for pr in data["open_prs"]:
-        clean = "ready to merge" if pr["mergeable_state"] == "clean" else pr["mergeable_state"].replace("_", " ")
-        rows += (f'<li><a href="{esc(pr["html_url"])}"><b>#{pr["number"]}</b> {esc(pr["title"][:70])}</a>'
-                 f'<br><span class="quiet">{esc(pr["user"]["login"])}, {esc(review_line(pr))}, {esc(clean)}</span></li>')
+        clean = (
+            "ready to merge"
+            if pr["mergeable_state"] == "clean"
+            else pr["mergeable_state"].replace("_", " ")
+        )
+        rows += (
+            f'<li><a href="{esc(pr["html_url"])}"><b>#{pr["number"]}</b> {esc(pr["title"][:70])}</a>'
+            f'<br><span class="quiet">{esc(pr["user"]["login"])}, {esc(review_line(pr))}, {esc(clean)}</span></li>'
+        )
     return f"<ul class='plain'>{rows}</ul>"
 
 
@@ -187,8 +236,10 @@ def path_svg(plan: dict, tickets: list[dict]) -> str:
             s += f'<text x="{x + 7}" y="{y + 28}" font-size="8.2" fill="{col}" opacity=".85">{esc(sub)}</text>'
             if i < 3:
                 x2 = x + bw + gap - 1
-                s += (f'<line x1="{x + bw + 3}" y1="{y + 21}" x2="{x2 - 6}" y2="{y + 21}" stroke="{ink}" stroke-width="1.2"/>'
-                      f'<path d="M{x2 - 7},{y + 17.5} L{x2},{y + 21} L{x2 - 7},{y + 24.5} z" fill="{ink}"/>')
+                s += (
+                    f'<line x1="{x + bw + 3}" y1="{y + 21}" x2="{x2 - 6}" y2="{y + 21}" stroke="{ink}" stroke-width="1.2"/>'
+                    f'<path d="M{x2 - 7},{y + 17.5} L{x2},{y + 21} L{x2 - 7},{y + 24.5} z" fill="{ink}"/>'
+                )
     return s + "</svg>"
 
 
@@ -242,7 +293,7 @@ def render(plan: dict, data: dict) -> str:
     tickets = data["tickets"]
     counts = {k: sum(1 for t in tickets if t["status"] == k) for k in "drsn"}
     total = len(tickets)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     ci = data["ci"]
     if ci is None:
         ci_text = "no run yet"
@@ -253,23 +304,43 @@ def render(plan: dict, data: dict) -> str:
     ci_link = f'<a href="{esc(ci["html_url"])}">{esc(ci_text)}</a>' if ci else esc(ci_text)
     last = data["commits"][0] if data["commits"] else None
     pointers = dvc_pointers()
-    dvc = (f"{sum(f for _, f, _ in pointers):,} files, {sum(s for _, _, s in pointers) / 1e9:.1f} GB "
-           f"in {len(pointers)} DVC folders") if pointers else "none yet"
+    dvc = (
+        (
+            f"{sum(f for _, f, _ in pointers):,} files, {sum(s for _, _, s in pointers) / 1e9:.1f} GB "
+            f"in {len(pointers)} DVC folders"
+        )
+        if pointers
+        else "none yet"
+    )
     facts = "".join(f"<span>{esc(k)}</span><b>{esc(v)}</b>" for k, v in plan["facts"])
-    blockers = "".join(f'<div class="block"><b>{i}. {esc(b["title"])}</b>{esc(b["text"])}</div>'
-                       for i, b in enumerate(plan["blockers"], 1))
-    nxt = "".join(f'<div><b>{esc(c["title"])}</b><ul>{"".join(f"<li>{esc(x)}</li>" for x in c["items"])}</ul></div>'
-                  for c in plan["next"])
-    feed = "".join(f'<li>{esc(c["commit"]["message"].splitlines()[0][:96])} '
-                   f'<span class="quiet">{esc(c["commit"]["author"]["name"])}, {when(c["commit"]["author"]["date"])}</span></li>'
-                   for c in data["commits"])
-    bar = "".join(f'<div style="width:{100 * counts[k] / total:.1f}%;background:{c}">{counts[k] or ""}</div>'
-                  for k, c in (("d", "#1b1b1b"), ("r", "#1f4e79"), ("s", "#7d97b3"), ("n", "#bdbbb4")) if total)
+    blockers = "".join(
+        f'<div class="block"><b>{i}. {esc(b["title"])}</b>{esc(b["text"])}</div>'
+        for i, b in enumerate(plan["blockers"], 1)
+    )
+    nxt = "".join(
+        f"<div><b>{esc(c['title'])}</b><ul>{''.join(f'<li>{esc(x)}</li>' for x in c['items'])}</ul></div>"
+        for c in plan["next"]
+    )
+    feed = "".join(
+        f"<li>{esc(c['commit']['message'].splitlines()[0][:96])} "
+        f'<span class="quiet">{esc(c["commit"]["author"]["name"])}, {when(c["commit"]["author"]["date"])}</span></li>'
+        for c in data["commits"]
+    )
+    bar = "".join(
+        f'<div style="width:{100 * counts[k] / total:.1f}%;background:{c}">{counts[k] or ""}</div>'
+        for k, c in (
+            ("d", "#1b1b1b"),
+            ("r", "#1f4e79"),
+            ("s", "#7d97b3"),
+            ("n", "#bdbbb4"),
+        )
+        if total
+    )
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="refresh" content="300"><title>{esc(plan['title'])}</title><style>{CSS}</style></head>
-<body data-due="{esc(plan['due'])}" data-built="{now.isoformat()}"><main>
-<h1>{esc(plan['title'])}</h1>
-<div class="sub">{esc(plan['due_label'])}, <b id="left"></b>. {counts['d']} of {total} tickets done, {counts['r']} in review, {counts['s']} started, {counts['n']} not started.
+<meta http-equiv="refresh" content="300"><title>{esc(plan["title"])}</title><style>{CSS}</style></head>
+<body data-due="{esc(plan["due"])}" data-built="{now.isoformat()}"><main>
+<h1>{esc(plan["title"])}</h1>
+<div class="sub">{esc(plan["due_label"])}, <b id="left"></b>. {counts["d"]} of {total} tickets done, {counts["r"]} in review, {counts["s"]} started, {counts["n"]} not started.
 Built from the repository {esc(when(now.isoformat()))} ET, updated <span id="age"></span>. It rebuilds on every push and every 15 minutes.</div>
 <div class="bar" title="done, in review, started, not started">{bar}</div>
 <div class="top"><div>
@@ -280,7 +351,7 @@ Built from the repository {esc(when(now.isoformat()))} ET, updated <span id="age
 <h2>Open pull requests</h2>{prs_html(data)}
 <h2>Numbers</h2>
 <div class="facts"><span>CI on main</span><b>{ci_link}</b><span>Data in the bucket</span><b>{dvc}</b>
-<span>Last push to main</span><b>{esc(when(last['commit']['author']['date'])) if last else 'none'}</b>{facts}</div>
+<span>Last push to main</span><b>{esc(when(last["commit"]["author"]["date"])) if last else "none"}</b>{facts}</div>
 </div></div>
 <h2>The critical path: each row waits on the box before it</h2>{path_svg(plan, tickets)}
 <h2>Next steps</h2><div class="cols">{nxt}</div>
@@ -298,14 +369,21 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "index.html").write_text(render(plan, data), encoding="utf-8")
     summary = {
-        "built": datetime.now(timezone.utc).isoformat(),
-        "tickets": [{k: t[k] for k in ("id", "number", "owner", "status", "note")} for t in data["tickets"]],
-        "open_prs": [{"number": p["number"], "title": p["title"], "review": review_line(p)} for p in data["open_prs"]],
+        "built": datetime.now(UTC).isoformat(),
+        "tickets": [
+            {k: t[k] for k in ("id", "number", "owner", "status", "note")} for t in data["tickets"]
+        ],
+        "open_prs": [
+            {"number": p["number"], "title": p["title"], "review": review_line(p)}
+            for p in data["open_prs"]
+        ],
         "ci": (data["ci"] or {}).get("conclusion"),
     }
     (OUT / "status.json").write_text(json.dumps(summary, indent=2))
     counts = {k: sum(1 for t in data["tickets"] if t["status"] == k) for k in "drsn"}
-    print(f"wrote {OUT}/index.html: {len(data['tickets'])} tickets {counts}, {len(data['open_prs'])} open PRs")
+    print(
+        f"wrote {OUT}/index.html: {len(data['tickets'])} tickets {counts}, {len(data['open_prs'])} open PRs"
+    )
 
 
 if __name__ == "__main__":

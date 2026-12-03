@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Undersigned wireframes</title>
+<!-- MS4: five UI candidates for Undersigned, each walking the same 12-step user flow. This page is the
+     screenflow (as in lecture 12): pick a candidate and read its screens in order, with what the user does,
+     what they see, and which backend call runs. Building the chosen one is MS5.
+     ?c=<candidate> picks a candidate; ?only=flow shows just the flow (used to export the flow images). -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="wf.css">
+<style>
+  body { overflow: auto; padding: 22px 28px 40px; }
+  .page { max-width: 1560px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; }
+  header p { color: var(--ink-2); max-width: 820px; margin-top: 6px; }
+  .data { padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg-2); color: var(--ink-2); }
+  .data b { color: var(--ink); }
+  .picker { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .picker button { text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); display: flex; flex-direction: column; gap: 3px; }
+  .picker button b { color: var(--ink); font-size: 14px; display: flex; align-items: center; gap: 8px; }
+  .picker button b::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+  .picker button.on { border-color: var(--c); box-shadow: 0 0 0 1px var(--c) inset; background: var(--bg-2); }
+  .picker button span { font-size: 12px; }
+  .flowhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 34px 38px; }
+  .step { position: relative; display: flex; flex-direction: column; gap: 7px; }
+  .step::after { content: "→"; position: absolute; right: -30px; top: 88px; color: var(--em); font-size: 22px; }
+  .step:nth-child(4n)::after { content: "↙ next row"; right: auto; left: 0; top: auto; bottom: -28px; font-size: 12px; }
+  .step:last-child::after { content: none; }
+  .step .hd { display: flex; align-items: center; gap: 8px; }
+  .step .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--em); color: #0a0d14; font-weight: 700; font-size: 12px; flex: none; }
+  .step .t { font-weight: 650; font-size: 14px; color: var(--ink); }
+  .step .ph2 { margin-left: auto; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+  .thumb { position: relative; aspect-ratio: 1440 / 800; border-radius: 10px; overflow: hidden; border: 1px solid var(--line-2); background: var(--bg); }
+  .thumb iframe { position: absolute; top: 0; left: 0; width: 1440px; height: 800px; border: 0; transform-origin: 0 0; pointer-events: none; }
+  .thumb a { position: absolute; inset: 0; }
+  .thumb:hover { border-color: var(--em); }
+  .cap { display: grid; grid-template-columns: 64px 1fr; gap: 2px 8px; font-size: 12px; color: var(--ink-2); line-height: 1.4; }
+  .cap dt { color: var(--ink-3); }
+  .cap .api { font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
+  table.cmp { width: 100%; border-collapse: collapse; }
+  table.cmp th { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line-2); }
+  table.cmp td { padding: 10px; border-bottom: 1px solid var(--line); color: var(--ink-2); vertical-align: top; line-height: 1.45; }
+  table.cmp td:first-child { color: var(--ink); font-weight: 650; white-space: nowrap; }
+  table.cmp td:first-child::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 7px; }
+  footer { color: var(--ink-3); font-size: 12px; line-height: 1.6; }
+  .only-flow header, .only-flow .data, .only-flow .picker, .only-flow .compare, .only-flow footer { display: none; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div><div class="brand" style="font-size:16px"><i></i>Undersigned</div>
+      <div class="h1" style="margin-top:8px">Five UI candidates, one user flow</div>
+      <p>Each candidate walks the same 12 steps: find a rule, read its record, ask Iris, handle an error and an empty search, request a rule that isn't mapped yet, follow it until it's ready, and split the work with a team. Pick a candidate, then read its screens left to right. Click a screen to open it full size; the bar at the bottom of each page steps through the flow (← → keys work too).</p></div>
+  </header>
+
+  <div class="data">Same data in all five: lead and copper (<span class="mono">EPA-HQ-OW-2022-0801</span>): <b>1,553 letters</b> from 1,374 commenters, <b>48 campaigns</b> (459 letters), <b>832 asks</b>, <b>139 changed the final rule</b>, most argued section <b>§ 141.84</b> (107 citing passages). Agency quotes are real and checked word for word. <span class="ph">[n]</span> and <span class="ph">[Example]</span> mark what a wireframe can't know yet.</div>
+
+  <div class="picker" id="picker">
+    <button data-c="storefront" style="--c:#3ddc97"><b>1 Storefront</b><span>Shelves, a featured best match, a product-style rule page. Iris floats and slides over.</span></button>
+    <button data-c="listing" style="--c:#8fb6ff"><b>2 Listing</b><span>Search suggestions, filters on the left, dense rows. Iris answers in a bottom sheet.</span></button>
+    <button data-c="compare" style="--c:#a98bff"><b>3 Compare</b><span>Columns everywhere: compare rules side by side. Iris docked on the right.</span></button>
+    <button data-c="catalogue" style="--c:#f5c451"><b>4 Catalogue</b><span>One calm centred column, big cards. Iris greets you and answers on its own page.</span></button>
+    <button data-c="dashboard" style="--c:#4fd1c5"><b>5 Dashboard</b><span>Closest to today's app: sidebar, tables, tiles, a rail with Iris and Inspect.</span></button>
+  </div>
+
+  <section>
+    <div class="flowhead"><div class="h2" id="flowtitle">Storefront · the flow</div><span class="muted">Read left to right, then down</span></div>
+    <div class="flow" id="flow" style="margin-top:12px"></div>
+  </section>
+
+  <section class="compare">
+    <div class="h2" style="margin-bottom:8px">How they differ</div>
+    <table class="cmp">
+      <thead><tr><th class="label">Candidate</th><th class="label">Look</th><th class="label">Where Iris lives</th><th class="label">Suits</th><th class="label">Makes easy</th><th class="label">Hides</th></tr></thead>
+      <tbody>
+        <tr style="--c:#3ddc97"><td>Storefront</td><td>Hero with search, shelves of rules, a featured best match, a product-style rule page with an action box.</td><td>A floating drop that opens a slide-over.</td><td>First-time visitors, the public, demo day.</td><td>Knowing what to do next: one obvious button per rule.</td><td>Comparing rules; dense detail takes extra clicks.</td></tr>
+        <tr style="--c:#8fb6ff"><td>Listing</td><td>Top search with suggestions, filters on the left, dense result rows; requests open as a modal.</td><td>An ask bar under each page; answers in a bottom sheet.</td><td>People who know what they want: advocates, agency and policy staff.</td><td>Narrowing many rules by status, agency and year.</td><td>Iris is quieter until asked; no map preview in results.</td></tr>
+        <tr style="--c:#a98bff"><td>Compare</td><td>Columns throughout: results you tick and compare, two rules side by side, a stage timeline, a team board.</td><td>Docked on the right, always on.</td><td>Analysts and researchers comparing rules or rule versions.</td><td>Seeing how two records differ, and what a record lacks.</td><td>Long titles in narrow columns; less room for the map.</td></tr>
+        <tr style="--c:#f5c451"><td>Catalogue</td><td>One centred column, big cards, plenty of space.</td><td>Greets you on the home page; answers on its own conversation page.</td><td>Casual visitors; the easiest to make work on a phone later.</td><td>Reading one thing at a time; asking in plain words.</td><td>Density: many rules mean scrolling, few numbers at once.</td></tr>
+        <tr style="--c:#4fd1c5"><td>Dashboard</td><td>Today's app: sidebar of rules, tiles, tables; requests include the team's approval queue.</td><td>Docked rail with Iris, Inspect and Scores tabs.</td><td>Our team, power users, the TF demo of the system.</td><td>Moving between rules and views; seeing the request queue and its failures.</td><td>The least welcoming to newcomers, and the least new.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <footer>These are proposals for the MS4 design discussion; choosing a direction is a team decision and building it is MS5. Backend calls marked “proposed” come from the rule intake plan (#97) and don't exist yet; the others are in the API today. Iris is the assistant in the app today. Screens for every step are also saved as PNGs in <span class="mono">docs/wireframes/png/</span>.</footer>
+</div>
+
+<script>
+  // The 12 steps, the same for every candidate: what the user does, what they see, what runs behind it.
+  const STEPS = [
+    ["Home", "Find", "Arrive on Undersigned.", "What it does, a search box, ready rules, and Iris.", "GET /api/rules"],
+    ["Searching", "Find", "Search for “lead”.", "A loading state while three sources are searched.", "GET /rules/search?q=lead (proposed)"],
+    ["Results", "Find", "Scan the statuses; sort by date.", "Ready, being mapped and not indexed, each with its next action.", "GET /rules/search?q=lead&sort=date (proposed)"],
+    ["Rule overview", "Read", "Open Lead and Copper Rule Improvements.", "Letters, campaigns, the sections most argued, and outcomes.", "GET /api/rules · GET /api/stakeholders"],
+    ["Sections", "Read", "Pick § 141.84.", "Passages from letters that cite it, plus those the linker added. Each opens its letter.", "GET /rules/{docket}/sections · /passages"],
+    ["Oversight map", "Read", "Open Outcomes, click Service line replacement, then one ask.", "The agency's answer in its own words and what the final rule says.", "GET /api/graph · GET /api/node/{id}"],
+    ["Ask Iris", "Ask", "Ask which asks changed service line replacement.", "Iris's lookups as they run, the answer streaming in, numbered citations.", "POST /api/ask (streamed)"],
+    ["Error state", "Ask", "The model times out.", "A plain message, Retry, the question not counted; the rest still works.", "POST /api/ask → 504"],
+    ["Empty state", "Request", "Search for “school bus idling”.", "Nothing in any source, what to try, and request by docket ID.", "GET /rules/search → no results"],
+    ["Request a rule", "Request", "Request a rule that isn't indexed.", "A time estimate from its comment count, a reason, “email me when it's ready”.", "POST /rules/{docket}/request (proposed)"],
+    ["Track the request", "Request", "Check on the request.", "Each stage as it runs, and the email that arrives when it's ready.", "catalog status (proposed)"],
+    ["Work as a team", "Team", "Split the rule's sections with a team.", "Who reads what, pinned asks, a shared memo.", "Teams page (exists today)"],
+  ];
+  const NAMES = { storefront: "Storefront", listing: "Listing", compare: "Compare", catalogue: "Catalogue", dashboard: "Dashboard" };
+  const COLORS = { storefront: "#3ddc97", listing: "#8fb6ff", compare: "#a98bff", catalogue: "#f5c451", dashboard: "#4fd1c5" };
+  const params = new URLSearchParams(location.search);
+  if (params.get("only") === "flow") document.body.classList.add("only-flow");
+
+  const flow = document.getElementById("flow");
+  flow.innerHTML = STEPS.map(([title, phase, you, see, api], i) => `
+    <div class="step">
+      <div class="hd"><span class="n">${i + 1}</span><span class="t">${title}</span><span class="ph2">${phase}</span></div>
+      <div class="thumb"><iframe title="${title}" loading="eager"></iframe><a target="_blank" aria-label="Open ${title} full size"></a></div>
+      <dl class="cap"><dt>You</dt><dd>${you}</dd><dt>You see</dt><dd>${see}</dd><dt>Behind it</dt><dd class="api">${api}</dd></dl>
+    </div>`).join("");
+
+  function fit() {
+    flow.querySelectorAll(".thumb").forEach((t) => { t.querySelector("iframe").style.transform = `scale(${t.clientWidth / 1440})`; });
+  }
+  new ResizeObserver(fit).observe(flow);
+
+  function pick(c) {
+    if (!NAMES[c]) c = "storefront";
+    document.documentElement.style.setProperty("--em", COLORS[c]);
+    document.querySelectorAll("#picker button").forEach((b) => b.classList.toggle("on", b.dataset.c === c));
+    document.getElementById("flowtitle").textContent = `${NAMES[c]} · the flow`;
+    flow.querySelectorAll(".step").forEach((s, i) => {
+      s.querySelector("iframe").src = `${c}.html#${i + 1}`;
+      s.querySelector("a").href = `${c}.html#${i + 1}`;
+    });
+    params.set("c", c);
+    history.replaceState(null, "", `?${params}`);
+  }
+  document.getElementById("picker").addEventListener("click", (e) => { const b = e.target.closest("[data-c]"); if (b) pick(b.dataset.c); });
+  pick(params.get("c"));
+</script>
+</body>
+</html>
