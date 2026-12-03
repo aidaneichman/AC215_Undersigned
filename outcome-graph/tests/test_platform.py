@@ -246,3 +246,125 @@ def test_admin_rejects_and_reopens(client):
         ("rejected", "admin"),
         ("waiting", "admin"),
     ]
+
+
+# ------------------------------------------------------------------ rules from any agency
+TITLE_IX = {
+    "docket": "ED-2021-OCR-0166",
+    "title": "Nondiscrimination on the Basis of Sex in Education Programs",
+    "agency": "Education Department",
+    "status": "awaiting_rtc",
+    "proposed_on": "2022-07-12",
+    "final_on": "2024-04-29",
+    "comments_close": "2022-09-12",
+    "fr_url": None,
+    "abstract": "Title IX.",
+    "comments": 240203,
+    "short": None,
+    "bundle_version": None,
+    "asks": None,
+    "changed": None,
+}
+
+
+@pytest.fixture
+def federal_register(monkeypatch):
+    """The Federal Register, answered from TITLE_IX. Records what was asked."""
+    import federal_register as fr
+
+    calls = {"search": [], "lookup": []}
+
+    def search(term, sort="relevance", today=None, skip=frozenset()):
+        calls["search"].append((term, sort, set(skip)))
+        return [r for r in [TITLE_IX] if r["docket"] not in skip]
+
+    def lookup(docket, today=None):
+        calls["lookup"].append(docket)
+        return dict(TITLE_IX) if docket == TITLE_IX["docket"] else None
+
+    monkeypatch.setattr(fr, "search", search)
+    monkeypatch.setattr(fr, "lookup", lookup)
+    return calls
+
+
+def test_federal_register_search_lists_rules_not_in_the_catalog(client, federal_register):
+    d = client.get("/api/catalog/federal-register", params={"q": "title ix", "sort": "date"}).json()
+    assert (
+        dockets(d["rules"]) == ["ED-2021-OCR-0166"] and d["rules"][0]["key"] == "ED-2021-OCR-0166"
+    )
+    term, sort, skip = federal_register["search"][-1]
+    assert (term, sort) == ("title ix", "date") and {"TEST-0001", "TST-2025-0001"} <= skip
+    assert client.get("/api/catalog/federal-register", params={"q": " "}).status_code == 400
+    assert (
+        client.get(
+            "/api/catalog/federal-register", params={"q": "x", "sort": "popular"}
+        ).status_code
+        == 400
+    )
+
+
+def test_federal_register_search_failure_is_a_502(client, monkeypatch):
+    import federal_register as fr
+
+    def down(*a, **k):
+        raise fr.SearchFailed("timed out")
+
+    monkeypatch.setattr(fr, "search", down)
+    assert client.get("/api/catalog/federal-register", params={"q": "lead"}).status_code == 502
+
+
+def test_requesting_a_rule_from_another_agency_lists_it(client, federal_register):
+    r = request(client, "ed-2021-ocr-0166", ANA)  # case does not matter
+    assert r.status_code == 200 and r.json()["rule"]["status"] == "requested"
+    assert federal_register["lookup"] == ["ED-2021-OCR-0166"]
+    row = {x["docket"]: x for x in client.get("/api/catalog").json()["rules"]}["ED-2021-OCR-0166"]
+    assert (row["agency"], row["comments"], row["stage"]) == (
+        "Education Department",
+        240203,
+        "final",
+    )
+    assert (
+        request(client, "ED-2021-OCR-0166", BEN).status_code == 200
+    )  # now listed: no second lookup
+    assert federal_register["lookup"] == ["ED-2021-OCR-0166"]
+
+
+def test_unknown_docket_and_the_limit_before_any_lookup(client, federal_register):
+    missing = request(client, "NOPE-2026-0001", ANA)
+    assert missing.status_code == 404 and "Federal Register" in missing.json()["detail"]
+    for d in ("TST-2025-0001", "TST-2026-0002", "TST-2021-0003"):
+        request(client, d, ANA)
+    assert request(client, "ED-2021-OCR-0166", ANA).status_code == 409
+    assert federal_register["lookup"] == [
+        "NOPE-2026-0001"
+    ]  # the full account was refused without asking
+
+
+def test_old_rules_stay_listed_once_requested(client, monkeypatch, federal_register):
+    old = {**TITLE_IX, "docket": "ED-2008-OCR-0001", "proposed_on": "2008-01-01", "final_on": "2008-06-01",
+           "comments_close": "2008-03-01"}  # fmt: skip
+    monkeypatch.setattr(
+        platform_api, "_fr_snapshot", lambda: {**SNAPSHOT, "rules": [*SNAPSHOT["rules"], old]}
+    )
+    assert "ED-2008-OCR-0001" not in dockets(
+        client.get("/api/catalog").json()["rules"]
+    )  # before 2019: hidden
+    platform_api._put(
+        "request",
+        "ED-2008-OCR-0001",
+        {"title": old["title"], "state": "waiting", "requesters": [], "history": []},
+    )
+    assert "ED-2008-OCR-0001" in dockets(client.get("/api/catalog").json()["rules"])
+
+
+def test_requesting_a_rule_from_before_2019(client, monkeypatch, federal_register):
+    # Rishi on #105: the row was listed, then loaded back before the request existed, so the catalog
+    # (which hides pre-2019 rules nobody asked for) answered 404, and every retry did the same.
+    import federal_register as fr
+
+    old = {**TITLE_IX, "docket": "ED-2008-OCR-0001", "proposed_on": "2008-01-01", "final_on": "2008-06-01",
+           "comments_close": "2008-03-01"}  # fmt: skip
+    monkeypatch.setattr(fr, "lookup", lambda docket, today=None: dict(old) if docket == old["docket"] else None)
+    r = request(client, "ED-2008-OCR-0001", ANA)
+    assert r.status_code == 200 and r.json()["rule"]["status"] == "requested"
+    assert "ED-2008-OCR-0001" in dockets(client.get("/api/catalog").json()["rules"])

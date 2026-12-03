@@ -76,9 +76,10 @@ def update_profile(user_id: str, org_type: str | None, org_name: str | None, nam
 # ---------------------------------------------------------------- rules
 def upsert_rule(r: dict) -> None:
     q("""INSERT INTO rules (docket, short, title, status, proposed_on, final_on, comments_close,
-                            fr_url, bundle_version, asks, changed)
+                            fr_url, bundle_version, asks, changed, agency, abstract, comments)
          VALUES (%(docket)s, %(short)s, %(title)s, %(status)s, %(proposed_on)s, %(final_on)s,
-                 %(comments_close)s, %(fr_url)s, %(bundle_version)s, %(asks)s, %(changed)s)
+                 %(comments_close)s, %(fr_url)s, %(bundle_version)s, %(asks)s, %(changed)s,
+                 %(agency)s, %(abstract)s, %(comments)s)
          ON CONFLICT (docket) DO UPDATE SET
            short = COALESCE(EXCLUDED.short, rules.short), title = EXCLUDED.title,
            status = CASE WHEN rules.status = 'ready' AND EXCLUDED.status <> 'ready'
@@ -89,9 +90,12 @@ def upsert_rule(r: dict) -> None:
            fr_url = COALESCE(EXCLUDED.fr_url, rules.fr_url),
            bundle_version = COALESCE(EXCLUDED.bundle_version, rules.bundle_version),
            asks = COALESCE(EXCLUDED.asks, rules.asks), changed = COALESCE(EXCLUDED.changed, rules.changed),
+           agency = COALESCE(EXCLUDED.agency, rules.agency), abstract = COALESCE(EXCLUDED.abstract, rules.abstract),
+           comments = COALESCE(EXCLUDED.comments, rules.comments),
            updated_at = now()""",
       {k: r.get(k) for k in ("docket", "short", "title", "status", "proposed_on", "final_on",
-                             "comments_close", "fr_url", "bundle_version", "asks", "changed")})  # fmt: skip
+                             "comments_close", "fr_url", "bundle_version", "asks", "changed",
+                             "agency", "abstract", "comments")})  # fmt: skip
 
 
 def rules() -> list[dict]:

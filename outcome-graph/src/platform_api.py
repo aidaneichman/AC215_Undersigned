@@ -33,6 +33,7 @@ from pydantic import BaseModel
 import catalog_search
 import config
 import db
+import federal_register
 import hub
 import teams
 from store import ROOT, available
@@ -239,17 +240,22 @@ def catalog(u: dict | None = None) -> list[dict]:
     if db.enabled():
         fr = [{**r, **{k: (str(r[k]) if r.get(k) else None) for k in ("proposed_on", "final_on", "comments_close")}}
               for r in db.rules() if r["status"] != "ready"]  # fmt: skip
-    else:
-        fr = _fr_snapshot()["rules"]
+    else:  # no database: the saved snapshot, plus rules requested from the Federal Register this session
+        fr = _fr_snapshot()["rules"] + _all("listed")
+    listed = {r["docket"] for r in rows}
     for r in fr:
+        if r["docket"] in listed:
+            continue
+        listed.add(r["docket"])
+        q = reqs.get(r["docket"])
         when = r.get("final_on") or r.get("comments_close") or r.get("proposed_on")
-        if not when or int(str(when)[:4]) < 2019:
+        if (not when or int(str(when)[:4]) < 2019) and not q:  # older rules only when someone asked for them
             continue
         close = r.get("comments_close")
         demo_close = False  # kept in the row shape; no comment window is faked any more
         stage = "final" if r.get("final_on") else "open" if close and close >= str(today) else "closed"
-        q = reqs.get(r["docket"])
-        row = {"docket": r["docket"], "short": None, "key": r["docket"], "title": r["title"], "agency": "EPA",
+        row = {"docket": r["docket"], "short": None, "key": r["docket"], "title": r["title"], "agency": r.get("agency") or "EPA",
+               "comments": r.get("comments"),
                "status": "requested" if q and q["state"] != "rejected" else "summary", "stage": stage,
                "proposed_on": r.get("proposed_on"), "final_on": r.get("final_on"), "comments_close": close,
                "comments_close_real": r.get("comments_close") if demo_close else None, "demo_close": demo_close,
@@ -307,7 +313,23 @@ def get_catalog(request: Request, q: str = "", sort: str = "relevance") -> dict:
     return {"rules": rows, "q": q, "sort": sort,
             "counts": {s: sum(1 for r in every if r["status"] == s) for s in ("ready", "summary", "requested")},
             "source": "the rule watcher's table" if db.enabled() else f"Federal Register snapshot of {snap.get('fetched_on')}",
-            "scope": "EPA drinking water rules (40 CFR part 141) since 2019"}  # fmt: skip
+            "scope": "Rules the daily watcher follows (EPA drinking water, 40 CFR part 141, since 2019) and any rule someone has requested, from any agency"}  # fmt: skip
+
+
+@router.get("/api/catalog/federal-register")
+def federal_register_search(q: str = "", sort: str = "relevance") -> dict:
+    """Rules on the Federal Register that match the search but are not in the catalog yet, one per
+    docket, so they can be requested."""
+    if not q.strip():
+        raise HTTPException(400, "Type something to search the Federal Register for.")
+    if sort not in catalog_search.SORTS:
+        raise HTTPException(400, f"sort must be one of {', '.join(catalog_search.SORTS)}")
+    in_catalog = {r["docket"] for r in catalog()}
+    try:
+        rows = federal_register.search(q.strip(), sort, skip=in_catalog)
+    except federal_register.SearchFailed as e:
+        raise HTTPException(502, "The Federal Register search did not answer. Try again in a minute.") from e
+    return {"rules": [{**r, "key": r["docket"]} for r in rows], "q": q, "sort": sort}
 
 
 @router.get("/api/rule/{key}")
@@ -922,12 +944,36 @@ def _check_open_requests(u: dict) -> None:
                                  "once one of them is ready or rejected.")  # fmt: skip
 
 
+def _list_from_federal_register(docket: str) -> dict:
+    """Look a docket up on the Federal Register and add it to the catalog (the rules table, or memory
+    without a database). 404 if the Federal Register has no rule under that docket."""
+    try:
+        row = federal_register.lookup(docket.strip().upper())
+    except federal_register.SearchFailed as e:
+        raise HTTPException(502, "The Federal Register did not answer. Try again in a minute.") from e
+    if not row:
+        raise HTTPException(404, f"No rule {docket} in the catalog or on the Federal Register.")
+    if db.enabled():
+        db.upsert_rule(row)
+    else:
+        _put("listed", row["docket"], row)
+    return row
+
+
 @router.post("/api/requests")
 def request_rule(body: RequestIn, request: Request) -> dict:
-    """Ask for a catalog rule to be processed. A second request for the same rule joins the first.
-    Each account can have at most MAX_OPEN_REQUESTS open at once; joining one you already made is free."""
+    """Ask for a rule to be processed. A second request for the same rule joins the first. A docket
+    that is not in the catalog is looked up on the Federal Register and listed first. Each account can
+    have at most MAX_OPEN_REQUESTS open at once; re-asking for one you already made is free."""
     u = _need(request)
-    r = _rule(body.docket, u)
+    try:
+        r = _rule(body.docket, u)
+    except HTTPException:  # not in the catalog yet: find it on the Federal Register and list it
+        _check_open_requests(u)
+        row = _list_from_federal_register(body.docket)
+        # Not _rule() yet: the catalog only shows a rule from before 2019 once someone has asked for it,
+        # so the request below has to exist before the row can be loaded back.
+        r = {"docket": row["docket"], "title": row["title"], "status": "summary"}
     if r["status"] == "ready":
         raise HTTPException(400, "That rule is already built.")
     q = _get("request", r["docket"]) or {"state": "waiting", "requesters": [], "history": [{"state": "waiting", "at": _now(), "by": u["name"]}]}
@@ -939,7 +985,7 @@ def request_rule(body: RequestIn, request: Request) -> dict:
         q["state"] = "waiting"
         q.setdefault("history", []).append({"state": "waiting", "at": _now(), "by": u["name"]})
     _put("request", r["docket"], {"title": r["title"], "state": q["state"], "requesters": who, "history": q.get("history") or [], "demo": q.get("demo")})
-    return {"rule": _rule(body.docket, u)}
+    return {"rule": _rule(r["docket"], u)}
 
 
 @router.get("/api/requests")
