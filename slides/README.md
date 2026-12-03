@@ -1,4 +1,4 @@
-# MS4 slides, draft
+# MS4 slides
 
 1. Download `ms4-slides-draft.html` (2.9 MB, nothing else needed).
 2. Open it in Chrome and make the window full screen.
@@ -7,3 +7,6 @@
 There are 36 stops. To jump to the new ending, add `#ms5` to the end of the address and press the
 right arrow. The slide where Iris answers a question live needs a small server on Aidan's laptop, so
 it does not answer here.
+
+`script.md` is who says what on each stop. `qa.md` has short answers to questions we may get.
+Press N in the slides to open the notes in a second window.
