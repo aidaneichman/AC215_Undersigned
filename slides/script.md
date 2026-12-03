@@ -1,6 +1,6 @@
 # Undersigned Underground: the script
 
-Aidan shares the tab and presses the keys. 1027 words, about 7 minutes of talking, plus the moving parts and one question to Iris.
+Aidan shares the tab and presses the keys. 1025 words, about 7 minutes of talking, plus the moving parts and one question to Iris.
 
 ## 1 · Aidan · city
 
@@ -114,19 +114,19 @@ And here is the fun part. Iris can run this whole talk. She has two sets of tool
 
 ## 21 · Rishi · tests
 
-How do we know it works? Three ways. We test one piece at a time. We test the pieces joined together. And we have a robot open the app and click through it like a person. The server tests alone cover 61 percent of our server code. The goal was 50.
+How do we know it works? Three ways. We test one piece at a time. We test the pieces joined together. And we have a robot open the app and click through it like a person. The server tests alone cover 82 percent of our server code. The goal was 50.
 
 *Server tests: outcome-graph/tests. Integration: api-service/tests/integration. Browser: outcome-graph/e2e.*
 
 ## 22 · Rishi · pick
 
-Every lamp is one of our 133 server tests. Right now they are all green. So Alyssa, break it. One, let one person ask for endless rules. Two, make everyone an admin. Three, let made-up quotes through.
+Every lamp is one of our 172 server tests. Right now they are all green. So Alyssa, break it. One, let one person ask for endless rules. Two, make everyone an admin. Three, let made-up quotes through.
 
 *Wait for her. Press her number, or hold V and say it. If she is quiet, press 2.*
 
 ## 23 · Rishi · burst
 
-You changed one line, and the tests caught it in under two seconds. We ran all three for real before today. This is what came back.
+You changed one line, and the tests caught it in about two seconds. We ran all three for real before today. This is what came back.
 
 *We can run one live in Q&A. The changed lines are on the breaks card.*
 
@@ -140,7 +140,7 @@ But this week, every lamp was green and it still leaked. You could get around th
 
 And nobody has to remember to run these. Every time we push code, it has to get past 14 checks. It builds, checks the style, and runs the tests, and the result shows up on the pull request. Two take the longest. One clicks through the app in a real browser. The other starts everything and makes sure it all talks.
 
-*Commit fb38cd7 on the storefront branch. 61 percent of the server's lines are tested. The goal was 50.*
+*Commit fb38cd7 on the storefront branch. 82 percent of the server's lines are tested, and a push that drops it below 75 fails.*
 
 ## 26 · Rishi · done
 
@@ -150,9 +150,9 @@ So that is the milestone. The design, the app, the tests, and the checks on ever
 
 ## 27 · Andrew · risks
 
-Three things still worry us. We asked Iris one question three times, and twice she pointed at the map and didn't answer. That is first on our list. More than a third of the server code has no test. And one of us still has to start each new rule.
+Three things still worry us. We asked Iris one question three times, and twice she pointed at the map and didn't answer. That is first on our list. The scripts that build a rule are barely tested. And one of us still has to start each new rule.
 
-*If Iris is fixed by Friday, say it was true on Wednesday and give the new count.*
+*The app itself is 82 percent tested. The three scripts that build a rule are 7 percent together: extract.py, assign.py and build.py. If Iris is fixed by Friday, say it was true on Wednesday and give the new count.*
 
 ## 28 · Aidan · next
 

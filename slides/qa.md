@@ -14,7 +14,7 @@
 
 **What happens if Claude is down?** The rest of the app works. Iris shows a message and a Retry button, and the question is not counted.
 
-**What is not tested?** 39% of the server's lines. The biggest gap is the file behind the rule and request pages (47% tested). The scripts that build a rule have almost none, and they are run by hand.
+**What is not tested?** 18% of the server's lines. Almost all of that is the scripts that build a rule, which we run by hand, and the code that serves the pages, which the browser tests cover instead. The count also leaves out the scheduled jobs, which need the network and the database.
 
 **Show me a test.** `outcome-graph/tests/test_platform.py`, `test_at_most_three_open_requests_per_account`.
 
