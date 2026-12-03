@@ -115,13 +115,17 @@ function rememberRequest(docket) {
   } catch { /* private mode: sign-in still proceeds, the dialog just does not reopen */ }
 }
 
+function forgetRequest() {
+  try { sessionStorage.removeItem(PENDING_REQUEST); } catch { /* private mode: nothing was stored */ }
+}
+
 /** The pending request for this page, once someone is signed in. Left in place while signed out. */
 export function takePendingRequest(w) {
   if (!w?.me) return null;
   let pending = null;
   try { pending = JSON.parse(sessionStorage.getItem(PENDING_REQUEST) || "null"); } catch { pending = null; }
   if (!pending || pending.action !== "request" || pending.page !== location.pathname) return null;
-  sessionStorage.removeItem(PENDING_REQUEST);
+  forgetRequest();
   return pending;
 }
 
@@ -149,8 +153,14 @@ export function slotsNote(w) {
 }
 
 /** The request-a-rule dialog, used by the catalog and a rule's overview. */
-export function requestDialog(rule, w, done) {
-  if (!w?.me) { rememberRequest(rule?.docket); signIn(); return; }
+export async function requestDialog(rule, w, done) {
+  if (!w?.me) {
+    rememberRequest(rule?.docket);
+    const user = await signIn();
+    // Nobody signed in (the popup was closed): forget the request, so a later sign-in does not open it.
+    if (!user) forgetRequest();
+    return;
+  }
   if (slotsFull(w)) return;
   const m = modal(`<h3>Request this rule</h3><p><b>${esc(rule.title)}</b><br><span class="mono">${esc(rule.docket)}</span></p>
     <p>An admin approves the request. Then the pipeline runs: collect the comments, split them into passages, link passages to rule sections. Outcomes also needs the agency's response document.</p>
