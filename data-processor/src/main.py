@@ -5,9 +5,13 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import multiprocessing
 import os
+import re
 import sys
 from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor
+from contextlib import nullcontext
 from pathlib import Path
 
 import pyarrow as pa
@@ -72,7 +76,7 @@ def attachment_documents(record, manifest):
     return sorted(documents.values(), key=lambda d: (d["order"], d["id"]))
 
 
-def read_attachment(document, raw, events, record_id, required_format=None):
+def read_attachment(document, raw, events, record_id, required_format=None, cache=None):
     priority = {"docx": 0, "pdf": 1}
     seen = set()
     entries = sorted(
@@ -87,7 +91,8 @@ def read_attachment(document, raw, events, record_id, required_format=None):
         seen.add(entry["path"])
         try:
             path = safe_path(raw, entry["path"])
-            units, source = extract_units(path, fmt)
+            cached = (cache or {}).pop(entry["path"], None)
+            units, source = cached or extract_units(path, fmt)
             if not any(units):
                 raise ValueError("no_extractable_text")
             text = clean_text(" ".join(units))
@@ -121,7 +126,111 @@ def read_attachment(document, raw, events, record_id, required_format=None):
     raise ValueError("no_usable_attachment_format")
 
 
-def process_record(record, files, raw, docket, count_tokens, key, plan, events):
+ATTACHMENT_NUMBER = re.compile(r"attachment_(\d+)\.\w+$")
+
+
+def campaign_document(part, documents):
+    document = next((d for d in documents if d["id"] == part.get("attachment_id")), None)
+    if document is None:
+        raise ValueError("campaign_attachment_not_found")
+    if part.get("format") not in {"pdf", "docx"}:
+        raise ValueError("invalid_campaign_format")
+    return document
+
+
+def first_file(document, fmt):
+    files = sorted(f["path"] for f in document["files"] if f["format"].lower() == fmt)
+    return files[0] if files else None
+
+
+def try_extract(job):
+    """extract_units in a worker; None on failure, so the record's own read reports it."""
+    try:
+        return extract_units(*job)
+    except Exception:  # noqa: BLE001 - read_attachment repeats the read and logs the failure
+        return None
+
+
+def prefetch(parts, documents, raw, pool, cache):
+    """Read a record's campaign attachments in parallel into cache, keyed by relative path."""
+    jobs = []
+    for part in parts:
+        document = campaign_document(part, documents)
+        path = first_file(document, part["format"])
+        if path:
+            jobs.append((path, (safe_path(raw, path), part["format"])))
+    for (path, _), result in zip(jobs, pool.map(try_extract, [j for _, j in jobs]), strict=True):
+        if result is not None:
+            cache[path] = result
+
+
+def campaign_letters(
+    part, documents, raw, events, rid, docket, attrs, count_tokens, key, numbered, cache
+):
+    """The letters of one reviewed full-letter attachment, cut along its page ranges."""
+    aid = part["attachment_id"]
+    document = campaign_document(part, documents)
+    fmt = part["format"]
+    units, source, path = read_attachment(document, raw, events, rid, fmt, cache)
+    if fmt == "docx":
+        from docx import Document
+
+        if Document(safe_path(raw, path)).tables:
+            raise ValueError("campaign_docx_tables_need_reviewed_parser")
+    number = None
+    if numbered:
+        match = ATTACHMENT_NUMBER.search(path)
+        number = int(match[1]) if match else documents.index(document) + 1
+    ranges = part.get("letters", [])
+    if not ranges:
+        raise ValueError("campaign_has_no_reviewed_boundaries")
+    rows = []
+    previous_end = 0
+    for span in ranges:
+        start, end = span["start"], span["end"]
+        if (
+            type(start) is not int
+            or type(end) is not int
+            or not (previous_end < start <= end <= len(units))
+        ):
+            raise ValueError("invalid_or_overlapping_letter_range")
+        previous_end = end
+        text = clean_text(" ".join(units[start - 1 : end]))
+        if not text:
+            raise ValueError("empty_campaign_letter")
+        if span.get("text_sha1") and span["text_sha1"] != hashlib.sha1(text.encode()).hexdigest():
+            raise ValueError("reviewed_text_hash_mismatch")
+        row = make_letter(
+            rid,
+            docket,
+            attrs,
+            text,
+            source,
+            aid,
+            count_tokens,
+            key,
+            "campaign_letter",
+            start,
+            attachment_number=number,
+        )
+        rows.append(row)
+        events.append(
+            {
+                "record_id": rid,
+                "letter_id": row["letter_id"],
+                "attachment_id": aid,
+                "path": path,
+                "start": start,
+                "end": end,
+                "unit": "page" if fmt == "pdf" else "paragraph",
+                "text_sha1": row["text_sha1"],
+                "status": "extracted",
+            }
+        )
+    return rows
+
+
+def process_record(record, files, raw, docket, count_tokens, key, plan, events, pool=None):
     data = record["data"]
     rid, attrs = data["id"], data["attributes"]
     if attrs.get("docketId") != docket:
@@ -142,56 +251,33 @@ def process_record(record, files, raw, docket, count_tokens, key, plan, events):
     letter_rows = []
     signer_rows = []
     if campaign and kind == "every_letter":
-        # One reviewed full-letter attachment per record for U-04. Multiple
-        # formats of it are fine; ranges must match the reviewed physical format.
-        aid = config["attachment_id"]
-        document = next(d for d in documents if d["id"] == aid)
-        fmt = config["format"]
-        if fmt not in {"pdf", "docx"}:
-            raise ValueError("invalid_campaign_format")
-        units, source, path = read_attachment(document, raw, events, rid, fmt)
-        if fmt == "docx":
-            from docx import Document
-
-            if Document(safe_path(raw, path)).tables:
-                raise ValueError("campaign_docx_tables_need_reviewed_parser")
-        ranges = config.get("letters", [])
-        if not ranges:
-            raise ValueError("campaign_has_no_reviewed_boundaries")
-        previous_end = 0
-        for span in ranges:
-            start, end = span["start"], span["end"]
-            if (
-                type(start) is not int
-                or type(end) is not int
-                or not (previous_end < start <= end <= len(units))
-            ):
-                raise ValueError("invalid_or_overlapping_letter_range")
-            previous_end = end
-            text = clean_text(" ".join(units[start - 1 : end]))
-            if not text:
-                raise ValueError("empty_campaign_letter")
-            if (
-                span.get("text_sha1")
-                and span["text_sha1"] != hashlib.sha1(text.encode()).hexdigest()
-            ):
-                raise ValueError("reviewed_text_hash_mismatch")
-            row = make_letter(
-                rid, docket, attrs, text, source, aid, count_tokens, key, "campaign_letter", start
-            )
-            letter_rows.append(row)
-            events.append(
-                {
-                    "record_id": rid,
-                    "letter_id": row["letter_id"],
-                    "attachment_id": aid,
-                    "path": path,
-                    "start": start,
-                    "end": end,
-                    "unit": "page" if fmt == "pdf" else "paragraph",
-                    "text_sha1": row["text_sha1"],
-                    "status": "extracted",
-                }
+        # A plan names one attachment (attachment_id, format, letters) or, when the letters run
+        # across several PDFs, an `attachments` list of them. Letter ids then carry the
+        # attachment's number so that page positions in different files stay distinct.
+        numbered = "attachments" in config
+        parts = config["attachments"] if numbered else [config]
+        ids = [part.get("attachment_id") for part in parts]
+        if not parts or len(set(ids)) != len(ids):
+            raise ValueError("invalid_campaign_attachments")
+        if pool is not None:
+            prefetch(parts, documents, raw, pool, cache := {})
+        else:
+            cache = {}
+        for part in parts:
+            letter_rows.extend(
+                campaign_letters(
+                    part,
+                    documents,
+                    raw,
+                    events,
+                    rid,
+                    docket,
+                    attrs,
+                    count_tokens,
+                    key,
+                    numbered,
+                    cache,
+                )
             )
     else:
         body = extract_body(attrs.get("comment"))
@@ -322,7 +408,17 @@ def read_record_ids(path):
     return ids
 
 
-def run(raw, out, docket, count_tokens, key=None, plan=None, max_records=None, record_ids=None):
+def run(
+    raw,
+    out,
+    docket,
+    count_tokens,
+    key=None,
+    plan=None,
+    max_records=None,
+    record_ids=None,
+    workers=1,
+):
     if not (raw / "details").is_dir():
         raise ValueError("missing_raw_details_directory")
     if max_records is not None and max_records < 1:
@@ -344,56 +440,70 @@ def run(raw, out, docket, count_tokens, key=None, plan=None, max_records=None, r
         raise ValueError("no_detail_records")
     letters, campaigns, signers, events = [], [], [], []
     seen = set()
-    for path in paths:
-        rid = path.stem
-        record_events = []
-        try:
-            if not path.exists():
-                raise ValueError("listed_record_not_on_disk")
-            record = json.loads(path.read_text(encoding="utf-8"))
-            rid = record["data"]["id"]
-            if rid != path.stem or rid in seen:
-                raise ValueError("duplicate_or_mismatched_record_id")
-            seen.add(rid)
-            rows, campaign, signer_rows = process_record(
-                record, indexed[rid], raw, docket, count_tokens, key, plan or {}, record_events
-            )
-            # Transaction per record: no partial rows survive a later range failure.
-            letters.extend(rows)
-            if campaign:
-                campaigns.append(campaign)
-            signers.extend(signer_rows)
-            events.extend(record_events)
-        except Exception as error:
-            # Only our known validation messages are safe to include.
-            code = str(error) if type(error) is ValueError else type(error).__name__
-            allowed = {
-                "wrong_docket",
-                "withdrawn_or_restricted",
-                "missing_signer_hash_key",
-                "campaign_requires_reviewed_plan",
-                "invalid_attachment_kind",
-                "invalid_campaign_format",
-                "campaign_has_no_reviewed_boundaries",
-                "invalid_or_overlapping_letter_range",
-                "empty_campaign_letter",
-                "reviewed_text_hash_mismatch",
-                "attachment_selection_requires_review",
-                "no_usable_attachment_format",
-                "campaign_docx_tables_need_reviewed_parser",
-                "signer_list_requires_reviewed_signers",
-                "signer_without_name",
-                "duplicate_or_mismatched_record_id",
-                "listed_record_not_on_disk",
-            }
-            events.extend(e for e in record_events if e["status"] == "format_failed")
-            events.append(
-                {
-                    "record_id": rid,
-                    "status": "record_failed",
-                    "reason": code if code in allowed else type(error).__name__,
+    # Workers only read a full-letter campaign's attachments in parallel; records stay in order.
+    # spawn, not fork: the tokenizer runs threads, and forking a threaded process can deadlock.
+    spawn = multiprocessing.get_context("spawn")
+    with ProcessPoolExecutor(workers, mp_context=spawn) if workers > 1 else nullcontext() as pool:
+        for path in paths:
+            rid = path.stem
+            record_events = []
+            try:
+                if not path.exists():
+                    raise ValueError("listed_record_not_on_disk")
+                record = json.loads(path.read_text(encoding="utf-8"))
+                rid = record["data"]["id"]
+                if rid != path.stem or rid in seen:
+                    raise ValueError("duplicate_or_mismatched_record_id")
+                seen.add(rid)
+                rows, campaign, signer_rows = process_record(
+                    record,
+                    indexed[rid],
+                    raw,
+                    docket,
+                    count_tokens,
+                    key,
+                    plan or {},
+                    record_events,
+                    pool,
+                )
+                # Transaction per record: no partial rows survive a later range failure.
+                letters.extend(rows)
+                if campaign:
+                    campaigns.append(campaign)
+                signers.extend(signer_rows)
+                events.extend(record_events)
+            except Exception as error:
+                # Only our known validation messages are safe to include.
+                code = str(error) if type(error) is ValueError else type(error).__name__
+                allowed = {
+                    "wrong_docket",
+                    "withdrawn_or_restricted",
+                    "missing_signer_hash_key",
+                    "campaign_requires_reviewed_plan",
+                    "invalid_attachment_kind",
+                    "invalid_campaign_format",
+                    "campaign_has_no_reviewed_boundaries",
+                    "invalid_or_overlapping_letter_range",
+                    "empty_campaign_letter",
+                    "reviewed_text_hash_mismatch",
+                    "attachment_selection_requires_review",
+                    "no_usable_attachment_format",
+                    "campaign_docx_tables_need_reviewed_parser",
+                    "signer_list_requires_reviewed_signers",
+                    "signer_without_name",
+                    "duplicate_or_mismatched_record_id",
+                    "listed_record_not_on_disk",
+                    "invalid_campaign_attachments",
+                    "campaign_attachment_not_found",
                 }
-            )
+                events.extend(e for e in record_events if e["status"] == "format_failed")
+                events.append(
+                    {
+                        "record_id": rid,
+                        "status": "record_failed",
+                        "reason": code if code in allowed else type(error).__name__,
+                    }
+                )
     ids = [row["letter_id"] for row in letters]
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate_letter_id")
@@ -436,6 +546,12 @@ def main(argv=None):
         help="read only the comment ids listed here (the collector's list); overrides "
         "--max-records. Pass an empty string to turn off a list set in .env",
     )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=int(os.getenv("PROCESSOR_WORKERS") or 1),
+        help="processes reading a full-letter campaign's attachments in parallel",
+    )
     parser.add_argument("--strict", action="store_true", help="nonzero exit on skipped records")
     args = parser.parse_args(argv)
     try:
@@ -457,6 +573,7 @@ def main(argv=None):
                 plan,
                 args.max_records,
                 record_ids,
+                args.workers,
             )
             report["tokenizer_sha256"] = hashlib.sha256(args.tokenizer.read_bytes()).hexdigest()
             report["tokenizer_model"] = "BAAI/bge-small-en-v1.5 (checksum verified)"

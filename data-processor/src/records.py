@@ -82,15 +82,23 @@ def make_letter(
     key=None,
     kind="individual",
     position=None,
+    attachment_number=None,
 ):
+    """attachment_number is set when a campaign's letters span several attachments: the id is
+    then <record_id>#<attachment number>.<position>, since positions repeat across files."""
     full = kind == "campaign_letter"
     if full and (not attachment_id or not isinstance(position, int) or position < 1):
         raise ValueError("campaign_letter_requires_source_position")
+    if attachment_number is not None and (
+        not isinstance(attachment_number, int) or attachment_number < 1
+    ):
+        raise ValueError("campaign_letter_requires_source_position")
+    where = f"{attachment_number}.{position}" if attachment_number else f"{position}"
     zip_match = re.fullmatch(r"(\d{5})(?:-\d{4})?", str(attrs.get("zip") or "").strip())
     # Campaign-level submitter/location is not the individual letter's signer.
     personal = attrs if kind == "individual" else {}
     return {
-        "letter_id": f"{record_id}#{position}" if full else record_id,
+        "letter_id": f"{record_id}#{where}" if full else record_id,
         "text_sha1": hashlib.sha1(text.encode("utf-8")).hexdigest(),
         "record_id": record_id,
         "docket_id": docket,

@@ -375,6 +375,67 @@ def test_record_id_filename_must_match(raw, tmp_path):
     assert not any(r["record_id"].endswith("0001") for r in rows)
 
 
+def multi_pdf_campaign(raw):
+    record = put_record(raw, body="See attached", copies=4, title="Mass Comment Campaign")
+    put_attachment(
+        raw, record, aid="A", fmt="pdf", texts=["Protect water. Ann", "Protect water. Bo"]
+    )
+    put_attachment(raw, record, aid="B", fmt="pdf", texts=["Protect water. Cy", "More."], order=3)
+    rid = record["data"]["id"]
+    plan = {
+        rid: {
+            "attachment_kind": "every_letter",
+            "attachments": [
+                {"attachment_id": "A", "format": "pdf", "letters": [{"start": 1, "end": 1}]},
+                {
+                    "attachment_id": "B",
+                    "format": "pdf",
+                    "letters": [{"start": 1, "end": 2}],
+                },
+            ],
+        }
+    }
+    plan[rid]["attachments"][0]["letters"].append({"start": 2, "end": 2})
+    return rid, plan
+
+
+def test_campaign_letters_across_several_pdfs_carry_the_attachment_number(raw, tmp_path):
+    rid, plan = multi_pdf_campaign(raw)
+    report, rows = process(raw, tmp_path, plan=plan)
+    assert report["records_failed"] == 0
+    # Page 1 is in both files; the file's number (attachment_1, attachment_3) keeps ids apart.
+    assert [r["letter_id"] for r in rows] == [f"{rid}#1.1", f"{rid}#1.2", f"{rid}#3.1"]
+    assert [r["attachment_id"] for r in rows] == ["A", "A", "B"]
+    assert rows[2]["text"] == "Protect water. Cy More."
+    campaign = pq.read_table(tmp_path / "out" / "records.parquet").to_pylist()[0]
+    assert campaign["n_letters"] == 3
+
+
+def test_reading_attachments_in_parallel_gives_the_same_letters(raw, tmp_path):
+    _, plan = multi_pdf_campaign(raw)
+    _, serial = process(raw, tmp_path, plan=plan)
+    _, parallel = process(raw, tmp_path, plan=plan, workers=2)
+    assert parallel == serial
+
+
+@pytest.mark.parametrize("fault", ["repeated", "unknown", "empty"])
+def test_bad_attachment_list_fails_the_record(raw, tmp_path, fault):
+    rid, plan = multi_pdf_campaign(raw)
+    parts = plan[rid]["attachments"]
+    if fault == "repeated":
+        parts[1]["attachment_id"] = "A"
+    elif fault == "unknown":
+        parts[1]["attachment_id"] = "missing"
+    else:
+        parts.clear()
+    report, rows = process(raw, tmp_path, plan=plan)
+    assert not rows and report["records_failed"] == 1
+    expected = (
+        "campaign_attachment_not_found" if fault == "unknown" else "invalid_campaign_attachments"
+    )
+    assert report["events"][-1]["reason"] == expected
+
+
 def test_cover_note_body_reads_the_attachment_too(raw, tmp_path):
     note = "Please see the attached comments filed on behalf of the Example Coalition."
     record = put_record(raw, body=note)

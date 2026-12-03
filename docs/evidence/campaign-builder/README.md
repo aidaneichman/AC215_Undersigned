@@ -31,3 +31,10 @@ uv run python src/exact_match.py --letters <letters.parquet> --out assignments.p
 ```
 
 `--score` prints B-cubed precision, recall and F1 against `epa_campaign_id` when the letters file has it.
+
+## MS1 MinHash reproduction (U-12)
+
+[`ms1-minhash.md`](ms1-minhash.md): MS1's personalized-letter numbers rerun on the DVC data. The letter
+count, the 1,678 personalized letters and 78% at 0.5 reproduce; 7% at 0.8 comes out at 4% with two
+different PDF extractors. Also the same comparison with one template per form letter and the pipeline's
+MinHash.
