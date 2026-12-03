@@ -8,6 +8,32 @@ The project started as campaign detection in MS1. Testing that plan on full dock
 
 MS2 docket: EPA-HQ-OW-2022-0801 (Lead and Copper Rule Improvements, 88 FR 84878). Development docket from MS1: EPA-HQ-OW-2018-0149 (2019 "waters of the United States" rule, 518,473 comments). Transfer docket: EPA-HQ-OAR-2017-0355 (Clean Power Plan repeal).
 
+## Milestone 4: the application
+
+**Oversight** is the app people use. Search federal rules, open one, and see what commenters asked for, how the agency answered each ask in its own words, and what changed in the final rule. Iris answers questions about the record and cites the asks it used.
+
+![Oversight: one rule's overview page](docs/evidence/oversight/rule-overview.png)
+
+Run it with Docker, no keys needed:
+
+```bash
+git clone https://github.com/aidaneichman/AC215_Undersigned.git
+cd AC215_Undersigned
+touch .env
+docker compose up -d --build oversight-db oversight-auth oversight
+```
+
+Open http://localhost:8080. The three finished rules come with the repository. To sign in, use any email and password: it is a local stand-in for Google sign-in. Iris and the comment coach need `ANTHROPIC_API_KEY` in `.env`, and everything else works without it. Stop it with `docker compose down`.
+
+| Read this | For |
+|---|---|
+| [`docs/design.md`](docs/design.md) | Wireframes, user flows, architecture, data flow, sequence diagrams, the API and the code layout |
+| [`docs/testing.md`](docs/testing.md) | What is tested, coverage, and how to run every test |
+| [`outcome-graph/README.md`](outcome-graph/README.md) | Oversight in detail: pages, the coach, adding a rule, costs and accuracy |
+| [`docs/evidence/oversight/`](docs/evidence/oversight/README.md) | Screenshots of the app and the API calls behind them |
+
+The whole pipeline plus both web pages also starts with one command, `docker compose up --build`, after the [setup](#setup) below.
+
 Milestone 1 proposal: `main.tex` / `milestone1.tex`. MS1 application mock: `docs/mock.png`. MS2 wireframe: `docs/wireframe.png`.
 
 ## Milestone 3: the linker
@@ -297,6 +323,7 @@ api-service/       FastAPI service the frontend calls; cloudrun/ deploys it to C
 linker-train/      Train, evaluate, gate and export the section linker; vertex/ runs it on Vertex AI
 response-index/    Turn the agency's response-to-comments document into data
 argument-graph/    Claims, issues and a review queue from cited passages
+outcome-graph/     Oversight, the application: FastAPI backend, web pages, agent, rule watcher, browser tests
 frontend/          React rule page served by nginx; calls the API through /api
 docs/              Setup, data and evidence; architecture diagrams; MS1 mock-up, MS2 wireframe and figures
 scripts/           Checks and evidence: link_check.py, retrieve_latency.py, miss_analysis.py, attachment audits
@@ -306,10 +333,11 @@ docker-compose.yml One service per container plus ChromaDB
 schema.md          Every file and field the pipeline reads and writes, raw through labels, and why
 docs/setup.md      Running it from a fresh clone: the demo, the full data, every .env setting, troubleshooting
 docs/decisions.md  Why each part is built the way it is, and what it was picked over
+docs/design.md     The application design: screens, architecture, data flow, API, code layout
 docs/testing.md    Test tools, the three layers, coverage, and how to run every test locally
 ```
 
-Each Python container (data-collector, data-processor, campaign-builder, passage-stage, rule-passages, response-index, api-service, argument-graph, linker-train) has its own `Dockerfile`, `pyproject.toml` and `uv.lock` (managed with `uv`), and `src/main.py`. The frontend is a Node build pinned by `package-lock.json`: its `Dockerfile` runs `npm ci` and `npm run build`, and nginx serves the result. The root `pyproject.toml` is the template new containers copy from.
+Each Python container (data-collector, data-processor, campaign-builder, passage-stage, rule-passages, response-index, api-service, argument-graph, linker-train, outcome-graph) has its own `Dockerfile`, `pyproject.toml` and `uv.lock` (managed with `uv`). Each starts from `src/main.py`, except outcome-graph, which starts from `src/server.py`. The frontend is a Node build pinned by `package-lock.json`: its `Dockerfile` runs `npm ci` and `npm run build`, and nginx serves the result. The root `pyproject.toml` is the template new containers copy from.
 
 ### Where the template's folders are
 
@@ -364,7 +392,8 @@ To pull more, empty `RECORD_IDS_FILE`. Then `MAX_RECORDS=50` takes the first 50 
 
 Once up:
 
-- Frontend: http://localhost:3000
+- Oversight, the application: http://localhost:8080
+- Rule page (MS2 and MS3): http://localhost:3000
 - API: http://localhost:8000 (`GET /health` returns `"status": "ok"` and how many rule passages it loaded; interactive docs at `/docs`)
 - ChromaDB: http://localhost:9000
 

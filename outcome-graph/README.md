@@ -12,8 +12,9 @@ Every one of the 2,720 EPA quotes was checked word for word against EPA's respon
 
 ## Run it
 
-The whole application, locally. Each piece stands in for its production counterpart; see
-[docs/oversight-system-design.md](../docs/oversight-system-design.md) for the design.
+The shortest way is from the repository root, with no keys: see the [main README](../README.md#milestone-4-the-application).
+The setup below is for developing it, with the model reached through Google credentials. Each piece
+stands in for its production counterpart; see [docs/design.md](../docs/design.md) for the design.
 
 | Local | Production |
 |---|---|
@@ -183,5 +184,7 @@ Tools: `overview`, `search`, `search_comments`, `get_node`, `neighbors`, `org_re
 ## Tests
 
 ```bash
-uv run pytest -q
+uv run pytest -q --cov
 ```
+
+Browser tests are in `e2e/`. [docs/testing.md](../docs/testing.md) covers both and what they check.
