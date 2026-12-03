@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Undersigned wireframe: compare</title>
+<!-- MS4 wireframe candidate 3 of 5: compare. Everything is laid out in columns: results are columns you can
+     tick and compare, the rule overview sets two rules side by side, request stages run as a timeline and the
+     team works on a board. Iris is docked on the right. Shared look, data and behaviour: wf.css and wf.js.
+     Emphasis color: violet. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="wf.css">
+<style>
+  :root { --em: #a98bff; --em-soft: rgba(169, 139, 255, 0.11); }
+  .rail { position: fixed; top: 0; left: 0; bottom: 0; width: 58px; z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 0;
+          border-right: 1px solid var(--line); background: var(--bg-2); }
+  .rail .brand i { width: 18px; height: 18px; border-width: 4px; }
+  .rail a { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; color: var(--ink-3); font-size: 16px; }
+  .rail a.on { background: var(--em-soft); color: var(--em); }
+  .rail small { font-size: 9.5px; margin-top: -4px; color: var(--ink-4); }
+  .screen { left: 58px; display: grid; grid-template-columns: 1fr 330px; }
+  .screen.wide { grid-template-columns: 1fr; }
+  .screen { grid-template-rows: minmax(0, 1fr); }
+  .map > *, .split > *, .g2 > * { min-height: 0; overflow: hidden; }
+  .main { padding: 18px 24px; display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; position: relative; overflow: hidden; }
+  .side { border-left: 1px solid var(--line); background: var(--bg-2); min-height: 0; overflow: hidden; }
+  .bar2 { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .seg { display: flex; border: 1px solid var(--line-2); border-radius: 8px; overflow: hidden; }
+  .seg button { border: 0; background: none; padding: 4px 11px; color: var(--ink-3); font-size: 12px; }
+  .seg button.on { background: var(--em-soft); color: var(--ink); }
+
+  /* the comparison grid: row labels, then one column per rule */
+  .grid { display: grid; grid-template-columns: 130px 1fr; gap: 10px; min-height: 0; }
+  .rowlabels, .col { display: grid; grid-template-rows: 30px 62px repeat(5, 34px) 44px; }
+  .rowlabels > div { display: flex; align-items: center; color: var(--ink-3); font-size: 12px; border-bottom: 1px solid var(--line); }
+  .rowlabels > div:first-child, .rowlabels > div:nth-child(2) { border: 0; }
+  .cols { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; }
+  .col { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 0 12px; }
+  .col.pick { border-color: var(--em); box-shadow: 0 0 0 1px var(--em) inset; }
+  .col > div { display: flex; align-items: center; border-bottom: 1px solid var(--line); color: var(--ink-2); min-width: 0; }
+  .col > div:first-child { justify-content: space-between; border: 0; }
+  .col > div:nth-child(2) { align-items: flex-start; padding-top: 2px; border: 0; }
+  .col > div:last-child { border: 0; }
+  .col h3 { font-size: 14px; line-height: 1.3; color: var(--ink); }
+  .col .vbar { width: 100%; }
+  .col b { color: var(--ink); }
+  .col .btn { width: 100%; }
+
+  .vs { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; min-height: 0; flex: 1; }
+  .vs .card { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow: hidden; }
+  .vs .card.lead { border-color: rgba(169, 139, 255, .45); }
+  .kp { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .kp div { padding: 8px 10px; border-radius: 9px; background: var(--bg-2); border: 1px solid var(--line); }
+  .kp b { display: block; font-size: 18px; }
+  .kp span { color: var(--ink-3); font-size: 11.5px; }
+  .delta { font-size: 11.5px; color: var(--em); }
+  .tabsrow { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+  .split { display: grid; grid-template-columns: 1.1fr 1fr; gap: 14px; flex: 1; min-height: 0; }
+  .split > div { min-height: 0; overflow: hidden; }
+
+  /* request timeline and team board */
+  .timeline { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+  .timeline > div { padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-3); font-size: 12px; min-height: 92px; display: flex; flex-direction: column; gap: 4px; }
+  .timeline > div b { color: var(--ink-2); font-size: 12.5px; }
+  .timeline > div.done { border-color: rgba(61, 220, 151, .35); }
+  .timeline > div.done b::before { content: "✓ "; color: var(--adopted); }
+  .timeline > div.now { border-color: var(--em); background: var(--em-soft); }
+  .timeline > div.now b { color: var(--ink); }
+  .board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; flex: 1; min-height: 0; }
+  .lane { border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .lane .label { display: flex; justify-content: space-between; }
+  .ticket { padding: 10px; border-radius: 9px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 5px; }
+  .ticket b { color: var(--em); }
+  textarea.ta { width: 100%; height: 50px; resize: none; border-radius: 9px; border: 1px solid var(--line-2); background: var(--surface); padding: 8px 10px; color: var(--ink); }
+</style>
+</head>
+<body>
+
+<nav class="rail">
+  <a class="brand" data-go="1" title="Undersigned"><i></i></a>
+  <a class="on" data-go="3" title="Rules">▦</a><small>Rules</small>
+  <a data-go="12" title="Teams">◫</a><small>Teams</small>
+  <a data-go="11" title="Requests">⇣</a><small>Requests</small>
+</nav>
+
+<!-- 1. Home -->
+<section class="screen" data-step="1" data-title="Home">
+  <div class="main">
+    <div class="label em">Undersigned</div>
+    <div class="h1" style="font-size:28px">Compare what the public asked for, rule by rule.</div>
+    <div class="dim" style="max-width:700px">Every ready rule has the same record: letters, campaigns, the sections people argued about, and the agency's answer to each ask. Put any two side by side.</div>
+    <form class="field big" data-go="2" style="max-width:640px"><span class="muted">⌕</span><input value="lead" aria-label="Search rules"><kbd>↵</kbd></form>
+    <div class="bar2"><span class="h2">Rules side by side</span><span class="muted">3 ready · tick two to compare</span></div>
+    <div class="grid">
+      <div class="rowlabels"><div></div><div></div><div>Final rule</div><div>Asks answered</div><div>Changed the rule</div><div>Share changed</div><div>Verdict mix</div><div></div></div>
+      <div class="cols">
+        <div class="col pick"><div><span class="badge ready">Ready</span><input type="checkbox" checked></div><div><h3>Lead and Copper Rule Improvements</h3></div><div>Oct 2024</div><div><b>832</b></div><div><b class="em">139</b></div><div>16.7%</div><div><div data-wf="vbar"></div></div><div><a class="btn sm" data-go="4">Open</a></div></div>
+        <div class="col"><div><span class="badge ready">Ready</span><input type="checkbox"></div><div><h3>PFAS Drinking Water Standard</h3></div><div>Apr 2024</div><div><b>526</b></div><div><b class="em">107</b></div><div>20.3%</div><div><div data-wf="vbar" data-rule="PFAS"></div></div><div><a class="btn sm">Open</a></div></div>
+        <div class="col pick"><div><span class="badge ready">Ready</span><input type="checkbox" checked></div><div><h3>Lead and Copper Rule Revisions</h3></div><div>Jan 2021</div><div><b>1,362</b></div><div><b class="em">290</b></div><div>21.3%</div><div><div data-wf="vbar" data-rule="LCRR"></div></div><div><a class="btn sm primary" data-go="4">Compare 2 ›</a></div></div>
+      </div>
+    </div>
+  </div>
+  <aside class="side" data-wf="chat" data-mode="greet"></aside>
+</section>
+
+<!-- 2. Searching -->
+<section class="screen" data-step="2" data-title="Searching" data-auto="3">
+  <div class="main">
+    <div class="bar2"><span class="h1">Results for “lead”</span><span class="sources-live"><span class="done">Our catalog</span><span>Federal Register</span><span>Regulations.gov</span></span></div>
+    <div class="muted"><span class="spin"></span>&nbsp; Searching three sources. Each result becomes a column.</div>
+    <div class="cols" style="height:380px">
+      <div class="skel" style="border-radius:12px"></div><div class="skel" style="border-radius:12px"></div><div class="skel" style="border-radius:12px"></div><div class="skel" style="border-radius:12px"></div>
+    </div>
+  </div>
+  <aside class="side" data-wf="chat" data-mode="greet"></aside>
+</section>
+
+<!-- 3. Results -->
+<section class="screen wide" data-step="3" data-title="Results">
+  <div class="main">
+    <div class="bar2"><span class="h1">Results for “lead” <span class="muted" style="font-size:14px;font-weight:500">4 rules · 2 ticked</span></span>
+      <div style="display:flex;gap:10px;align-items:center"><div class="seg" data-sort-group data-list="#rescols"><button data-sort="relevance" class="on">Relevance</button><button data-sort="date">Newest</button></div><a class="btn primary sm" data-go="4">Compare 2 ›</a></div></div>
+    <div class="grid">
+      <div class="rowlabels"><div></div><div></div><div>Final rule</div><div>Letters read</div><div>Asks answered</div><div>Changed the rule</div><div>Verdict mix</div><div></div></div>
+      <div class="cols" id="rescols">
+        <div class="col pick" data-rank="1" data-date="2024-10"><div><span class="badge ready">Ready</span><input type="checkbox" checked></div><div><h3>Lead and Copper Rule Improvements</h3></div><div>Oct 2024</div><div><b>1,553</b></div><div><b>832</b></div><div><b class="em">139</b></div><div><div data-wf="vbar"></div></div><div><a class="btn sm" data-go="4">Open</a></div></div>
+        <div class="col pick" data-rank="2" data-date="2021-01"><div><span class="badge ready">Ready</span><input type="checkbox" checked></div><div><h3>Lead and Copper Rule Revisions</h3></div><div>Jan 2021</div><div class="muted">not named</div><div><b>1,362</b></div><div><b class="em">290</b></div><div><div data-wf="vbar" data-rule="LCRR"></div></div><div><a class="btn sm">Open</a></div></div>
+        <div class="col" data-rank="3" data-date="2024-10"><div><span class="badge proc">Being mapped</span></div><div><h3><span class="ph">[Example]</span> Dust-lead hazard standards</h3></div><div class="ph">[date]</div><div>Linking · 80%</div><div class="ph">[n]</div><div class="ph">[n]</div><div><div class="progress" style="width:100%"><i style="width:80%"></i></div></div><div><a class="btn sm" data-go="11">Email me</a></div></div>
+        <div class="col" data-rank="4" data-date="2023-10"><div><span class="badge none">Not indexed</span></div><div><h3><span class="ph">[Example]</span> Aircraft engine lead emissions</h3></div><div class="ph">[date]</div><div><span class="ph">[n]</span>&nbsp;on Regs.gov</div><div class="muted">—</div><div class="muted">—</div><div class="muted">after mapping</div><div><a class="btn sm" data-go="10">Request</a></div></div>
+      </div>
+    </div>
+    <div class="muted" style="font-size:12px">Catalog first, then live search of the Federal Register and Regulations.gov. “Not named” means the agency summarized comments without naming who sent them.</div>
+  </div>
+</section>
+
+<!-- 4. Rule overview, side by side -->
+<section class="screen" data-step="4" data-title="Rule overview">
+  <div class="main">
+    <div class="tabsrow"><div><div class="muted"><a data-go="3">‹ Results</a></div><div class="h1">Lead and copper: 2024 rule against the 2021 rule</div></div>
+      <nav class="tabs"><a class="on">Overview</a><a data-go="5">Sections</a><a data-go="6">Outcomes</a><a>Changes</a></nav></div>
+    <div class="vs">
+      <div class="card lead">
+        <div class="bar2"><div><div class="h2">Lead and Copper Rule Improvements</div><div class="muted">EPA · Final Oct 2024 · <span class="mono">EPA-HQ-OW-2022-0801</span></div></div><a class="btn sm primary" data-go="6">Open map</a></div>
+        <div class="kp"><div><b>1,553</b><span>letters · 1,374 commenters</span></div><div><b>48</b><span>campaigns · 459 letters</span></div><div><b class="em">139</b><span>of 832 asks changed it</span></div></div>
+        <div data-wf="vbar"></div>
+        <div class="h2">Sections most argued</div>
+        <div class="bars"><div data-go="5"><span class="t">§ 141.84 Service lines</span><span class="track"><i style="width:100%"></i></span><span class="v">107</span></div><div><span class="t">§ 141.85 Public education</span><span class="track"><i style="width:56%"></i></span><span class="v">60</span></div><div><span class="t">§ 141.92 Schools</span><span class="track"><i style="width:54%"></i></span><span class="v">58</span></div></div>
+        <div class="h2">Largest campaigns</div>
+        <div class="rows"><div><span>Replace all lead pipes by 2037</span><span>160</span></div><div><span>People served water above 1 and 5 ppb</span><span>64</span></div></div>
+      </div>
+      <div class="card">
+        <div class="bar2"><div><div class="h2">Lead and Copper Rule Revisions</div><div class="muted">EPA · Final Jan 2021 · <span class="mono">EPA-HQ-OW-2017-0300</span></div></div><a class="btn sm">Open map</a></div>
+        <div class="kp"><div><b class="muted">—</b><span>commenters not named</span></div><div><b class="muted">—</b><span>campaigns not grouped</span></div><div><b class="em">290</b><span>of 1,362 asks changed it</span></div></div>
+        <div data-wf="vbar" data-rule="LCRR"></div>
+        <div class="h2">Difference</div>
+        <div class="rows"><div><span>Asks answered</span><span>530 more in 2021</span></div><div><span>Share that changed the rule</span><span>21.3% vs 16.7%</span></div><div><span>Declined</span><span>44% vs 53%</span></div></div>
+        <div class="dim" style="font-size:12px">The 2021 record has outcomes only: the agency summarized comments without naming commenters, so there are no letters, campaigns or citing passages to show.</div>
+      </div>
+    </div>
+  </div>
+  <aside class="side" data-wf="chat" data-mode="greet"></aside>
+</section>
+
+<!-- 5. Sections -->
+<section class="screen" data-step="5" data-title="Sections">
+  <div class="main">
+    <div class="tabsrow"><div><div class="muted">Lead and Copper Rule Improvements</div><div class="h1">Sections</div></div><nav class="tabs"><a data-go="4">Overview</a><a class="on">Sections</a><a data-go="6">Outcomes</a><a>Changes</a></nav></div>
+    <div class="card pad" data-wf="sections"></div>
+    <div class="card pad" style="display:flex;flex-direction:column;gap:7px;min-height:0;overflow:hidden"><div class="bar2"><span class="h2">§ 141.84 · passages that cite it</span><span class="muted">107 citing · 45 rule passages · page 85062</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px" data-wf="passages" data-n="1"></div></div>
+  </div>
+  <aside class="side" data-wf="chat" data-mode="greet"></aside>
+</section>
+
+<!-- 6. Oversight map -->
+<section class="screen" data-step="6" data-title="Oversight map">
+  <div class="main">
+    <div class="tabsrow"><div><div class="label em">Oversight</div><div class="h1">Lead and Copper Rule Improvements</div></div><nav class="tabs"><a data-go="4">Overview</a><a data-go="5">Sections</a><a class="on">Outcomes</a><a>Changes</a></nav></div>
+    <div class="split">
+      <div class="card pad" style="display:flex;flex-direction:column;gap:8px"><div class="ring" data-wf="ring" data-focus="Service line replacement" style="flex:1;min-height:0"></div><div data-wf="legend"></div></div>
+      <div class="card pad" style="display:flex;flex-direction:column;gap:9px" data-wf="inspect"></div>
+    </div>
+  </div>
+  <aside class="side" data-wf="chat" data-mode="greet"></aside>
+</section>
+
+<!-- 7. Ask Iris -->
+<section class="screen" data-step="7" data-title="Ask Iris">
+  <div class="main">
+    <div class="tabsrow"><div><div class="label em">Oversight</div><div class="h1">Lead and Copper Rule Improvements</div></div><nav class="tabs"><a>Overview</a><a>Sections</a><a class="on">Outcomes</a></nav></div>
+    <div class="split"><div class="card pad"><div class="ring" data-wf="ring" data-focus="Service line replacement" style="height:100%"></div></div><div class="card pad" style="display:flex;flex-direction:column;gap:9px" data-wf="inspect"></div></div>
+  </div>
+  <aside class="side" data-wf="chat" data-mode="answer"></aside>
+</section>
+
+<!-- 8. Error -->
+<section class="screen" data-step="8" data-title="Error state">
+  <div class="main">
+    <div class="tabsrow"><div><div class="label em">Oversight</div><div class="h1">Lead and Copper Rule Improvements</div></div><nav class="tabs"><a>Overview</a><a>Sections</a><a class="on">Outcomes</a></nav></div>
+    <div class="split"><div class="card pad"><div class="ring" data-wf="ring" data-focus="Service line replacement" style="height:100%"></div></div><div class="card pad" style="display:flex;flex-direction:column;gap:9px" data-wf="inspect"></div></div>
+  </div>
+  <aside class="side" data-wf="chat" data-mode="error"></aside>
+</section>
+
+<!-- 9. No results -->
+<section class="screen wide" data-step="9" data-title="Empty state">
+  <div class="main">
+    <div class="h1">Results for “school bus idling” <span class="muted" style="font-size:14px;font-weight:500">0 rules</span></div>
+    <div class="cols" style="height:330px">
+      <div class="state" style="grid-column:span 2"><div class="t">No rule matches “school bus idling”</div><div class="dim">Nothing in our catalog, the Federal Register or Regulations.gov, so there is nothing to put in a column.</div>
+        <ul><li>Try “idling”, or the agency name.</li><li>Search by docket ID if you have one.</li></ul>
+        <form style="display:flex;gap:8px" data-go="10"><label class="field" style="width:280px"><input placeholder="Docket ID, e.g. AGENCY-YYYY-NNNN" aria-label="Docket ID"></label><button class="btn primary">Find and request</button></form></div>
+      <div class="state" style="border-style:dotted;align-items:center;justify-content:center;color:var(--ink-4)">empty column</div>
+      <div class="state" style="border-style:dotted;align-items:center;justify-content:center;color:var(--ink-4)">empty column</div>
+    </div>
+  </div>
+</section>
+
+<!-- 10. Request a rule -->
+<section class="screen wide" data-step="10" data-title="Request a rule">
+  <div class="main">
+    <div class="muted"><a data-go="3">‹ Results</a></div>
+    <div class="h1"><span class="ph">[Example]</span> Aircraft engine lead emissions finding <span class="badge none" style="vertical-align:4px">Not indexed</span></div>
+    <div class="muted">EPA · Final action <span class="ph">[date]</span> · <span class="ph">[Docket ID]</span> · <a class="em">Federal Register ↗</a></div>
+    <div class="vs" style="flex:none">
+      <div class="card"><div class="h2">What you'll get, next to every ready rule</div>
+        <div class="grid" style="grid-template-columns:1fr 1fr 1fr 1fr;gap:8px">
+          <div class="kp" style="display:contents"><div><b>Letters</b><span>every comment read</span></div><div><b>Campaigns</b><span>form letters grouped</span></div><div><b>Sections</b><span>passages linked</span></div><div><b>Outcomes</b><span>once the agency answers</span></div></div></div>
+        <div class="kp" style="grid-template-columns:1fr 1fr"><div><b>≈ <span class="ph">[n]</span> h</b><span>to collect <span class="ph">[n]</span> comments, about 1,000 an hour</span></div><div><b>+ about a day</b><span>to read, group, link and match</span></div></div></div>
+      <form class="card" data-go="11"><div class="h2">Request this rule</div>
+        <div class="field" style="height:32px"><span class="dim">Signed in as</span><span class="ph">[you]</span></div>
+        <textarea class="ta" placeholder="Why do you need it? (helps the team approve it)"></textarea>
+        <label style="display:flex;gap:7px;align-items:center"><input type="checkbox" checked> Email me when it's ready</label>
+        <div class="bar2"><span class="muted" style="font-size:11.5px">The team approves each request · 3 open per account</span><button class="btn primary">Request</button></div></form>
+    </div>
+  </div>
+</section>
+
+<!-- 11. Track the request -->
+<section class="screen wide" data-step="11" data-title="Track the request">
+  <div class="main">
+    <div class="bar2"><span class="h1">Requests</span><span class="muted"><span class="ph">[Example]</span> Aircraft engine lead emissions · about <span class="ph">[n]</span> h left</span></div>
+    <div class="timeline">
+      <div class="done"><b>Approved</b>by the team</div><div class="done"><b>Rule text</b>Federal Register</div>
+      <div class="now"><b>Comments</b><span><span class="ph">[n]</span> of <span class="ph">[n]</span></span><div class="progress"><i style="width:45%"></i></div></div>
+      <div><b>Letters</b>text and OCR</div><div><b>Campaigns</b>form letters</div><div><b>Sections</b>citations, then the linker</div><div><b>Responses</b>agency answers</div><div><b>Outcomes</b>quotes checked</div>
+    </div>
+    <div class="vs">
+      <div class="card"><div class="h2">Your other requests</div>
+        <div class="rows"><div><span><span class="ph">[Example]</span> Dust-lead hazard standards</span><span class="badge proc">Linking · 80%</span></div><div><span>Lead and Copper Rule Improvements</span><span class="badge ready">Ready · emailed</span></div></div></div>
+      <div style="display:flex;flex-direction:column;gap:8px"><div class="label">The email you get when it's ready</div><div data-wf="email"></div><span class="muted" style="font-size:11.5px">Shown with a rule that is already mapped.</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- 12. Team board -->
+<section class="screen wide" data-step="12" data-title="Work as a team">
+  <div class="main">
+    <div class="bar2"><div><div class="label">Team</div><div class="h1"><span class="ph">[Team name]</span> · Lead and Copper Rule Improvements</div></div><div style="display:flex;gap:8px"><a class="btn sm">Copy invite link</a><a class="btn primary sm">Assign a section</a></div></div>
+    <div class="board">
+      <div class="lane"><div class="label">Not started <span>1</span></div><div class="ticket"><b>§ 141.92 Schools and child care</b><span class="muted">58 citing passages · unassigned</span></div></div>
+      <div class="lane"><div class="label">Reading <span>1</span></div><div class="ticket"><b>§ 141.86 Tap sampling</b><span class="muted">57 citing passages</span><span><span class="who-dot">B</span><span class="ph">[Member B]</span></span></div></div>
+      <div class="lane"><div class="label">Drafting <span>1</span></div><div class="ticket"><b>§ 141.84 Service line replacement</b><span class="muted">107 citing passages · 3 pinned asks</span><span><span class="who-dot">A</span><span class="ph">[Member A]</span></span></div>
+        <div class="ticket"><span class="label">Memo</span><div data-wf="memo" style="font-size:12px"></div></div></div>
+      <div class="lane"><div class="label">In review <span>1</span></div><div class="ticket"><b>§ 141.85 Public education</b><span class="muted">60 citing passages · 2 pinned asks</span><span><span class="who-dot">C</span><span class="ph">[Member C]</span></span></div></div>
+    </div>
+  </div>
+</section>
+
+<script src="wf.js"></script>
+</body>
+</html>
