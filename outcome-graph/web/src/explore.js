@@ -204,15 +204,18 @@ $("#req-any").addEventListener("click", () => {
 });
 await load();
 resumeRequest();
-onMe(async (m) => {
-  if (!m) return;
+// Someone signed in or out after the page was drawn: redraw everything that depends on who it is.
+onMe(async () => {
   const fresh = await api("/api/platform/me");
-  if (!fresh?.me) return;
+  if (fresh._err) return;
   st.w = fresh;
-  const btn = $("#req-any");
-  if (btn) btn.textContent = "Request a rule by docket ID";
-  const left = $("#req-left");
-  if (left) left.innerHTML = slotsNote(st.w);
+  $("#req-any").textContent = askLabel("Request a rule by docket ID");
+  $("#req-left").innerHTML = slotsNote(st.w);
   draw();
+  // draw() leaves the Federal Register tiles alone, so redraw them for their button labels.
+  if (st.fr.length) {
+    $("#fr").innerHTML = st.fr.map(frTile).join("");
+    wireRequests($("#fr"));
+  }
   resumeRequest();
 });

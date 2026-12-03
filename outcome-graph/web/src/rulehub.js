@@ -295,10 +295,10 @@ async function load() {
 
 W = await boot("rulehub", "explore");
 await load();
-onMe(async (m) => {
-  if (!m) return;
+// Someone signed in or out after the page was drawn: draw it again for whoever it is now.
+onMe(async () => {
   const fresh = await api("/api/platform/me");
-  if (!fresh?.me) return;
+  if (fresh._err) return;
   W = fresh;
   await load();
 });
