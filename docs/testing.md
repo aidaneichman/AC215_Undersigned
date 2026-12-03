@@ -7,7 +7,7 @@ How Undersigned is tested, including Oversight (the application in `outcome-grap
 | Tool | Where | What for |
 |---|---|---|
 | [pytest](https://docs.pytest.org/) | every Python container | unit and integration tests |
-| [pytest-cov](https://pytest-cov.readthedocs.io/) | every Python container | line coverage; the 50% floor is enforced on `api-service` |
+| [pytest-cov](https://pytest-cov.readthedocs.io/) | every Python container | line coverage; floors are enforced on `api-service` (50%) and `outcome-graph` (75%) |
 | [Ruff](https://docs.astral.sh/ruff/) | every Python container | linting (`E`, `F`, `I`, `UP`, `B`, `SIM`), 100-column lines |
 | [httpx](https://www.python-httpx.org/) | `api-service` | the integration tests call the running API over HTTP |
 | FastAPI `TestClient` | `api-service`, `outcome-graph` | the tests call the app in-process, no server |
@@ -33,22 +33,23 @@ Each Python container has a `tests/` folder next to its `src/`. They run offline
 | `campaign-builder` | 56 | exact-match and MinHash grouping, containment for personalized letters, the B-cubed scorer on hand-worked examples, the saved pipeline contract |
 | `passage-stage` | 53 | the citation reader (three families, lists, what it must not match), sentence splitting, glyph repair, the stage end to end |
 | `rule-passages` | 100 | Federal Register collection, chunking that never crosses a section, the ChromaDB store, BM25 and dense retrieval, merged ranking, the eval scorer, config |
-| `response-index` | 12 | parsing the response-to-comments layout, aligning proposed and final rule text, the stage end to end |
+| `response-index` | 23 | parsing the response-to-comments layout, aligning proposed and final rule text, the stage end to end |
 | `api-service` | 55 | every endpoint through FastAPI's `TestClient`: `/health`, `/retrieve`, `/link` (with and without a model), `/rules/{docket}/sections`, `/rules/{docket}/passages`, section counts from `links.parquet`, and the 422s for bad bodies |
 | `linker-train` | 5 | the contrastive trainer's batch logic and the promotion gate |
 | `argument-graph` | 46 | the extractor harness, quote check, candidate pairs and union-find, issue counts, the LLM call wrapper (cache, re-ask, budget guard), the preamble label parser, the stage end to end on a fake backend |
-| `outcome-graph` | 130 | Oversight's API, in the next table |
+| `outcome-graph` | 170 | Oversight's API, in the next table |
 | `frontend` | 21 | the rule page in jsdom: sections listed in reading order, loading and error states, the docket picked from the address or from `/health`, the section panel and its passages; `fetch` is faked per route |
 
-Counts are from CI on 2 Dec 2026. Three of `data-processor`'s tests are skipped there.
+Counts are from 3 Dec 2026. Three of `data-processor`'s tests are skipped there.
 
-**Oversight's 130 tests** run on a small made-up rule (`tests/fakedata.py`), with no database, no model and no network:
+**Oversight's 170 tests** run on a small made-up rule (`tests/fakedata.py`), with no database, no model and no network:
 
 | Area | Files | What they check |
 |---|---|---|
 | Rules, search and requests | `test_platform.py`, `test_federal_register.py`, `test_intake.py`, `test_regulations_gov.py` | the catalog and its sorting, Federal Register search, requesting and approving a rule, the three-request limit, finding the response document |
 | Reading the record | `test_api.py`, `test_store.py`, `test_hub.py`, `test_provenance.py` | asks, topics and organizations, scorecards, and tracing a quote to its page |
 | Iris and the coach | `test_iris_coach.py`, `test_coach.py`, `test_mcp.py` | the event stream, daily limits, giving a question back after a failure, dropping advice that cites something it never looked up. The model is a fake |
+| Asks, reports, drafts and teamwork | `test_workspace.py` | the ask page and rule grid, sections and form-letter campaigns, CSV exports, an organization's report and inbox, co-signing a joint draft, the watchlist, comments, assignments and the home feed |
 | Accounts and teams | `test_accounts.py`, `test_teams.py`, `test_draft.py`, `test_db.py` | sign-in, saved conversations, invite links, shared drafts |
 
 Two of these cross a container boundary and are closer to integration tests: `data-processor/tests/test_downstream.py` runs the real `campaign-builder` CLI on the processor's output when both are installed, and `passage-stage/tests/test_main.py` runs that stage end to end on letters and groups at the schema's paths.
@@ -86,7 +87,7 @@ A real answer from Iris is not tested in CI, because it costs money and changes 
 
 ## Coverage
 
-`--cov` is configured per container in `pyproject.toml` (`[tool.coverage.run] source = ["src"]`). CI writes `coverage.xml` for each container and uploads it as an artifact named `coverage-<container>`. The 50% threshold applies to `api-service` (`[tool.coverage.report] fail_under = 50`); the other containers report without failing. As of 17 Nov 2026, `api-service` is at 94% (309 statements, 18 missed). On 2 Dec 2026, Oversight's backend (`outcome-graph`) is at 61% (4,569 statements, 1,772 missed). That leaves out `src/jobs/`, the scheduled jobs, which need the network and a database. The least covered files are the ones that build the data: `extract.py`, `assign.py` and `build.py`.
+`--cov` is configured per container in `pyproject.toml` (`[tool.coverage.run] source = ["src"]`). CI writes `coverage.xml` for each container and uploads it as an artifact named `coverage-<container>`. `[tool.coverage.report] fail_under` fails the job below 50% for `api-service` and below 75% for `outcome-graph`; the other containers report without failing. As of 17 Nov 2026, `api-service` is at 94% (309 statements, 18 missed). On 3 Dec 2026, Oversight's backend (`outcome-graph`) is at 82% (4,634 statements, 814 missed), and the ten Python containers together are at 78% (9,815 statements, 2,128 missed). The lowest is `linker-train` at 13%, because most of it only runs inside a training job. The Oversight number leaves out `src/jobs/`, the scheduled jobs, which need the network and a database. The least covered files are the ones that build the data: `extract.py`, `assign.py` and `build.py`.
 
 ## Before you commit
 
@@ -164,4 +165,4 @@ If you already have the full stack up from `docker compose up`, skip the compose
 
 Open the run under Actions. The job list shows one `test (<container>)` job per container, `frontend`, `oversight-web` (builds the Oversight pages), `oversight-e2e` (the browser tests) and `integration`. Below the graph, the summary has a `tests` section per job with every test name, its outcome and duration (from `dorny/test-reporter`), and an Artifacts box with the ten `coverage-<container>` files and `playwright-report`. A container's coverage table is in its pytest step's log.
 
-A `test` job turns red for a lint error, a failing test, or (for `api-service`) coverage under 50%. `integration` waits for all `test` jobs and is skipped if any fails.
+A `test` job turns red for a lint error, a failing test, or coverage under the floor (50% for `api-service`, 75% for `outcome-graph`). `integration` waits for all `test` jobs and is skipped if any fails.
