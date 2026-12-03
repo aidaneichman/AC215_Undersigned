@@ -86,6 +86,50 @@ The pipeline turns a docket's public record into files on disk (`./data`) and ve
 
 The same code runs in both places. Only the environment variables in `outcome-graph/src/config.py` change.
 
+### Oversight: solution architecture
+
+The application, in the same three bands as the figure above: who uses it, what runs, and what persists.
+
+```mermaid
+flowchart TB
+  subgraph people [People]
+    V[Visitor<br/>reads the record, asks Iris]
+    S[Signed-in user<br/>requests rules, follows, teams]
+    AD[Admin<br/>approves requests]
+    T[Team member<br/>runs process_request]
+  end
+  subgraph exec [Execution: Cloud Run; docker compose locally]
+    OS[oversight<br/>FastAPI + the built page :8080<br/>Iris, the coach, /mcp]
+    W[rule watcher<br/>Cloud Run job, daily]
+    PR[process_request<br/>by hand, spend-capped]
+    EX[extract → assign → build<br/>asks, verdicts, graph]
+  end
+  subgraph state [State]
+    PG[(Postgres / Cloud SQL<br/>accounts, requests, teams,<br/>conversations, limits)]
+    OUT[(outcomes/docket/<br/>graph.json, details.json,<br/>linker.json)]
+    FA[Firebase Auth /<br/>Identity Platform]
+    CL[Claude<br/>Vertex AI or Anthropic API]
+    FR[Federal Register API]
+    RG[Regulations.gov API]
+  end
+  V --> OS
+  S --> OS
+  AD --> OS
+  T --> PR
+  OS <--> PG
+  OS <--> FA
+  OS <--> CL
+  OS --> OUT
+  W --> FR
+  W --> PG
+  PR --> RG
+  PR --> EX
+  EX --> OUT
+  EX <--> CL
+```
+
+Arrows are who calls what. The page talks only to `oversight`. `oversight` reads each rule's bundle once at startup and Postgres on every signed-in call. The watcher and `process_request` never touch the page: they write the `rules` table and the bundles, which the next request or restart picks up.
+
 ## 3. Technical architecture
 
 | Layer | Technology | Notes |
