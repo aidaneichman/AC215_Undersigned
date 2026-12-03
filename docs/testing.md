@@ -37,12 +37,12 @@ Each Python container has a `tests/` folder next to its `src/`. They run offline
 | `api-service` | 55 | every endpoint through FastAPI's `TestClient`: `/health`, `/retrieve`, `/link` (with and without a model), `/rules/{docket}/sections`, `/rules/{docket}/passages`, section counts from `links.parquet`, and the 422s for bad bodies |
 | `linker-train` | 5 | the contrastive trainer's batch logic and the promotion gate |
 | `argument-graph` | 46 | the extractor harness, quote check, candidate pairs and union-find, issue counts, the LLM call wrapper (cache, re-ask, budget guard), the preamble label parser, the stage end to end on a fake backend |
-| `outcome-graph` | 170 | Oversight's API, in the next table |
+| `outcome-graph` | 172 | Oversight's API, in the next table |
 | `frontend` | 21 | the rule page in jsdom: sections listed in reading order, loading and error states, the docket picked from the address or from `/health`, the section panel and its passages; `fetch` is faked per route |
 
 Counts are from 3 Dec 2026. Three of `data-processor`'s tests are skipped there.
 
-**Oversight's 170 tests** run on a small made-up rule (`tests/fakedata.py`), with no database, no model and no network:
+**Oversight's 172 tests** run on a small made-up rule (`tests/fakedata.py`), with no database, no model and no network:
 
 | Area | Files | What they check |
 |---|---|---|
@@ -87,7 +87,7 @@ A real answer from Iris is not tested in CI, because it costs money and changes 
 
 ## Coverage
 
-`--cov` is configured per container in `pyproject.toml` (`[tool.coverage.run] source = ["src"]`). CI writes `coverage.xml` for each container and uploads it as an artifact named `coverage-<container>`. `[tool.coverage.report] fail_under` fails the job below 50% for `api-service` and below 75% for `outcome-graph`; the other containers report without failing. As of 17 Nov 2026, `api-service` is at 94% (309 statements, 18 missed). On 3 Dec 2026, Oversight's backend (`outcome-graph`) is at 82% (4,634 statements, 814 missed), and the ten Python containers together are at 78% (9,815 statements, 2,128 missed). The lowest is `linker-train` at 13%, because most of it only runs inside a training job. The Oversight number leaves out `src/jobs/`, the scheduled jobs, which need the network and a database. The least covered files are the ones that build the data: `extract.py`, `assign.py` and `build.py`.
+`--cov` is configured per container in `pyproject.toml` (`[tool.coverage.run] source = ["src"]`). CI writes `coverage.xml` for each container and uploads it as an artifact named `coverage-<container>`. `[tool.coverage.report] fail_under` fails the job below 50% for `api-service` and below 75% for `outcome-graph`; the other containers report without failing. As of 17 Nov 2026, `api-service` is at 94% (309 statements, 18 missed). On 3 Dec 2026, Oversight's backend (`outcome-graph`) is at 82% (4,646 statements, 815 missed), and the ten Python containers together are at 78% (9,827 statements, 2,129 missed). The lowest is `linker-train` at 13%, because most of it only runs inside a training job. The Oversight number leaves out `src/jobs/`, the scheduled jobs, which need the network and a database. The least covered files are the ones that build the data: `extract.py`, `assign.py` and `build.py`.
 
 ## Before you commit
 
