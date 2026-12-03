@@ -71,7 +71,7 @@ W&B project `undersigned-linker`. The pipeline run is `zyqws7hu`; `in-pre` is th
 
 ## Open
 
-- The pipeline's train step still trains the plain `in` recipe; moving it to `in-pre` is planned for MS4.
+- The pipeline's train step still trains the plain `in` recipe; moving it to `in-pre` is planned for MS5.
 - How many citing letters a new rule needs before the tuned model beats hybrid search there.
 - The cascade as a real batch job, not a replay of saved Sonnet answers.
 - Ideas for closing the gap to Sonnet: below.

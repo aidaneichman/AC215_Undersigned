@@ -152,7 +152,7 @@ The two runs agree on every test passage, so the seed and the data version repro
 
 The gate rejected it, wrongly. The run gets 318 of 490 right, 0.64898, and the served model's `linker.json` stores the same score rounded to 0.649, so "at least as good" failed on rounding. The check now compares at the stored precision (`no_worse` in `src/linker/promote.py`, with tests), and the same decision rerun on this run promotes it. The run ranks every test passage the same as `in`, which was then served, so the API did not change. `in-pre` (65.5%, stored as 0.6551) replaced `in` on 29 Oct after passing the same gate (`docs/evidence/linker-train/in-pre/promotion.json`).
 
-One gap: the pipeline's train step (`vertex/pipeline.py`) still trains the plain `in` recipe, without `preamble_queries`, so a run today reproduces `in` (64.9% on both runs above) and the gate would refuse it against `in-pre` (65.5%). Updating the step is planned for MS4.
+One gap: the pipeline's train step (`vertex/pipeline.py`) still trains the plain `in` recipe, without `preamble_queries`, so a run today reproduces `in` (64.9% on both runs above) and the gate would refuse it against `in-pre` (65.5%). Updating the step is planned for MS5.
 
 The same gate is the retraining trigger MS5 needs: a new docket's citing letters come in, the pipeline trains, and the API only changes if the new model wins.
 
@@ -661,7 +661,7 @@ docker compose run --rm rule-passages python src/main.py baseline               
 - Both retrievers take an optional `docket_id`, so a request can be "this letter, from this docket". All configured dockets share the collection, and indexing one never deletes another's chunks. A docket that yields no chunks stops the stage with an error instead of emptying the index.
 - `section_ref` is a path such as `III/D/1` (Roman numeral, letter, number) or `PART 328/§ 328.3`.
 
-**Tests:** `cd rule-passages && uv run pytest` (97 tests, offline, no model download). `uv run ruff check .` is clean. Example run and logs: [`docs/evidence/rule-passages/`](docs/evidence/rule-passages/README.md).
+**Tests:** `cd rule-passages && uv run pytest` (100 tests, offline, no model download). `uv run ruff check .` is clean. Example run and logs: [`docs/evidence/rule-passages/`](docs/evidence/rule-passages/README.md).
 
 ### api-service
 
@@ -929,5 +929,5 @@ which two readers agree.
 | --------- | ------ | --------------------------------------------------------------------- |
 | MS2       | 20 Oct | Containers, one command, DVC, rule passages in ChromaDB, passage stage, baselines, hand check, API and rule page |
 | MS3       | 12 Nov | Shipped: the trained linker, trained on Vertex AI and tracked in W&B; a Vertex AI pipeline with a promotion gate; the API with `POST /link` on Cloud Run; request logging |
-| MS4       | 1 Dec  | Full rule page, CI and tests, reworded-letter stress test, transfer docket, the pipeline's train step on the `in-pre` recipe, the reader (small model, then large when unsure, with the quote check) |
-| MS5       | 15 Dec | GKE, CI/CD, gated retraining, video, blog |
+| MS4       | 1 Dec  | Shipped: Oversight, the application, with rule search, Iris and rule requests; CI with unit, integration and browser tests; the design document; the reworded-letter test |
+| MS5       | 15 Dec | GKE, CI/CD, gated retraining with the pipeline's train step on the `in-pre` recipe, the reader (small model, then large when unsure, with the quote check), transfer docket, video, blog |
