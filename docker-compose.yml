@@ -191,6 +191,7 @@ services:
       AUTH_EMULATOR_PUBLIC: http://127.0.0.1:9099
       LLM_BACKEND: anthropic
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-admin@example.com}
     ports:
       - 8080:8080
     depends_on:

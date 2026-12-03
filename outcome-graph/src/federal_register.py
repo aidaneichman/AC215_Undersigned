@@ -148,6 +148,19 @@ def lookup(docket: str, today: dt.date | None = None) -> dict | None:
     return rows[0] if rows else None
 
 
+def has_documents(docket: str) -> bool:
+    """True when the Federal Register has any document under this docket. lookup() only asks for
+    proposed and final rules, so a docket of notices looks empty until this check."""
+    query = [("conditions[docket_id]", docket), ("per_page", "1"), ("fields[]", "document_number")]
+    try:
+        with _client() as c:
+            r = c.get(URL, params=query)
+            r.raise_for_status()
+            return bool(r.json().get("results"))
+    except (httpx.HTTPError, ValueError) as e:
+        raise SearchFailed(f"Federal Register request failed: {e}") from e
+
+
 # What rule-passages keeps next to each text (rule-passages/src/rule_passages/collect.py).
 TEXT_FIELDS = ("document_number", "title", "type", "publication_date", "citation", "html_url",
                "raw_text_url", "docket_ids", "action", "dates", "abstract")  # fmt: skip
