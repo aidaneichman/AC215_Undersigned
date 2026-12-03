@@ -53,6 +53,15 @@ test("a rule that is not built asks a signed-out visitor to sign in", async ({ p
   await expect(page.locator("#more .sf-tile.summary").first().getByRole("button", { name: "Sign in to request" })).toBeVisible();
 });
 
+test("clicking a ready rule's card opens its overview", async ({ page }) => {
+  await page.goto("/rules");
+  await expect(page.locator("#loading")).toBeHidden();
+  const tile = page.locator("#more .sf-tile.ready").first();
+  await expect(tile).toBeVisible();
+  await tile.locator("h3").click();
+  await expect(page).toHaveURL(/\/rule\/[^/]+\/overview/);
+});
+
 test("requests ask a signed-out visitor to sign in", async ({ page }) => {
   await page.goto("/requests");
   await expect(page.locator(".sf-top .sf-places a.on")).toHaveText("Requests");
