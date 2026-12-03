@@ -47,6 +47,12 @@ test("a search with no match offers a request by docket ID", async ({ page }) =>
   await expect(page.locator("#by-docket input[name=docket]")).toBeVisible();
 });
 
+test("a rule that is not built asks a signed-out visitor to sign in", async ({ page }) => {
+  await page.goto("/rules");
+  await expect(page.locator("#loading")).toBeHidden();
+  await expect(page.locator("#more .sf-tile.summary").first().getByRole("button", { name: "Sign in to request" })).toBeVisible();
+});
+
 test("requests ask a signed-out visitor to sign in", async ({ page }) => {
   await page.goto("/requests");
   await expect(page.locator(".sf-top .sf-places a.on")).toHaveText("Requests");
