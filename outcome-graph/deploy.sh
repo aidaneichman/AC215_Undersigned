@@ -50,7 +50,9 @@ for G in $DATA/derived/outcomes/*/graph.json; do
   cp $DATA/raw/$D/rtc/rtc.pdf "$CTX/data/outcomes/$D/" 2>/dev/null || true  # EPA's document, for citations
   cp $DATA/derived/outcomes/$D/excerpt_vec*.{npy,parquet} "$CTX/data/outcomes/$D/" 2>/dev/null || true
   cp $DATA/derived/outcomes/$D/{ask,rule}_vec_*.npy "$CTX/data/outcomes/$D/" 2>/dev/null || true
-  cp $DATA/derived/responses/$D/{entries,rule_diff}.parquet "$CTX/data/responses/$D/"
+  cp $DATA/derived/responses/$D/entries.parquet "$CTX/data/responses/$D/"
+  # no diff when the Federal Register did not print both the proposed and the final rule text
+  cp $DATA/derived/responses/$D/rule_diff.parquet "$CTX/data/responses/$D/" 2>/dev/null || true
   # Platform pages: linker output, campaigns, letters, passages, and the rule text (section headings).
   cp $DATA/derived/outcomes/$D/linker.json "$CTX/data/outcomes/$D/" 2>/dev/null || true
   for SUB in campaigns letters passages; do

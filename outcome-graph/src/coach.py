@@ -171,6 +171,9 @@ class Index:
     def rule_paras(self) -> tuple[pd.DataFrame, np.ndarray]:
         """Every paragraph of the final rule (and dropped proposal text), embedded once."""
         p = self.s.dir.parents[1] / "responses" / self.s.dir.name / "rule_diff.parquet"
+        if not p.exists():  # a rule built without the proposed-vs-final diff: no rule text to search
+            cols = ["section", "title", "op", "marker", "proposed", "final", "text", "which"]
+            return pd.DataFrame(columns=cols), np.zeros((0, 384), dtype=np.float32)  # bge-small width
         d = pd.read_parquet(p)
         d["text"] = d["final"].where(d["final"].notna(), d["proposed"])
         d["which"] = np.where(d["final"].notna(), "final", "proposed_only")

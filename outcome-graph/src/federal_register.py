@@ -6,6 +6,9 @@ A rulemaking is identified by its Regulations.gov docket. The API gives it in
 like `ED_FRDOC_0001`, which is skipped. Older entries only list free text in `docket_ids`
 ("Docket ID ED-2021-OCR-0166", "FRL-5423.2-01-OW"), so the docket is parsed from there instead.
 
+save_rule_texts() saves a docket's proposed and final rules as text, for the proposed-vs-final diff
+(response-index/src/rule_diff.py), in the same files rule-passages writes.
+
 Statuses, from the docket's documents:
     final rule published                         awaiting_rtc
     proposed, comment period still open          open_for_comment
@@ -15,7 +18,9 @@ Statuses, from the docket's documents:
 from __future__ import annotations
 
 import datetime as dt
+import json
 import re
+from pathlib import Path
 
 import httpx
 
@@ -138,3 +143,45 @@ def lookup(docket: str, today: dt.date | None = None) -> dict | None:
     docs = fetch([("conditions[docket_id]", docket)], pages=1)
     rows = [r for r in rules_from(docs, today or dt.date.today()) if r["docket"] == docket]
     return rows[0] if rows else None
+
+
+# What rule-passages keeps next to each text (rule-passages/src/rule_passages/collect.py).
+TEXT_FIELDS = ("document_number", "title", "type", "publication_date", "citation", "html_url",
+               "raw_text_url", "docket_ids", "action", "dates", "abstract")  # fmt: skip
+
+
+def save_rule_texts(docket: str, out_dir: Path) -> list[str]:
+    """Save the docket's proposed and final rules under out_dir/<docket>/: <number>.txt, the raw
+    text as served, and <number>.json, its fields. Files already there are not fetched again.
+    Returns the document numbers on disk."""
+    folder = out_dir / docket
+    folder.mkdir(parents=True, exist_ok=True)
+    query: list[tuple[str, str]] | None = [
+        ("conditions[docket_id]", docket), ("conditions[type][]", "RULE"),
+        ("conditions[type][]", "PRORULE"), ("order", "oldest"), ("per_page", "100"),
+        *[("fields[]", f) for f in TEXT_FIELDS],
+    ]  # fmt: skip
+    url: str | None = URL
+    saved = []
+    try:
+        with _client() as c:
+            docs: list[dict] = []
+            while url:  # next_page_url carries the query on
+                r = c.get(url, params=query)
+                r.raise_for_status()
+                page = r.json()
+                docs += page.get("results") or []
+                url, query = page.get("next_page_url"), None
+            for doc in docs:
+                number = doc["document_number"]
+                text, meta = folder / f"{number}.txt", folder / f"{number}.json"
+                if not text.exists() and doc.get("raw_text_url"):
+                    t = c.get(doc["raw_text_url"], timeout=120)
+                    t.raise_for_status()
+                    text.write_text(t.text, encoding="utf-8")
+                if not meta.exists():
+                    meta.write_text(json.dumps({k: doc.get(k) for k in TEXT_FIELDS}, indent=2))
+                saved.append(number)
+    except (httpx.HTTPError, ValueError) as e:
+        raise SearchFailed(f"Federal Register request failed: {e}") from e
+    return saved

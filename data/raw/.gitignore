@@ -3,3 +3,5 @@
 /nyag
 /EPA-HQ-OAR-2017-0355
 /EPA-HQ-OW-2022-0801
+# response documents fetched by rule intake (outcome-graph/src/jobs/process_request.py)
+/*/rtc/
