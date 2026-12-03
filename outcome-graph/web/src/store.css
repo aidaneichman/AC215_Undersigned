@@ -149,8 +149,9 @@ body.chb > .sf-top .bell-slot, body.chb > .sf-top .sf-acct { display: none; }  /
 .sf-tile .f { color: var(--sf-ink2); font-size: 12px; }
 .sf-tile .f b { color: var(--sf-ink); }
 .sf-tile .abs { color: var(--sf-ink3); font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 0; }
-.sf-tile .acts { display: flex; gap: 6px; margin-top: auto; padding-top: 4px; }
+.sf-tile .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 4px; }
 .sf-tile .acts .sf-btn { flex: 1; }
+.sf-tile .acts .sf-slots { flex: 1 0 100%; }
 .sf-how { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .sf-how div { display: flex; gap: 10px; align-items: flex-start; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--sf-line); color: var(--sf-ink3); font-size: 12px; }
 .sf-how b { display: block; color: var(--sf-ink); font-size: 13px; font-weight: 600; }
