@@ -108,15 +108,60 @@ export function irisDrop(size = 40) {
       <ellipse cx="34" cy="48" rx="6" ry="11" fill="#fff" opacity=".55" transform="rotate(25 34 48)"/></svg><i class="eye"><b></b></i></span>`;
 }
 
-// Iris writes [[ask:9.1:0]], [[org:14]] or [[sec:141.84]] where it cites the record.
-function withCites(text, ruleKey) {
-  return esc(text).replace(/\[\[(ask:[0-9A-Za-z.]+:\d+|org:\d+|sec:[0-9.]+)\]\]/g, (_, id) => {
-    const m = id.match(/^ask:(.+):(\d+)$/);
-    if (m && ruleKey) return `<a class="cite" href="/ask/${esc(ruleKey)}-${esc(m[1])}-${esc(m[2])}">${esc(ruleKey)} ${esc(m[1])}</a>`;
-    const s = id.match(/^sec:(.+)$/);
-    if (s && ruleKey) return `<a class="cite" href="/rule/${esc(ruleKey)}/sections?ref=${esc(s[1])}">§ ${esc(s[1])}</a>`;
-    return `<span class="cite">${esc(id)}</span>`;
-  });
+// Iris cites the record as [[ask:9.1:0]], [[sec:141.84]], [[org:14]] or [[topic:9.7]]. Asks and sections
+// link to their pages. A commenter or a topic links to it on the map, and shows a plain word until
+// nameCites() puts its name in.
+const PLAIN = { org: "a commenter", topic: "a topic" };
+
+function cite(id, ruleKey) {
+  const ask = id.match(/^ask:(.+):(\d+)$/);
+  if (ask && ruleKey) return `<a class="cite" href="/ask/${esc(ruleKey)}-${esc(ask[1])}-${esc(ask[2])}">${esc(ruleKey)} ${esc(ask[1])}</a>`;
+  const sec = id.match(/^sec:(.+)$/);
+  if (sec && ruleKey) return `<a class="cite" href="/rule/${esc(ruleKey)}/sections?ref=${esc(sec[1])}">§ ${esc(sec[1])}</a>`;
+  const word = PLAIN[id.split(":")[0]] || "the record";
+  if (ruleKey) return `<a class="cite" data-node="${esc(id)}" href="/rule/${esc(ruleKey)}?n=${encodeURIComponent(id)}">${word}</a>`;
+  return `<span class="cite" data-node="${esc(id)}">${word}</span>`;
+}
+
+// One line of the answer: citations, **bold** and *italics*.
+function inline(line, ruleKey) {
+  return esc(line)
+    .replace(/\[\[([a-z]+:[0-9A-Za-z.:]+)\]\]/g, (_, id) => cite(id, ruleKey))
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>");
+}
+
+// The answer as paragraphs and lists. Iris writes a little markdown: short paragraphs, "- " bullets,
+// "1. " numbered points, and now and then a "### " heading, shown here as a bold line.
+function answerHtml(text, ruleKey) {
+  let html = "", list = "";
+  for (const line of text.split("\n")) {
+    const bullet = line.match(/^\s*[-*•]\s+(.*)/), numbered = line.match(/^\s*\d+[.)]\s+(.*)/);
+    const kind = bullet ? "ul" : numbered ? "ol" : "";
+    if (list && kind !== list) { html += `</${list}>`; list = ""; }
+    if (kind) {
+      if (!list) { html += `<${kind}>`; list = kind; }
+      html += `<li>${inline((bullet || numbered)[1], ruleKey)}</li>`;
+    } else if (line.trim()) {
+      const heading = line.match(/^#{1,4}\s+(.*)/);
+      html += heading ? `<p><strong>${inline(heading[1], ruleKey)}</strong></p>` : `<p>${inline(line, ruleKey)}</p>`;
+    }
+  }
+  return list ? `${html}</${list}>` : html;
+}
+
+// Fill in the names of the commenters and topics an answer cites. Each id is looked up once per page.
+const NAMES = new Map();
+async function nameCites(el, docket) {
+  for (const c of el.querySelectorAll("[data-node]")) {
+    const id = c.dataset.node;
+    if (!NAMES.has(id)) {
+      const url = `/api/node/${encodeURIComponent(id)}${docket ? `?docket=${encodeURIComponent(docket)}` : ""}`;
+      NAMES.set(id, fetch(url).then((r) => (r.ok ? r.json() : null)).then((d) => d?.node?.label || null).catch(() => null));
+    }
+    const name = await NAMES.get(id);
+    if (name) c.textContent = name;
+  }
 }
 
 const TOOL_LABEL = { search: "search", get_node: "read", neighbors: "neighbors", search_comments: "search comments", search_rule_text: "search rule text",
@@ -185,7 +230,7 @@ export function irisFab({ scope = "any rule", docket = null, ruleKey = "", conte
     drop.classList.add("thinking");
     let text = "";
     try {
-      const r = await teamFetch("/api/ask", { json: { question: context ? `${context}\n\n${q}` : q, docket, history } });
+      const r = await teamFetch("/api/ask", { json: { question: context ? `${context}\n\n${q}` : q, docket, history, graph: false } });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail?.message || `Iris couldn't answer (${r.status}).`);
       const rd = r.body.getReader(), dec = new TextDecoder();
       let buf = "";
@@ -206,12 +251,13 @@ export function irisFab({ scope = "any rule", docket = null, ruleKey = "", conte
           } else if (ev.type === "text") {
             steps.querySelectorAll(".run").forEach((s) => s.classList.remove("run"));
             text += ev.delta;
-            a.innerHTML = withCites(text, ruleKey) + `<span class="sf-caret"></span>`;
+            a.innerHTML = answerHtml(text, ruleKey) + `<span class="sf-caret"></span>`;
           } else if (ev.type === "error") throw new Error(ev.message || "Iris couldn't answer.");
         }
         log.scrollTop = log.scrollHeight;
       }
-      a.innerHTML = withCites(text, ruleKey);
+      a.innerHTML = answerHtml(text, ruleKey);
+      nameCites(a, docket);
       history.push({ role: "user", content: q }, { role: "assistant", content: text });
     } catch (err) {
       a.outerHTML = `<div class="sf-state err"><div class="t">Iris couldn't finish this answer</div><div>${esc(err.message)}</div>

@@ -159,7 +159,7 @@
 .lt-paper b { color: var(--ink); font-weight: 600; }
 
 @media print {
-  body.lt-open .ch-side, body.lt-open .ch-top, body.lt-open .dw, body.lt-open .lt-back, body.lt-open .lt-top, body.lt-open .ch-toast { display: none !important; }
+  body.lt-open .ch-side, body.lt-open .ch-crumbs, body.lt-open .dw, body.lt-open .lt-back, body.lt-open .lt-top, body.lt-open .ch-toast { display: none !important; }
   body.lt-open, body.lt-open .ch, body.lt-open .lt-scroll { background: #fff !important; }
   body.lt-open .ch { display: block; }
   body.lt-open .lt { position: static; padding: 0; display: block; }

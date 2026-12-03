@@ -76,6 +76,9 @@ def rules_from(docs: list[dict], today: dt.date, skip: set[str] = frozenset()) -
         if not finals and not props:
             continue
         latest = (finals or props)[-1]
+        # The newest document can lack an abstract (a short amendment, say), so take the newest one that has it.
+        with_abstract = [d for d in finals or props if d.get("abstract")]
+        abstract = with_abstract[-1]["abstract"] if with_abstract else None
         close = props[-1].get("comments_close_on") if props else None
         if finals:
             status = "awaiting_rtc"
@@ -87,7 +90,7 @@ def rules_from(docs: list[dict], today: dt.date, skip: set[str] = frozenset()) -
         rows.append({"docket": docket, "title": latest["title"], "agency": agency_of(latest), "status": status,
                      "proposed_on": props[0]["publication_date"] if props else None,
                      "final_on": finals[0]["publication_date"] if finals else None, "comments_close": close,
-                     "fr_url": latest.get("html_url"), "abstract": latest.get("abstract"),
+                     "fr_url": latest.get("html_url"), "abstract": abstract,
                      "comments": max((c for c in counts if c is not None), default=None),
                      "short": None, "bundle_version": None, "asks": None, "changed": None})  # fmt: skip
     return rows

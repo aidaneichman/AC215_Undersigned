@@ -42,7 +42,7 @@ export function date(iso) {
 export const OUTCOME = {
   adopted: { label: "Adopted", color: "#3ddc97" },
   partly_adopted: { label: "Partly adopted", color: "#f5c451" },
-  declined: { label: "Rejected", color: "#ff6b6b" },
+  declined: { label: "Declined", color: "#ff6b6b" },
   clarified: { label: "Explained", color: "#8b9bb4" },
   already_required: { label: "Already in rule", color: "#a98bff" },
 };
@@ -51,7 +51,7 @@ export const TYPES = { utility: "Utility", trade: "Trade group", state: "State",
   individual: "Individuals", academic: "Academic", labor: "Labor", federal: "Federal", campaign: "Form-letter campaign", other: "Other", unknown: "Unknown",
   none: "No backers on record" };
 // Whether the rule text changed for an ask (src/provenance.py): "changed" only when EPA adopted it, "edited" when EPA
-// edited the text but did not adopt the ask. Never shown as "Text changed" next to a Rejected or Explained chip.
+// edited the text but did not adopt the ask. Never shown as "Text changed" next to a Declined or Explained chip.
 export const TEXT = { changed: "Rule text changed", edited: "Text edited, not as asked", none: "No text change" };
 export const textTag = (t, short = false) => (t === "changed" ? `<span class="tchg">${short ? "Text changed" : TEXT.changed}</span>`
   : t === "edited" ? `<span class="tedit" title="EPA edited this text, but its answer to this ask was not to adopt it">${short ? "Edited, not as asked" : TEXT.edited}</span>` : "");
@@ -117,12 +117,15 @@ export function mountChrome({ active = "", crumbs = [], rule = null } = {}) {
   const root = document.createElement("div");
   root.className = "ch";
   root.innerHTML = `<aside class="ch-side"><a class="ch-brand" href="/"><span class="ch-ring"></span>Undersigned</a><nav class="ch-nav"></nav><div class="ch-foot"></div></aside>
-    <div class="ch-body"><header class="ch-top"><div class="ch-crumbs"></div>
-      <button type="button" class="ch-search" aria-label="Search">${ICON.search}<span>Jump to a rule, org, section or ask</span><kbd>⌘K</kbd></button>
-      <div class="ch-right"><div class="ch-dev" hidden></div></div></header><main class="ch-main"></main></div>`;
+    <div class="ch-body"><nav class="ch-crumbs" aria-label="Breadcrumb"></nav><main class="ch-main"></main></div>`;
   document.body.prepend(root);
-  const top = storeNav(document.createElement("header"), { active: placeOf(location.pathname) });  // the storefront nav above the sidebar
+  // The storefront nav is the only header. The account (or the dev identity menu) goes in its right side.
+  const top = storeNav(document.createElement("header"), { active: placeOf(location.pathname) });
   document.body.prepend(top);
+  const acct = document.createElement("div");
+  acct.className = "ch-dev";
+  acct.hidden = true;
+  top.querySelector(".sf-right").append(acct);
   top.querySelector("[data-palette]").addEventListener("click", () => openPalette());
   const S = { active, rule, data: null };
   PK_RULE = rule?.key || "";
@@ -164,15 +167,14 @@ export function mountChrome({ active = "", crumbs = [], rule = null } = {}) {
     h += a(d.claim ? `/org/${d.claim.slug}` : `/rule/${ruleKey}?tab=score`, "Org scorecards", ICON.score, "ov:org");
     nav.innerHTML = h;
     foot.innerHTML = d.me ? a("/team", d.team ? `Team room · ${d.team}` : "Team room", ICON.team, "team") : a("/methods", "How this is built", "", "methods");
-    if (import.meta.env.DEV && d.dev) devMenu(root.querySelector(".ch-dev"), d);
-    else if (S.data) accountSlot(root.querySelector(".ch-dev"), d);  // only once sign-in has restored
+    if (import.meta.env.DEV && d.dev) devMenu(acct, d);
+    else if (S.data) accountSlot(acct, d);  // only once sign-in has restored
   }
 
   const load = () => api("/api/chrome").catch(() => ({ me: null, rules: [] }));
   const data = initAuth().then(() => ready).catch(() => null).then(seedFromURL).then(load).then((d) => { S.data = d; draw(); return d; });
   draw();
 
-  root.querySelector(".ch-search").addEventListener("click", () => openPalette());
   document.addEventListener("keydown", (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); }
     else if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) { e.preventDefault(); openPalette(); }
@@ -346,7 +348,7 @@ export function irisPanel(el, { scope = "", docket = null, ruleKey = "", context
     if (!config()?.agent) { a.className = "iris-note"; a.textContent = "Iris is off on this server, so this question was not sent."; return; }
     let text = "";
     try {
-      const r = await teamFetch("/api/ask", { json: { question: `${context}\n\n${q}`, docket, history } });
+      const r = await teamFetch("/api/ask", { json: { question: `${context}\n\n${q}`, docket, history, graph: false } });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail?.message || "Iris could not answer.");
       const rd = r.body.getReader(), dec = new TextDecoder();
       let buf = "";

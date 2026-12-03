@@ -113,7 +113,7 @@ a.ot-r:hover { background: var(--hover); color: var(--ink); }
   @page { margin: 14mm 12mm; }
   html, body { background: #fff !important; color: #111 !important; font-size: 11px; }
   .ch { display: block; }
-  .ch-side, .ch-top, .op-acts, .op-side, .ch-toast, .pk, .iris { display: none !important; }
+  .ch-side, .ch-crumbs, .op-acts, .op-side, .ch-toast, .pk, .iris { display: none !important; }
   .print-only { display: block; }
   .memo-k { color: #555; font-size: 10px; margin-bottom: 4px; }
   .op-wrap { padding: 0; max-width: none; }

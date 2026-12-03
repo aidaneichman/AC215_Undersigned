@@ -13,7 +13,7 @@
 
 2. Whether the rule text changed for an ask. The ask's verdict and EPA's change summary can disagree:
    EPA can say no to an ask and still edit the same paragraph ("declined" with a change summary).
-   Counting that as "changed the rule text" next to a "Rejected" chip reads as a contradiction, so:
+   Counting that as "changed the rule text" next to a "Declined" chip reads as a contradiction, so:
 
    changed  verdict adopted or partly adopted, and EPA summarized a text change
    edited   any other verdict, and EPA summarized a text change: "Text edited, not as asked"
