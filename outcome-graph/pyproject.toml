@@ -41,3 +41,6 @@ source = ["src"]
 # Cloud Run job entrypoints: they fetch from the Federal Register and run the pipeline, so they
 # have nothing to exercise without network and Postgres.
 omit = ["src/jobs/*"]
+
+[tool.coverage.report]
+fail_under = 75

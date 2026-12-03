@@ -286,7 +286,7 @@ def _inbox_rows(u: dict) -> list[dict]:
                      "text": f"{who} {verb} {whose}, {pid}.", "sub": sub, "rule": pid.split("-")[0], "href": f"/ask/{pid}", "opens": "Ask",
                      "when": last.get("updated_at") or last.get("created_at"), "demo": any(v.get("demo") for v in vs)})  # fmt: skip
 
-    state = {s["id"].split(":", 1)[1]: s for s in P._all("inbox", owner=u["id"])}
+    state = {s["id"].removeprefix(f"{u['id']}:"): s for s in P._all("inbox", owner=u["id"])}  # local ids have a ":" too
     for r in rows:
         s = state.get(r["id"]) or {}
         r["done"] = bool(s.get("done"))
