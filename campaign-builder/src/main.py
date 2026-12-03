@@ -4,7 +4,8 @@ For each docket in DOCKET_IDS, reads DATA_DIR/derived/letters/<docket>/letters.p
 DATA_DIR/derived/campaigns/<docket>/assignments.parquet, the paths in schema.md.
 GROUPING_METHOD selects the grouper: "exact" (identical text), "minhash" (Jaccard of phrases) or
 "containment" (how much of one letter's wording the other contains, for personalized form letters;
-see containment.py).
+see containment.py). With MEANING_PASS set, letters containment leaves ungrouped can then join a
+group whose letters say the same thing in other words (see meaning_pass.py). It is off by default.
 
 Beside the assignments it writes summary.json: the counts, B-cubed when EPA grouped any of the
 letters, and the sha256 of the letters file it read, so the result can be tied to its input
@@ -16,6 +17,7 @@ Environment:
   GROUPING_METHOD         exact, minhash or containment, default containment
   MINHASH_THRESHOLD       Jaccard for minhash, default 0.8
   CONTAINMENT_THRESHOLD   for containment, default 0.5
+  MEANING_PASS            1, true or on to run the meaning pass after containment; default off
 """
 
 from __future__ import annotations
@@ -31,17 +33,24 @@ import pandas as pd
 from dotenv import load_dotenv
 
 import containment
+import meaning_pass
 from bcubed import score_frames
 from exact_match import MIN_WORDS, group_exact, summarize
 from minhash_grouping import group_minhash, representative_tables
 
 
 def build_docket(
-    docket: str, data_dir: Path, method: str = "containment", threshold: float | None = None
+    docket: str,
+    data_dir: Path,
+    method: str = "containment",
+    threshold: float | None = None,
+    meaning: bool = False,
+    embed=None,
 ) -> bool:
     """Group one docket's letters. False if the processor wrote no letters for it.
 
-    threshold defaults to containment.THRESHOLD for containment and 0.8 for MinHash."""
+    threshold defaults to containment.THRESHOLD for containment and 0.8 for MinHash. meaning runs
+    the meaning pass after containment; embed replaces meaning_pass.embed_letters (for tests)."""
     letters_path = data_dir / "derived" / "letters" / docket / "letters.parquet"
     if not letters_path.exists():
         print(f"[{docket}] no letters at {letters_path}; run data-processor first", file=sys.stderr)
@@ -54,6 +63,8 @@ def build_docket(
         return False
     if method not in {"exact", "minhash", "containment"}:
         raise ValueError("GROUPING_METHOD must be exact, minhash or containment")
+    if meaning and method != "containment":
+        raise ValueError("MEANING_PASS runs after containment: set GROUPING_METHOD=containment")
     if threshold is None:
         threshold = containment.THRESHOLD if method == "containment" else 0.8
     if method == "exact":
@@ -62,6 +73,17 @@ def build_docket(
         assignments = group_minhash(letters, threshold=threshold)
     else:
         assignments = containment.group_containment(letters, threshold=threshold)
+    added = None
+    if meaning:
+        words = {
+            i: meaning_pass.word_count(t)
+            for i, t in zip(letters.letter_id, letters.text, strict=True)
+        }
+        text_of = dict(zip(letters.letter_id, letters.text, strict=True))
+        ids = meaning_pass.letters_to_embed(assignments, words)
+        vectors = (embed or meaning_pass.embed_letters)({i: text_of[i] for i in ids})
+        assignments = meaning_pass.add_by_meaning(assignments, vectors, words)
+        added = assignments[assignments.method == "meaning"]
     out = data_dir / "derived" / "campaigns" / docket / "assignments.parquet"
     out.parent.mkdir(parents=True, exist_ok=True)
     assignments.to_parquet(out, index=False)
@@ -95,10 +117,25 @@ def build_docket(
                 "common_limit": containment.COMMON_LIMIT,
             }
         )
+    if added is not None:
+        summary["meaning_pass"] = {
+            "model": meaning_pass.MODEL,
+            "cutoff": meaning_pass.CUTOFF,
+            "margin": meaning_pass.MARGIN,
+            "max_words": meaning_pass.MAX_WORDS,
+            "max_length_ratio": meaning_pass.MAX_LENGTH_RATIO,
+            "letters_added": int(len(added)),
+            "groups_added_to": int(added.campaign_id.nunique()),
+        }
     status = summarize(assignments)
     if method != "exact":
         status = status.replace("exact-match", method)
     print(f"[{docket}] {status}")
+    if added is not None:
+        print(
+            f"[{docket}] meaning pass added {len(added)} letters to "
+            f"{added.campaign_id.nunique()} groups"
+        )
 
     # EPA's grouping only exists for letters inside campaign attachments, so score when present.
     if "epa_campaign_id" in letters and letters["epa_campaign_id"].notna().any():
@@ -129,7 +166,8 @@ def main() -> int:
         threshold = float(os.getenv("CONTAINMENT_THRESHOLD") or containment.THRESHOLD)
     else:
         threshold = float(os.getenv("MINHASH_THRESHOLD") or 0.8)
-    done = [build_docket(docket, data_dir, method, threshold) for docket in dockets]
+    meaning = (os.getenv("MEANING_PASS") or "").strip().lower() in {"1", "true", "on"}
+    done = [build_docket(docket, data_dir, method, threshold, meaning) for docket in dockets]
     return 0 if all(done) else 1
 
 

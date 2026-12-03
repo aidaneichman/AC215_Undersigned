@@ -18,3 +18,7 @@ Grouping does not survive LLM rewording. On the same sample, containment put 2 o
 campaign letters and none of the more heavily reworded ones with their campaign. MinHash at 0.5 and 0.8
 found none. Rerun: `DATA_DIR=<data folder> uv run python scripts/reworded_minhash.py`; details in
 [`docs/evidence/campaign-builder/reworded.md`](../docs/evidence/campaign-builder/reworded.md).
+
+`MEANING_PASS=on` adds a pass after containment (`src/meaning_pass.py`): ungrouped letters that say what a
+group's letters say, in other words, join that group. Off by default. On the whole lead and copper docket
+it adds 45 letters, 25 of them among the 29 reworded letters found by hand, none to a wrong campaign.
