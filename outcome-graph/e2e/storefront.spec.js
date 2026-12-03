@@ -51,7 +51,10 @@ test("a rule that is not built asks a signed-out visitor to sign in", async ({ p
   // The demo catalog is three ready rules. A rule that is not built shows up from the Federal Register.
   await page.goto("/rules?q=perchlorate");
   await expect(page.locator("#loading")).toBeHidden();
-  await expect(page.locator("#fr .sf-tile.fr").first().getByRole("button", { name: "Sign in to request" })).toBeVisible({ timeout: 20_000 });
+  const tile = page.locator("#fr .sf-tile.fr").first();
+  await expect(tile.getByRole("button", { name: "Sign in to request" })).toBeVisible({ timeout: 20_000 });
+  await expect(tile).not.toContainText("requests left");
+  await expect(page.locator("#req-left")).toBeEmpty();
 });
 
 test("clicking a ready rule's card opens its overview", async ({ page }) => {
