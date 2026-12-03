@@ -81,7 +81,7 @@ export function outcomeBar(o) {
 export function gate(main, { title, lede, rows }) {
   main.innerHTML = `<section class="panel gate"><div class="eyebrow">Undersigned</div><h1>${esc(title)}</h1><p>${esc(lede)}</p>
     <table class="tbl"><tbody>${rows.map(([a, b]) => `<tr><td class="nowrap"><b>${esc(a)}</b></td><td class="dim">${esc(b)}</td></tr>`).join("")}</tbody></table>
-    <div class="row-btns">${DEV ? `<a class="btn primary" href="?as=Aidan">Continue as Aidan (dev)</a><a class="btn" href="?as=Aadil">as Aadil</a>` : `<button type="button" class="btn primary" id="gate-in">Sign in</button>`}<a class="btn" href="/explore">Browse rules without an account</a></div>
+    <div class="row-btns">${DEV ? `<a class="btn primary" href="?as=Aidan">Continue as Aidan (dev)</a><a class="btn" href="?as=Aadil">as Aadil</a>` : `<button type="button" class="btn primary" id="gate-in">Sign in</button>`}<a class="btn" href="/rules">Browse rules without an account</a></div>
     ${DEV ? `<p class="note" style="margin:14px 0 0">Local dev: identities are pretend. Add <code class="inl">?as=Name</code> to any URL, or use the switcher in the header.</p>` : ""}</section>`;
   $("#gate-in")?.addEventListener("click", () => signIn());
 }

@@ -1,0 +1,54 @@
+import { expect, test } from "@playwright/test";
+
+// The storefront flow, signed out: home, search, the best match, the rule's product page, its sections,
+// Iris's slide-over, an empty search, and the requests page asking to sign in.
+
+test("home shows the catalog's ready rules", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator(".sf-top .sf-places a")).toHaveText(["Rules", "Teams", "Requests", "Methods"]);
+  await expect(page.locator("#ready .sf-tile")).toHaveCount(3);
+  await expect(page.locator("#ready")).toContainText("Lead and Copper Rule Improvements");
+});
+
+test("a search features the best match and opens its rule page", async ({ page }) => {
+  await page.goto("/");
+  await page.locator(".sf-hero input[name=q]").fill("lead and copper");
+  await page.getByRole("button", { name: "Search rules" }).click();
+  await expect(page).toHaveURL(/\/rules\?q=lead/);
+  const best = page.locator("#best .sf-best");
+  await expect(best).toContainText("Lead and Copper Rule");
+  await best.getByRole("link", { name: "Open rule" }).click();
+
+  await expect(page).toHaveURL(/\/rule\/[A-Z]+\/overview/);
+  await expect(page.locator(".sf-tabs a.on")).toHaveText("Overview");
+  await expect(page.locator(".sf-box")).toContainText("Open the Oversight map");
+});
+
+test("the sections tab lists the passages that cite a section", async ({ page }) => {
+  await page.goto("/rule/LCRI/sections?ref=141.84");
+  await expect(page.locator("#sec-table tr.is-sel")).toContainText("141.84");
+  await expect(page.locator("#sec-detail .psg").first()).toBeVisible();
+});
+
+test("Iris opens in a slide-over from the rule page", async ({ page }) => {
+  await page.goto("/rule/LCRI/overview");
+  await page.locator(".sf-fab").click();
+  const over = page.locator(".sf-over");
+  await expect(over).toHaveClass(/on/);
+  await expect(over).toContainText("Ask the record");
+  await expect(over.locator(".sf-sugg button").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(over).not.toHaveClass(/on/);
+});
+
+test("a search with no match offers a request by docket ID", async ({ page }) => {
+  await page.goto("/rules?q=zzqxj%20wvvk");
+  await expect(page.locator("#empty .sf-state")).toContainText("No rule matches", { timeout: 20_000 });
+  await expect(page.locator("#by-docket input[name=docket]")).toBeVisible();
+});
+
+test("requests ask a signed-out visitor to sign in", async ({ page }) => {
+  await page.goto("/requests");
+  await expect(page.locator(".sf-top .sf-places a.on")).toHaveText("Requests");
+  await expect(page.locator(".gate h1")).toHaveText("Your rule requests");
+});

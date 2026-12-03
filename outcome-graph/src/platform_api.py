@@ -17,10 +17,12 @@ import csv
 import io
 import itertools
 import json
+import math
 import os
 import re
 import secrets
 import threading
+from collections import Counter
 from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -367,6 +369,31 @@ def rule_overview(key: str, request: Request) -> dict:
                      "team": team and {"name": team["name"], "assignments": sum(1 for a in _all("assign", team=team["id"]) if a["docket"] == r["docket"]),
                                        "watching": any(w["key"] == r["docket"] for w in _all("watch", team=team["id"]))}}  # fmt: skip
     return out
+
+
+VERDICT_INDEX = {"adopted": 0, "partly_adopted": 1, "already_required": 2, "clarified": 3, "declined": 4}
+
+
+@router.get("/api/rule/{key}/ring")
+def rule_ring(key: str) -> dict:
+    """A small copy of the Oversight map for previews: every ask at its place on the ring, its verdict
+    and whether the rule text changed, plus where each topic area sits. Positions are scaled so the
+    ring's outer edge is 1, with y pointing up as on the map. The full graph is 0.5 to 1.5 MB; this is
+    about 25 KB."""
+    r = _rule(key)
+    if r["status"] != "ready":
+        raise HTTPException(404, f"{r['title']} has no outcome map yet")
+    nodes = hub._S(r["docket"]).nodes.values()
+    asks = [n for n in nodes if n["kind"] == "ask"]
+    if not asks or any("x" not in n for n in asks):
+        raise HTTPException(404, f"The outcome map for {r['title']} has no layout")
+    scale = max(math.hypot(n["x"], n["y"]) for n in asks) or 1
+    dots = [[round(n["x"] / scale, 4), round(n["y"] / scale, 4), VERDICT_INDEX.get(n.get("verdict"), 3), int(bool(n.get("changed")))] for n in asks]
+    per_chapter = Counter(n.get("chapter") for n in asks)
+    chapters = [{"label": n["label"], "x": round(n["x"] / scale, 4), "y": round(n["y"] / scale, 4), "asks": per_chapter[n["chapter"]]}
+                for n in nodes if n["kind"] == "chapter" and "x" in n]  # fmt: skip
+    return {"key": r["key"], "title": r["title"], "asks": len(dots), "changed": sum(d[3] for d in dots), "changed_as_asked": r["changed"],
+            "verdicts": r["verdicts"], "order": list(VERDICT_INDEX), "dots": dots, "chapters": chapters}  # fmt: skip
 
 
 # ------------------------------------------------------------------ Sections tab: passages linked to rule sections
