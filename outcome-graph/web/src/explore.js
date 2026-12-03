@@ -2,7 +2,8 @@
 // The catalog is searched and sorted on the server; ready rules open at once. The best match is featured,
 // the rest sit on a shelf, and rules found only on the Federal Register follow with a Request button.
 // Nothing found shows what to try and a request by docket ID.
-import { $, $$, boot, api, esc, fmt, day, pipeline, requestDialog, modal, STAGE, toast } from "./ui.js";
+import { $, $$, boot, api, esc, fmt, day, pipeline, requestDialog, takePendingRequest, slotsNote, slotsFull, modal, STAGE } from "./ui.js";
+import { onMe } from "./auth.js";
 import { vbar, ringPreview, badge, skeletonTiles } from "./store.js";
 
 const URLQ = new URLSearchParams(location.search);
@@ -16,6 +17,7 @@ const FR_STAGE = { awaiting_rtc: "final", open_for_comment: "open", proposed: "c
 const when = (r) => (r.status === "ready" ? `Final ${esc(r.final)}` : r.stage === "final" ? `Final ${day(r.final_on)}`
   : r.stage === "open" ? `Comments close ${day(r.comments_close)}` : `Proposed ${day(r.proposed_on)}`);
 const afterRequest = (docket) => () => { location.href = `/requests?d=${encodeURIComponent(docket)}`; };
+const askLabel = (label) => (st.w?.me ? label : "Sign in to request");
 
 function best(r) {
   return `<div class="sf-best"><a class="art" data-ring="${esc(r.key)}" aria-label="Open the outcome map for ${esc(r.title)}"></a>
@@ -34,10 +36,10 @@ function tile(r) {
   } else if (r.status === "requested") {
     body = `${pipeline(r.request.state, PIPE, LABEL)}<span class="f">${esc(r.request.label)} · ${r.request.n} ${r.request.n === 1 ? "person" : "people"} asked</span>`;
     acts = r.request.mine ? `<a class="sf-btn sm" href="/requests?d=${encodeURIComponent(r.docket)}">You asked · track it</a>`
-      : `<button type="button" class="sf-btn sm" data-req="${esc(r.docket)}">Add my request</button>`;
+      : `<button type="button" class="sf-btn sm" data-req="${esc(r.docket)}">${askLabel("Add my request")}</button>`;
   } else {
     body = `<p class="abs">${esc(r.abstract || "No abstract in the Federal Register entry.")}</p><span class="f">${r.stage === "open" && r.days_left != null ? `<b>${r.days_left}</b> days left to comment` : esc(STAGE[r.stage] || "")}</span>`;
-    acts = `<button type="button" class="sf-btn sm" data-req="${esc(r.docket)}">Request this rule</button><a class="sf-btn sm ghost" href="${esc(r.href)}">Summary</a>`;
+    acts = `<button type="button" class="sf-btn sm" data-req="${esc(r.docket)}">${askLabel("Request this rule")}</button><a class="sf-btn sm ghost" href="${esc(r.href)}">Summary</a>`;
   }
   return `<div class="sf-tile ${esc(r.status)}"><span class="m">${badge(r.status)}<span>${esc(r.agency)} · ${when(r)}</span></span>
     <h3><a href="${esc(r.href)}">${esc(r.title)}</a></h3><span class="sf-mono sf-muted">${esc(r.docket)}</span>${body}<div class="acts">${acts}</div></div>`;
@@ -48,7 +50,7 @@ function frTile(r) {
   return `<div class="sf-tile fr"><span class="m">${badge("fr")}<span>${esc(r.agency || "")} · ${when({ ...r, stage: FR_STAGE[r.status] })}</span></span>
     <h3>${esc(r.title)}</h3><span class="sf-mono sf-muted">${esc(r.docket)}</span><p class="abs">${esc(r.abstract || "No abstract in the Federal Register entry.")}</p>
     <span class="f">${n}</span>
-    <div class="acts"><button type="button" class="sf-btn sm" data-fr="${esc(r.docket)}">Request this rule</button>${r.fr_url ? `<a class="sf-btn sm ghost" href="${esc(r.fr_url)}" target="_blank" rel="noopener">Federal Register ↗</a>` : ""}</div></div>`;
+    <div class="acts"><button type="button" class="sf-btn sm" data-fr="${esc(r.docket)}">${askLabel("Request this rule")}</button>${r.fr_url ? `<a class="sf-btn sm ghost" href="${esc(r.fr_url)}" target="_blank" rel="noopener">Federal Register ↗</a>` : ""}</div></div>`;
 }
 
 function emptyState() {
@@ -56,7 +58,7 @@ function emptyState() {
     <div>We searched our catalog${st.q ? ", the Federal Register" : ""} and found nothing${st.status !== "all" || st.stage ? " with these filters" : ""}.</div>
     <ul><li>Try fewer words, or the agency's name.</li>${st.status !== "all" || st.stage ? "<li>Clear the filters.</li>" : ""}<li>If you know the docket ID, request the rule directly.</li></ul>
     <form class="sf-row" style="justify-content:flex-start;gap:8px" id="by-docket"><input class="sf-input" name="docket" placeholder="Docket ID, e.g. EPA-HQ-OW-2022-0801" style="width:300px" aria-label="Docket ID">
-      <button class="sf-btn primary">Find and request</button></form></div>`;
+      <button class="sf-btn primary">${askLabel("Find and request")}</button></form></div>`;
 }
 
 function syncUrl() {
@@ -154,7 +156,7 @@ st.w = await boot("explore");
 const main = $("#main");
 main.className = "sf-page";
 main.innerHTML = `
-  <div class="sf-row"><h1 class="sf-h1" id="title">All rules</h1><button type="button" class="sf-btn sm" id="req-any">Request a rule by docket ID</button></div>
+  <div class="sf-row"><h1 class="sf-h1" id="title">All rules</h1><span class="sf-ask"><button type="button" class="sf-btn sm" id="req-any">${askLabel("Request a rule by docket ID")}</button><span id="req-left">${slotsNote(st.w)}</span></span></div>
   <div class="sf-row" style="margin-top:12px">
     <input class="sf-input" id="q" value="${esc(st.q)}" placeholder="Search by rule name, docket ID or topic" style="flex:1;max-width:520px;height:40px" autocomplete="off" spellcheck="false" aria-label="Search rules">
     <div class="sf-row" style="gap:8px"><div class="sf-seg" id="pills"></div>
@@ -175,8 +177,7 @@ $("#q").addEventListener("input", (e) => {
 });
 $("#stage").addEventListener("change", (e) => { st.stage = e.target.value; draw(); });
 $$("#sort button").forEach((b) => b.addEventListener("click", () => { st.sort = b.dataset.sort; load(); }));
-$("#req-any").addEventListener("click", () => {
-  if (!st.w.me) return toast("Sign in to request a rule.");
+function openAny() {
   const m = modal(`<h3>Request a rule by docket ID</h3><p>Any agency's rule. If it isn't in the catalog yet, we look it up on the Federal Register first.</p>
     <label class="fld">Docket ID<input class="inp" id="dk" placeholder="e.g. EPA-HQ-OW-2022-0801"></label>
     <div class="row-btns"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" id="dk-go">Continue</button></div>`);
@@ -187,5 +188,31 @@ $("#req-any").addEventListener("click", () => {
     m.close();
     requestDialog({ title: docket, docket }, st.w, afterRequest(docket));
   });
+}
+function resumeRequest() {
+  const pending = takePendingRequest(st.w);
+  if (!pending) return;
+  if (!pending.docket) { openAny(); return; }
+  const r = st.rows.find((x) => x.docket === pending.docket) || st.fr.find((x) => x.docket === pending.docket)
+    || { title: pending.docket, docket: pending.docket };
+  requestDialog(r, st.w, afterRequest(pending.docket));
+}
+$("#req-any").addEventListener("click", () => {
+  if (!st.w?.me) { requestDialog({ title: "", docket: "" }, st.w); return; }
+  if (slotsFull(st.w)) return;
+  openAny();
 });
 await load();
+resumeRequest();
+onMe(async (m) => {
+  if (!m) return;
+  const fresh = await api("/api/platform/me");
+  if (!fresh?.me) return;
+  st.w = fresh;
+  const btn = $("#req-any");
+  if (btn) btn.textContent = "Request a rule by docket ID";
+  const left = $("#req-left");
+  if (left) left.innerHTML = slotsNote(st.w);
+  draw();
+  resumeRequest();
+});

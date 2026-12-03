@@ -106,13 +106,57 @@ export const copyRow = (text) => `<div class="copyrow"><code>${esc(text)}</code>
 export function wireCopy(root = document) { $$("[data-copy]", root).forEach((b) => b.addEventListener("click", () => copy(b.dataset.copy, b))); }
 export const identity = () => devUser();
 
+const PENDING_REQUEST = "ov-pending-request";
+
+/** Remember a request across the sign-in redirect. The emulator always leaves the page. */
+function rememberRequest(docket) {
+  try {
+    sessionStorage.setItem(PENDING_REQUEST, JSON.stringify({ action: "request", docket: docket || "", page: location.pathname }));
+  } catch { /* private mode: sign-in still proceeds, the dialog just does not reopen */ }
+}
+
+/** The pending request for this page, once someone is signed in. Left in place while signed out. */
+export function takePendingRequest(w) {
+  if (!w?.me) return null;
+  let pending = null;
+  try { pending = JSON.parse(sessionStorage.getItem(PENDING_REQUEST) || "null"); } catch { pending = null; }
+  if (!pending || pending.action !== "request" || pending.page !== location.pathname) return null;
+  sessionStorage.removeItem(PENDING_REQUEST);
+  return pending;
+}
+
+const SLOTS_FULL = "No requests left. A rejected or finished request frees a slot.";
+
+function slotsLeft(w) {
+  const q = w?.requests;
+  if (!w?.me || !q || typeof q.max !== "number") return null;
+  return Math.max(0, q.max - q.open);
+}
+
+/** True when a signed-in account is at the cap. Shows the same sentence as the page notice. */
+export function slotsFull(w) {
+  if (slotsLeft(w) !== 0) return false;
+  toast(SLOTS_FULL);
+  return true;
+}
+
+/** "N of 3 requests left" for a signed-in account. Empty when signed out. At zero, a warning notice. */
+export function slotsNote(w) {
+  const left = slotsLeft(w);
+  if (left == null) return "";
+  if (left === 0) return `<p class="sf-slots sf-slots-warn">${SLOTS_FULL}</p>`;
+  return `<p class="sf-muted sf-slots">${left} of ${w.requests.max} requests left</p>`;
+}
+
 /** The request-a-rule dialog, used by the catalog and a rule's overview. */
 export function requestDialog(rule, w, done) {
-  if (!w.me) { toast("Sign in to request a rule."); return; }
+  if (!w?.me) { rememberRequest(rule?.docket); signIn(); return; }
+  if (slotsFull(w)) return;
   const m = modal(`<h3>Request this rule</h3><p><b>${esc(rule.title)}</b><br><span class="mono">${esc(rule.docket)}</span></p>
     <p>An admin approves the request. Then the pipeline runs: collect the comments, split them into passages, link passages to rule sections. Outcomes also needs the agency's response document.</p>
     <label class="fld">Why do you need it?<textarea class="ta" rows="3" maxlength="400" placeholder="We are drafting a comment and want to see what was argued section by section."></textarea></label>
     <label class="fld">Organization<input class="inp" maxlength="80" value="${esc(w.team?.org || "")}"></label>
+    ${slotsNote(w)}
     <div class="row-btns"><button type="button" class="btn" data-close>Cancel</button><button type="button" class="btn primary" id="rq-go">Send request</button></div>`);
   $("#rq-go", m.el).addEventListener("click", async () => {
     const r = await api("/api/requests", { json: { docket: rule.docket, why: $("textarea", m.el).value, org: $("input", m.el).value } });

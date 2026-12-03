@@ -173,6 +173,13 @@ def test_second_request_joins_the_first(client):
     assert client.get("/api/catalog").json()["counts"]["requested"] == 1
 
 
+def test_platform_me_counts_open_requests(client):
+    assert "requests" not in client.get("/api/platform/me").json()
+    assert client.get("/api/platform/me", headers=ANA).json()["requests"] == {"open": 0, "max": 3}
+    request(client, "TST-2025-0001", ANA)
+    assert client.get("/api/platform/me", headers=ANA).json()["requests"] == {"open": 1, "max": 3}
+
+
 def test_at_most_three_open_requests_per_account(client):
     for d in ("TST-2025-0001", "TST-2026-0002", "TST-2021-0003"):
         assert request(client, d, ANA).status_code == 200

@@ -127,9 +127,17 @@ async function pickRule() {
 let LD_IRIS = null;
 try { LD_IRIS = createMascot($("#ld-iris"), { size: 150, interactive: false, ground: false }); LD_IRIS.setState("thinking"); } catch { /* no WebGL */ }
 
+function setLoading(title, sub) {
+  const t = $("#loading .ld-t"), s = $("#loading .ld-s");
+  if (t) t.textContent = title;
+  if (s) s.textContent = sub;
+}
+
 async function load() {
+  setLoading("Loading the rule…", "Fetching the record");
   await Promise.all([pickRule(), initAuth()]);
   accountWidget($("#account"), { compact: true });
+  setLoading("Building the map…", "Placing every ask");
   const data = await (await fetch(api("/api/graph"))).json();
   st.data = data;
   for (const n of data.nodes) st.nodes[n.id] = n;
@@ -150,6 +158,8 @@ async function load() {
     graph.addEdge(e.source, e.target, { kind: e.kind, weight: e.weight, size: 0.6 });
   }
 
+  setLoading("Almost ready…", "Drawing the ring");
+  await new Promise((r) => requestAnimationFrame(r));
   renderer = new Sigma(graph, $("#graph"), {
     nodeProgramClasses: {
       square: NodeSquareProgram,
