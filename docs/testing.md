@@ -57,9 +57,17 @@ The CI job also checks the documented local URLs: `http://localhost:3000/` serve
 
 The stack for this comes up from a clean clone with no `.env` and no secrets: `docker-compose.ci.yml` overrides `docker-compose.yml` to drop the secrets mount and the dependency on the batch chain, and the Federal Register API needs no key.
 
-### System tests - UPDATE ONCE BUILT
+### System tests
 
-Planned, not built: a browser test (Playwright) that opens the rule page in the same compose stack, picks a section, and reads its passages. The two `curl` checks above cover the page loading and the proxy; the click-through is the gap.
+Playwright, in `outcome-graph/e2e/`, drives Chromium against the Oversight compose stack: Postgres, the Auth emulator, and the page on port 8080. The `oversight-e2e` job runs `npx playwright test` and uploads the HTML report as `playwright-report`. A failed test keeps a screenshot and a trace in that report. These tests do not start the Chroma stack on ports 3000 and 8000. The two `curl` checks above are still what CI does for that older page.
+
+| Spec | What it covers |
+|---|---|
+| `map.spec.js` | On `/rule/LCRI`, a search for "wide-mouth" opens that topic and the Inspect panel lists its asks. |
+| `coach.spec.js` | The coach tab is removed when the stack has no model key. |
+| `team.spec.js` | One account creates a team and invites a second person, and both names show on the member list. |
+| `storefront.spec.js` | The home page lists the ready rules. A search opens the best match. A section lists the passages that cite it. Iris opens and closes. A search with no match offers a request by docket ID. The requests page asks a signed-out visitor to sign in. |
+| `tour.spec.js` | `?tour=1` starts the map tour, Next advances it, and Escape closes it. |
 
 ## Coverage
 
