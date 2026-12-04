@@ -10,7 +10,7 @@
 
 **Why not React?** The app pages are mostly reading. The older rule page from Milestone 2 is React.
 
-**How do you know Iris is not making it up?** She has to look things up, and the ask she used is a link. Every EPA quote we store was matched word for word by code.
+**How do you know Iris is not making it up?** We tell her never to answer from memory, and the ask she used is a link. Every EPA quote we store was matched word for word by code.
 
 **What happens if Claude is down?** The rest of the app works. Iris shows a message and a Retry button, and the question is not counted.
 
@@ -20,7 +20,7 @@
 
 **Show me an end-to-end test.** `outcome-graph/e2e/storefront.spec.js`: search, open the best match.
 
-**What runs in CI?** 14 jobs on every push: Ruff and pytest for each Python container, lint, tests and build for the older page, a build of the app pages, browser tests against the running app, and an integration run of the containers together.
+**What runs in CI?** 14 jobs on every pull request, and on pushes to `main` and `milestone4`: Ruff and pytest for each Python container, lint, tests and build for the older page, a build of the app pages, browser tests against the running app, and an integration run of the containers together.
 
 **You said in Milestone 3 you would automate adding rules.** Asking, finding EPA's document and the notification are automatic. Approving and starting the build are still done by us, because each one costs $13 to $27.
 
@@ -43,3 +43,38 @@
 **What did it cost?** About $6 for the four, and $2.82 for the final copper run.
 
 **Are the five characters new AI assistants?** No. Iris is the only assistant. The others stand for the rules.
+
+
+## Added after the last script check
+
+**Do the checks block a merge?** No. GitHub does not offer that on a free private repo. A bad change shows red and we do not merge it.
+
+**Is your main app's JavaScript linted?** Not yet. CI lints all the Python and the older page. It builds the main app's pages and tests them in a browser. A linter is next.
+
+**Where is the model you trained in Milestone 3?** It matches comments on the lead pipe rule to the section they are about. The ask page says "Linked by our section linker". The code is `outcome-graph/src/jobs/link_excerpts.py`.
+
+**Can the app build any rule I ask for?** You can ask for any. Today it builds rules that have a separate response document. The reader for answers printed inside the final rule works on our machine and is not in the submitted code.
+
+**Why do I have to make a .env file?** Docker needs the file to exist. It can be empty. It is where an Anthropic key goes if you want Iris on your own laptop.
+
+## Pulumi
+
+**Have you looked at Pulumi?** Yes. On the `pulumi-infra` branch, `infra/app.py` describes a separate dev copy of the app on Cloud Run, with its own service account. It is not part of the Milestone 4 commit.
+
+**Did you deploy with it?** Yes, the dev copy, on 4 December. `pulumi up` made it in under a minute, and a second preview says nothing to change. The live site still uses `deploy.sh`.
+
+**What went wrong?** The first run tried to make the copy public and Google refused, because Aidan's account cannot change who may open a service. Pulumi kept a record of what it had already made. We took that step out and kept the dev copy private.
+
+**Why Pulumi over your deploy script?** The script runs commands. Pulumi keeps a record of what exists, shows the difference before it changes anything, and can remove all of it with one command.
+
+**Why Pulumi over Terraform?** It is Python, which we already write and test. Our 6 tests run it against fake cloud calls.
+
+**Why not a VM, like the lecture?** The lecture puts the containers on one VM with Nginx in front. We already run on Cloud Run, which handles HTTPS and goes to zero when nobody is using it.
+
+**What is a stack?** One copy of the same setup. Ours is `dev`. The name is in every resource, so it cannot overwrite the live site.
+
+**What is state?** Pulumi's record of what it made. Ours is on one laptop now. For a team it goes in a shared bucket.
+
+**What did it teach you?** The live site runs as the project's default service account, which is broader than it needs. The Pulumi copy gets its own account with no project roles.
+
+**What is next for Milestone 5?** The Kubernetes cluster in the same program, and CI that previews on a pull request and deploys after a merge.

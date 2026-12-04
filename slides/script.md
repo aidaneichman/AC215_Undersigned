@@ -1,207 +1,213 @@
 # Undersigned Underground: the script
 
-Aidan shares the tab and presses the keys. 1025 words, about 7 minutes of talking, plus the moving parts and one question to Iris.
+Aidan shares the tab and presses the keys. 867 words, about 8 minutes at the pace we really ran Milestone 3, plus one question to Iris.
 
-## 1 · Aidan · city
+## 1 · Aadil · city
 
-Alyssa, this is us. That blue building is the SEC. Everything here is the real map.
+Last time, you saw our map from above. 2,720 dots. Today, we're going inside one. Aidan?
 
-*Start here before she joins. Do not rush.*
+*Aidan holds V, says, Iris, lift up the city, and lets go. It takes about two seconds. If nothing moves after four seconds, press the right arrow and carry on.*
 
-## 2 · Aidan · lift
+## 2 · Aadil · lift
 
-Last time we ended with, the pipes are still buried. So today we dig them up.
+Behind every dot is somebody who asked for something. Ours is about what's under these streets.
 
-*Say it, then press. Stop talking while the ground lifts. Better: hold V and say, Iris, lift up the city.*
+*Stay quiet until the ground has lifted.*
 
-## 3 · Aidan · lead
+## 3 · Aadil · lead
 
-Six homes near here still have a lead pipe. This is from the city's own public records.
+City records show these six homes, a short walk from class, still have a lead pipe.
 
 *If asked: the street pipes follow the real roads. They are not the utility's map. The six homes are from the utility's list.*
 
-## 4 · Aidan · house
+## 4 · Aadil · house
 
-Here is what that looks like, cut open. The city owns the half under the street. That half is fine. The family owns the half under their yard. That half is lead.
+Say this one is yours. The city's half of the pipe is fine. Your half, under your yard, is lead.
 
 *This is a typical house, not one of the six. Never name a street.*
 
-## 5 · Aidan · who
+## 5 · Aadil · who
 
-So who pays for the red half? That is Iris, our AI assistant. She will help us find out. Over thirteen hundred pipes in Boston are like this. People asked EPA that exact question.
+So who pays for your half? On the map, that was one dot. Iris is going in to get it.
 
 *1,303 lines have lead on the owner's side. In 1,238 of them the city's side is not lead.*
 
-## 6 · Aidan · dive
+## 6 · Aadil · dive
 
-They asked for 832 things. Every bead is one. Green means EPA said yes. Red means EPA said no.
+These are the dots you know, from the inside. 832 of them, all from the lead pipe rule.
 
-## 7 · Aidan · answer
+*Green is adopted, red is declined. The key is on screen.*
 
-And here is ours. You know this dot. Make the water system pay. Declined. Last time, it took us thousands of pages to find that. Aadil.
+## 7 · Aadil · answer
+
+And here's the red one. Make the water system pay. EPA said no, on page 1,786.
 
 *277 commenters asked. Page 1,786 of 3,529.*
 
 ## 8 · Aadil · tap
 
-Now you just turn on the tap. This milestone, we turned all of that into an app anyone can use.
+Last time, you had to know which dot to click. Now you just turn on the tap. This milestone, we made it an app anyone can use. Andrew?
 
-## 9 · Aadil · s_search
+## 9 · Andrew · s_search
 
-You type one word. Lead.
+So it's your house. You type one word. Lead.
 
-## 10 · Aadil · s_rule
+## 10 · Andrew · s_rule
 
-You open the rule. 832 asks, and 131 of them changed the text the way people wanted.
+Here's the rule. Of those 832 asks, 131 got the wording changed. So asking can work.
 
 *If asked why not 139 or 536: we now only count a change if EPA also said yes to the ask. That is stricter.*
 
-## 11 · Aadil · s_ask
+## 11 · Andrew · s_ask
 
-You read what people asked, and right below it, EPA's own answer with the page number. You can check us.
+You read what people asked. Right below it is EPA's answer, with the page number, so you can check us.
 
-## 12 · Aadil · s_iris
+## 12 · Andrew · s_iris
 
-Or you skip all of that and ask Iris. Andrew will show you what happens while she thinks.
+Or you ask Iris, like last time.
+
+*The clip is a real run, sped up.*
 
 ## 13 · Andrew · states
 
-An answer takes a few seconds. That feels long if nothing moves. So you see every lookup as it happens. If it fails, you get a Retry button that keeps your question. If there is nothing to find, you can ask us to add it.
+While she works, you see each thing she looks up. If it fails, Retry keeps your question. And if we don't have your rule, you can ask for it. Aadil?
 
 *The waiting picture is our live app, caught mid-answer.*
 
 ## 14 · Aadil · request
 
-Like this. Any rule, from any agency. You ask, and the app tells you when it is ready. The two yellow wheels are still turned by us. Each rule costs real money to build, so a stranger can't spend it.
+Ask for any rule, from any agency. The app tells you when it's ready, or if we couldn't build it. We turn the two yellow wheels by hand, because each build costs real money. Livia, what's under this?
 
-*We said in Milestone 3 that we would automate this. Asking and telling are automatic. Approving and starting the build are not.*
+*We said in Milestone 3 that we would automate this. Asking and telling are automatic. Approving and starting the build are not. A rule can fail to build if the agency has no separate response document.*
 
 ## 15 · Livia · works
 
-So what is under the app? Five parts. The page you see. Our server. Claude. The rule files. And the accounts. Watch the white drop. That is one question. Claude never answers from memory. It has to go back to our files.
+Five parts. The page you see. Our server. Claude. The rule files. And the accounts. Why one server? Fewer things to break. The white drop is one question. We tell Claude never to answer from memory. It looks in our files.
 
 *One server sends the page and answers the questions. Fewer things to break. The cost is they grow together.*
 
 ## 16 · Livia · before
 
-The hard part is reading thousands of letters and pages. We do that once, before you ask. That is why an answer takes seconds.
+The slow part is reading thousands of pages. We do that once, before you ask. The model we trained last time helps. On the lead pipe rule, it matches comments to the section they're about.
 
-*This is the pipeline from Milestones 2 and 3.*
+*outcome-graph/src/jobs/link_excerpts.py. The ask page says, Linked by our section linker. It has been run on the lead pipe rule only.*
 
 ## 17 · Livia · code
 
-The code is split the same way. What you see. The server. And two kinds of tests. If something breaks, you know which room to walk into.
+The code is split the same way. If something breaks, you know which room to walk into.
 
-*If she wants files: outcome-graph/web, src, tests and e2e.*
+*If she wants files: outcome-graph/web, src, tests and e2e. The integration tests live in api-service.*
 
 ## 18 · Livia · run
 
-And you can run it yourself. One command starts the app, the database and the sign-in. The three finished rules come with it. Andrew.
+And you can run it yourself. One command starts the app, the database and the sign-in. Andrew, what happens when I press Ask?
 
-*Clone the repo and make an empty .env first, both in the README. Iris needs a key. Everything else works without one.*
+*Clone, git checkout milestone4, and make an empty .env first. All in the README. Iris needs a key. Everything else works without one. The three finished rules come with it.*
 
 ## 19 · Andrew · api
 
-This is the pipe between the page and the server. That is our API. One question goes out. Small messages come back. I'm searching. Here's what I found. Here's the answer. We could have sent one big reply, but then you would stare at nothing for five seconds.
+One question goes out through our API. Small messages come back. I'm searching. Here's what I found. Here's the answer. One big reply would be simpler, but you would stare at nothing for five seconds.
 
 *Server-sent events. outcome-graph/src/server.py and agent.py. The lookups arrive one by one. On the live site the words of the answer arrived all together when we timed it.*
 
 ## 20 · Andrew · mcp
 
-And here is the fun part. Iris can run this whole talk. She has two sets of tools. One moves this world. The other is our app's own public one, so any Claude can plug in and ask. Alyssa, do you want to ask her something?
+You told us to get the agent fully running. She's live, and she's the one who lifted the city. She still slips sometimes, and Livia will tell you how. Some of her tools move this world. The others read EPA's record, and any Claude can use those. Aidan, ask her one.
 
-*Type her question with slash, or hold V. One question only. If it is slow, press the right arrow and move on. Then hand to Rishi.*
+*Aidan holds V, or presses slash and types, What was the most argued about ask in the lead rule? Let her answer sit for a moment. If she says, let me get back to you, press the right arrow. If Aidan used the arrow to lift the city, skip, and she's the one who lifted the city.*
 
 ## 21 · Rishi · tests
 
-How do we know it works? Three ways. We test one piece at a time. We test the pieces joined together. And we have a robot open the app and click through it like a person. The server tests alone cover 82 percent of our server code. The goal was 50.
+How do we know it works? We test one piece at a time. We test the pieces together. And a robot clicks through the app like a person. The goal was 50 percent of our server code. We're at 82.
 
 *Server tests: outcome-graph/tests. Integration: api-service/tests/integration. Browser: outcome-graph/e2e.*
 
 ## 22 · Rishi · pick
 
-Every lamp is one of our 172 server tests. Right now they are all green. So Alyssa, break it. One, let one person ask for endless rules. Two, make everyone an admin. Three, let made-up quotes through.
+Every lamp is one of our 172 server tests. All green. So we broke our own app on purpose. One person can have three rule requests open. We made it three thousand.
 
-*Wait for her. Press her number, or hold V and say it. If she is quiet, press 2.*
+*Press the right arrow for the break. Keys 1, 2 and 3 still play the three different breaks in Q&A.*
 
 ## 23 · Rishi · burst
 
-You changed one line, and the tests caught it in about two seconds. We ran all three for real before today. This is what came back.
+One line changed, and five tests caught it in about two seconds. That's the real output.
 
 *We can run one live in Q&A. The changed lines are on the breaks card.*
 
 ## 24 · Rishi · missed
 
-But this week, every lamp was green and it still leaked. You could get around the limit on requests by asking again for one we had rejected. I found it by reading Aadil's code. He fixed it and added four tests. A test only checks what somebody thought of.
+But this week, every test passed, and that same limit still leaked. If we turned your rule down, you could ask again and get past it. I found that reading the code, and Aadil fixed it. Tests only check what somebody thought of.
 
-*Pull requests 103 and 105. In tests/test_platform.py look for, Rishi's sequence on #103.*
+*Pull requests 103, 105 and 106. One of the four new tests covers this leak, test_reopening_a_rejected_request_counts_against_the_cap. The others cover bugs found in the same round.*
 
 ## 25 · Rishi · ci
 
-And nobody has to remember to run these. Every time we push code, it has to get past 14 checks. It builds, checks the style, and runs the tests, and the result shows up on the pull request. Two take the longest. One clicks through the app in a real browser. The other starts everything and makes sure it all talks.
+Nobody has to remember to run these. Every pull request goes through 14 checks. Build it, check the style, run the tests. Livia?
 
-*Commit fb38cd7 on the storefront branch. 82 percent of the server's lines are tested, and a push that drops it below 75 fails.*
+*Commit fb38cd7 on the storefront branch. 82 percent of the server's lines are tested, and a push that drops it below 75 fails. The checks run on every pull request and on pushes to main and milestone4. If asked, do they block a merge: no, GitHub does not offer that on our free private repo. It shows red and we do not merge.*
 
-## 26 · Rishi · done
+## 26 · Livia · done
 
-So that is the milestone. The design, the app, the tests, and the checks on every push. All running. Andrew.
+Four valves, for the four things you're grading. All open.
 
 *Let the four valves open before you talk.*
 
-## 27 · Andrew · risks
+## 27 · Livia · risks
 
-Three things still worry us. We asked Iris one question three times, and twice she pointed at the map and didn't answer. That is first on our list. The scripts that build a rule are barely tested. And one of us still has to start each new rule.
+Three things still worry us. On the map page, we asked Iris one question three times. Twice, she pointed at the map and didn't answer. We fix that first. The scripts that build a rule are barely tested. And one of us still starts each build by hand. Aidan?
 
-*The app itself is 82 percent tested. The three scripts that build a rule are 7 percent together: extract.py, assign.py and build.py. If Iris is fixed by Friday, say it was true on Wednesday and give the new count.*
+*The app itself is 82 percent tested. The three scripts that build a rule are 7 percent together: extract.py, assign.py and build.py. The three tries were on Wednesday, December 2.*
 
 ## 28 · Aidan · next
 
-Here is why this matters after a rule is done. In 2024, EPA limited PFAS in tap water. This May, it proposed taking part of that back. Proposed, not done. So the valve is half closed. We hold 526 answers from that rule. Next, we want to show which ones are now in doubt.
+And answers can change. In 2024, EPA limited PFAS, the forever chemicals, in tap water. This May, it proposed taking part of that back. Next, we want to show which of our 526 answers are in doubt.
 
 *Comments on that proposal closed on 20 July 2026. Do not say people can still comment. The app does not track this yet.*
 
 ## 29 · Aidan · ms5
 
-And we make it bigger. Kubernetes, automatic deploys, more tests, automatic retraining.
+You told us going live was still by hand. We said we'd fix it by now, and we haven't. That's Milestone 5, with scaling on Kubernetes.
+
+*Also in Milestone 5: more tests and automatic retraining. They are on screen, no need to say them.*
 
 ## 30 · Aidan · home
 
-Everything you saw today was water. So this week we tried it on five new rules.
+And you asked us about going beyond water. So this week we ran five new rules, on our own machine.
 
 *Press, then stop talking until the city is floating.*
 
 ## 31 · Aidan · w_copper
 
-Copper smelters, at EPA. One commenter said, add these two numbers up, don't average them. EPA agreed, and that is how it set the limit.
+Copper smelters. One commenter told EPA, add these two numbers, don't average them. EPA agreed, and did.
 
 *Wait for Ember to cool down before you talk. If asked: page 28 of EPA's response document. Ember and the others are characters for the story. Iris is the only assistant, and she answers for every rule.*
 
 ## 32 · Aidan · w_hearing
 
-Hearing aids you can buy without a prescription, at the FDA. People said, tell us on the box if we need a phone to use it. Now the box has to say.
+Hearing aids, at the FDA. People said, tell us on the box if we need a phone. Now the box has to.
 
 *If asked: 87 Federal Register, page 50716. The box must say whether you need a phone or another device that is not included.*
 
 ## 33 · Aidan · w_drones
 
-Drones, at the FAA. 524 asks, the biggest of the new ones.
+Drones, at the FAA. People asked for 524 things.
 
 *Let Blip land the flip first.*
 
 ## 34 · Aidan · w_bat
 
-A bat. Some people said, leave it listed as threatened. The agency said no, it is endangered now.
+A bat. Some people said, keep it at threatened. The agency said no, it's endangered now.
 
 *The northern long-eared bat, Fish and Wildlife Service, November 2022.*
 
 ## 35 · Aidan · w_nursery
 
-And the things babies sleep in, at the safety commission.
+And the things babies sleep in.
 
 *Keep this one quiet.*
 
 ## 36 · Aidan · close
 
-Five agencies. 953 more answers, each with the agency's own words. Water was the first one. Thank you.
+Last time, it was 2,720 dots, all about water. Now it's 3,673, from five agencies. Behind every one is somebody who asked. Water was just the first. Thank you.
 
 *Press, let them all come in, and talk when they have landed. The five new rules run on our machine and are not on the live site yet, so say that if asked. If they are deployed by Friday, drop this note. Paste the link in the Meet chat. Stay on this picture for questions.*
