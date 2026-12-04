@@ -48,14 +48,16 @@ service = gcp.cloudrunv2.Service(
     ),
 )
 
-# Anyone can open the page, as on the live site.
-gcp.cloudrunv2.ServiceIamMember(
-    "public",
-    name=service.name,
-    location=region,
-    role="roles/run.invoker",
-    member="allUsers",
-)
+# Private unless the stack says otherwise: opening it to everyone takes a project role most of us
+# do not have (run.services.setIamPolicy), and a dev copy does not need it.
+if config.get_bool("public"):
+    gcp.cloudrunv2.ServiceIamMember(
+        "public",
+        name=service.name,
+        location=region,
+        role="roles/run.invoker",
+        member="allUsers",
+    )
 
 pulumi.export("url", service.uri)
 pulumi.export("service_account", runtime.email)

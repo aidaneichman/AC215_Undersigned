@@ -13,10 +13,13 @@ makes `outcome-graph-dev`. The live site is `outcome-graph` and is still deploye
 |---|---|
 | Service account `outcome-graph-dev` | The app's own identity, with no project roles. The live site runs as the project's default service account |
 | Cloud Run service `outcome-graph-dev` | The app, 0 to 1 copies, from the same image as the live site |
-| Permission for `allUsers` to open it | A public link |
 
 The dev copy has no database and no model key. Search, the rule pages and the map work. Sign-in and Iris
 are off.
+
+It is private: only people with access to the Google Cloud project can open it. Making it public takes
+`run.services.setIamPolicy`, which most of us do not have. Someone who does can run
+`pulumi config set public true` and then `pulumi up`.
 
 ## Run it
 
@@ -33,13 +36,19 @@ export PULUMI_CONFIG_PASSPHRASE=""                            # this stack holds
 
 pulumi stack select dev --create
 pulumi preview     # what would change, without changing it
-pulumi up          # make it, and print the link
+pulumi up          # make it, and print the address
 pulumi destroy     # remove all of it
+```
+
+To open the private copy, run this and go to http://localhost:8081:
+
+```bash
+gcloud run services proxy outcome-graph-dev --project ac215-undersigned --region us-central1 --port 8081
 ```
 
 The tests run against fake cloud calls, so they need no login: `uv run pytest -q`.
 
-`preview.txt` is a real preview against our project.
+`deployed.txt` is the stack after we deployed it on 4 December 2026.
 
 ## Not done yet
 

@@ -60,3 +60,7 @@ def test_holds_no_secrets_and_cannot_call_a_model():
 
 def test_image_is_pinned_by_digest():
     assert container()["image"] == IMAGE
+
+
+def test_private_by_default():
+    assert "public" not in made
