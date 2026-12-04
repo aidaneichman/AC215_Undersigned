@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        container: [rule-passages, data-collector, data-processor, campaign-builder, passage-stage, response-index, api-service, linker-train, argument-graph, outcome-graph, infra]
+        container: [rule-passages, data-collector, data-processor, campaign-builder, passage-stage, response-index, api-service, linker-train, argument-graph, outcome-graph, infra, reader]
     defaults:
       run:
         working-directory: ${{ matrix.container }}

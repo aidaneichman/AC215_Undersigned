@@ -30,3 +30,6 @@ junit.xml
 junit-integration.xml
 coverage.xml
 .coverage
+
+# Reader cascade eval outputs (reader/src/reader/evaluate.py)
+reader/out/
