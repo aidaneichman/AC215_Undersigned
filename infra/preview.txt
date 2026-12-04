@@ -1,0 +1,52 @@
+Previewing update (dev):
++ pulumi:pulumi:Stack: (create)
+    [urn=urn:pulumi:dev::undersigned::pulumi:pulumi:Stack::undersigned-dev]
+    + gcp:serviceaccount/account:Account: (create)
+        [urn=urn:pulumi:dev::undersigned::gcp:serviceaccount/account:Account::runtime]
+        [provider=urn:pulumi:dev::undersigned::pulumi:providers:gcp::default_9_37_7::04da6b54-80e4-46f7-96ec-b56ff0331ba9]
+        accountId  : "outcome-graph-dev"
+        displayName: "Undersigned app (dev)"
+    + gcp:cloudrunv2/service:Service: (create)
+        [urn=urn:pulumi:dev::undersigned::gcp:cloudrunv2/service:Service::app]
+        [provider=urn:pulumi:dev::undersigned::pulumi:providers:gcp::default_9_37_7::04da6b54-80e4-46f7-96ec-b56ff0331ba9]
+        deletionProtection: false
+        location          : "us-central1"
+        name              : "outcome-graph-dev"
+        template          : {
+            containers    : [
+                [0]: {
+                    envs      : [
+                        [0]: {
+                            name      : "AGENT"
+                            value     : "0"
+                        }
+                    ]
+                    image     : "us-central1-docker.pkg.dev/ac215-undersigned/cloud-run-source-deploy/outcome-graph@sha256:2d8d1342c3259dd5ebc2ecd8a1106e91be08c5160229484b61a65e6ac60a..."
+                    resources : {
+                        cpuIdle   : true
+                        limits    : {
+                            cpu   : "1"
+                            memory: "2Gi"
+                        }
+                    }
+                }
+            ]
+            scaling       : {
+                maxInstanceCount: 1
+                minInstanceCount: 0
+            }
+            serviceAccount: "outcome-graph-dev@ac215-undersigned.iam.gserviceaccount.com"
+            timeout       : "300s"
+        }
+    + gcp:cloudrunv2/serviceIamMember:ServiceIamMember: (create)
+        [urn=urn:pulumi:dev::undersigned::gcp:cloudrunv2/serviceIamMember:ServiceIamMember::public]
+        [provider=urn:pulumi:dev::undersigned::pulumi:providers:gcp::default_9_37_7::04da6b54-80e4-46f7-96ec-b56ff0331ba9]
+        location  : "us-central1"
+        member    : "allUsers"
+        name      : "outcome-graph-dev"
+        role      : "roles/run.invoker"
+    --outputs:--
+    service_account: "outcome-graph-dev@ac215-undersigned.iam.gserviceaccount.com"
+    url            : [unknown]
+Resources:
+    + 4 to create
