@@ -78,3 +78,13 @@
 **What did it teach you?** The live site runs as the project's default service account, which is broader than it needs. The Pulumi copy gets its own account with no project roles.
 
 **What is next for Milestone 5?** The Kubernetes cluster in the same program, and CI that previews on a pull request and deploys after a merge.
+
+## The opening and the close
+
+**Where does the baby sleeper story come from?** The Consumer Product Safety Commission's final rule on infant sleep products, 23 June 2021, 86 Federal Register 33022. The comment and the answer are on pages 33045 and 33046. The 2017 proposal used an industry standard that allowed an angle up to 30 degrees.
+
+**Did three comments really change it?** They asked, and the agency wrote that it agrees, based on the Mannen Study. So the comments were not the only reason, and we do not say they were.
+
+**What does 703 mean?** Asks where the agency said yes or partly yes and the final rule's text changed. 515 are from the three water rules and 188 from the five new ones, out of 3,673. Claude reads each answer and labels it, and code checks that every quote is in the document.
+
+**Is the baby sleeper rule on the live site?** Not yet. It is one of the five new rules on our own machine.

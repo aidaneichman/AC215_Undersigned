@@ -1,52 +1,52 @@
 # Undersigned Underground: the script
 
-Aidan shares the tab and presses the keys. 867 words, about 8 minutes at the pace we really ran Milestone 3, plus one question to Iris.
+Aidan shares the tab and presses the keys. 878 words, about 8 minutes at the pace we really ran Milestone 3, plus one question to Iris.
 
-## 1 · Aadil · city
+## 1 · Aadil · cold
 
-Last time, you saw our map from above. 2,720 dots. Today, we're going inside one. Aidan?
+In 2017, a proposed federal safety rule let a baby sleeper tilt up to thirty degrees. Seven comments came in. Three said, that's not safe.
+
+*No hello, no introduction. Start cold and slow. Leave a beat after, not safe.*
+
+## 2 · Aadil · cold2
+
+Four years later, the final rule says ten. The agency had ordered its own study, and it wrote back, we agree. Government rules are full of moments like that, and almost nobody sees them. We built a way to find them.
+
+*Press on, says ten. Say it flat, not like a win. Babies died in these products. If asked: Consumer Product Safety Commission, 86 Federal Register 33045 and 33046. The agency says it agrees, based on the Mannen Study, so do not say the three comments alone did it.*
+
+## 3 · Aadil · city
+
+Quick recap. Last time, we did this for water. Aidan?
 
 *Aidan holds V, says, Iris, lift up the city, and lets go. It takes about two seconds. If nothing moves after four seconds, press the right arrow and carry on.*
 
-## 2 · Aadil · lift
+## 4 · Aadil · lift
 
-Behind every dot is somebody who asked for something. Ours is about what's under these streets.
+Some homes near our classroom still have a lead pipe.
 
-*Stay quiet until the ground has lifted.*
-
-## 3 · Aadil · lead
-
-City records show these six homes, a short walk from class, still have a lead pipe.
-
-*If asked: the street pipes follow the real roads. They are not the utility's map. The six homes are from the utility's list.*
-
-## 4 · Aadil · house
-
-Say this one is yours. The city's half of the pipe is fine. Your half, under your yard, is lead.
-
-*This is a typical house, not one of the six. Never name a street.*
+*Stay quiet until the ground has lifted. Six homes nearby are on the city's list.*
 
 ## 5 · Aadil · who
 
-So who pays for your half? On the map, that was one dot. Iris is going in to get it.
+The half under your yard is yours. So who pays to dig it up?
 
-*1,303 lines have lead on the owner's side. In 1,238 of them the city's side is not lead.*
+*This is a typical house, not a real address. 1,303 Boston lines have lead on the owner's side. In 1,238 of them the city's side is not lead.*
 
 ## 6 · Aadil · dive
 
-These are the dots you know, from the inside. 832 of them, all from the lead pipe rule.
+People asked EPA for 832 things on that rule.
 
 *Green is adopted, red is declined. The key is on screen.*
 
 ## 7 · Aadil · answer
 
-And here's the red one. Make the water system pay. EPA said no, on page 1,786.
+One of them was, make the water system pay. EPA said no.
 
 *277 commenters asked. Page 1,786 of 3,529.*
 
 ## 8 · Aadil · tap
 
-Last time, you had to know which dot to click. Now you just turn on the tap. This milestone, we made it an app anyone can use. Andrew?
+That's the recap. Here's what's new. Last time, you had to know which dot to click. Now it's an app anyone can use. Andrew?
 
 ## 9 · Andrew · s_search
 
@@ -160,25 +160,25 @@ Three things still worry us. On the map page, we asked Iris one question three t
 
 ## 28 · Aidan · next
 
-And answers can change. In 2024, EPA limited PFAS, the forever chemicals, in tap water. This May, it proposed taking part of that back. Next, we want to show which of our 526 answers are in doubt.
+And answers can change. In 2024, EPA limited forever chemicals in tap water. This May, it proposed taking part of that back. Next, we want to show which of our 526 answers are in doubt.
 
 *Comments on that proposal closed on 20 July 2026. Do not say people can still comment. The app does not track this yet.*
 
 ## 29 · Aidan · ms5
 
-You told us going live was still by hand. We said we'd fix it by now, and we haven't. That's Milestone 5, with scaling on Kubernetes.
+You told us going live was still by hand. It still is. That's Milestone 5, with scaling on Kubernetes.
 
 *Also in Milestone 5: more tests and automatic retraining. They are on screen, no need to say them.*
 
 ## 30 · Aidan · home
 
-And you asked us about going beyond water. So this week we ran five new rules, on our own machine.
+And you asked us about going beyond water. So we ran five new rules on our own machine.
 
 *Press, then stop talking until the city is floating.*
 
 ## 31 · Aidan · w_copper
 
-Copper smelters. One commenter told EPA, add these two numbers, don't average them. EPA agreed, and did.
+Copper smelters. The industry told EPA, add these two numbers, don't average them. EPA agreed, and did.
 
 *Wait for Ember to cool down before you talk. If asked: page 28 of EPA's response document. Ember and the others are characters for the story. Iris is the only assistant, and she answers for every rule.*
 
@@ -190,7 +190,7 @@ Hearing aids, at the FDA. People said, tell us on the box if we need a phone. No
 
 ## 33 · Aidan · w_drones
 
-Drones, at the FAA. People asked for 524 things.
+Drones, at the FAA. 524 asks.
 
 *Let Blip land the flip first.*
 
@@ -202,12 +202,12 @@ A bat. Some people said, keep it at threatened. The agency said no, it's endange
 
 ## 35 · Aidan · w_nursery
 
-And the things babies sleep in.
+And baby sleepers. Thirty degrees became ten.
 
-*Keep this one quiet.*
+*Slow down here. This is the room we started in.*
 
 ## 36 · Aidan · close
 
-Last time, it was 2,720 dots, all about water. Now it's 3,673, from five agencies. Behind every one is somebody who asked. Water was just the first. Thank you.
+3,673 times, somebody asked the government to change a rule. 703 times, the rule changed. All of that was already public. It was just buried in thousands of pages. So the next time a rule touches your water, or your job, or your baby's bed, you don't have to wonder if anybody listens. You can look. Thank you.
 
-*Press, let them all come in, and talk when they have landed. The five new rules run on our machine and are not on the live site yet, so say that if asked. If they are deployed by Friday, drop this note. Paste the link in the Meet chat. Stay on this picture for questions.*
+*Press, wait two seconds, and start talking while they gather. The words come up about 15 seconds in. Pause after, the rule changed. Say, you can look, to the camera, then stop. 703 is asks the agency said yes or partly yes to and the text changed, over all 8 rules. The five new rules run on our machine and are not on the live site yet. Paste the link in the Meet chat. Stay on this picture for questions.*
