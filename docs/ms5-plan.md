@@ -12,7 +12,7 @@ To work on an item with a coding agent, give it the item together with "Backgrou
 
 These decisions are based on the MS5 spec and the feedback from HKS. 
 
-| Question | Decision | Replaces (platform plan) |
+| Question | Decision | Alternatives considered |
 |---|---|---|
 | Where Oversight runs | GKE Autopilot, deployed by GitHub Actions on merge to `main`. The Cloud Run service stays up, from the same image, as the fallback until sign-in works on GKE | - |
 | Processing requested rules | A Cloud Run Job, started hourly by Cloud Scheduler | An Argo workflow per docket; Pub/Sub with KEDA workers |
@@ -318,12 +318,14 @@ issue, and any data or alternatives commenters offered. For precedent it shows t
 asks on other built rules, found by embedding similarity, with their verdicts; only a few rules
 have maps, so precedent is often thin. Staff write the response there.
 
-**F8. Copilot beside the workspace** (plan 3 of `docs/ms4-agent-plans.md`). It proposes options and
-drafts: for each issue, the options adopt, partly adopt, decline and clarify, each with its evidence,
-and a draft response for the option staff choose. It runs inside Oversight, as in the Decisions. No Copilot code exists yet: plan 3's MS4 work
-(the `copilot/` package, its tool layer, and argument groups with citations) was not built, so F8
-starts from the argument-graph's claims and issues, the linker, Oversight's asks and verdicts, and
-Iris's agent (`outcome-graph/src/agent.py`). Before staff finish, it checks that every
+**F8. Copilot beside the workspace.** The Copilot is an assistant in a panel beside the response
+workspace. For the issue staff are working on, it finds the comments that raise it, the rule
+sections a response would cite, and how the agency answered similar issues on past rules. It then
+proposes the options adopt, partly adopt, decline and clarify, each with its evidence, and drafts a
+response for the option staff choose. Staff make every decision. It runs inside Oversight, as in the
+Decisions. No Copilot code exists yet; it builds on the argument-graph's claims and issues, the
+linker, Oversight's asks and verdicts, and Iris's agent (`outcome-graph/src/agent.py`). Before staff
+finish, it checks that every
 issue has a response, every cited comment ID exists, every quote matches its letter, and, when a
 final rule exists, every response that says the agency revised a section matches a change in the
 rule text.
@@ -332,8 +334,11 @@ rule text.
 the Docs API with the user's Google sign-in, and to Word through an Office add-in; a `.docx`
 download is the minimum. Report what works before building on it.
 
-**F10. Evaluate the Copilot** by replaying EPA's lead and copper responses on held-out topics of the
-response document, as plan 3 describes under "How we know it works".
+**F10. Evaluate the Copilot** by replaying EPA's lead and copper response on held-out topics of the
+response document. Measure whether the Copilot cites the sections EPA cited for each ask, how many
+of EPA's comment points its groups cover, and how often its recommended option agrees with EPA's
+verdict, against two baselines (always "declined", and Claude Sonnet alone). Two readers compare its
+drafts with EPA's text for accuracy and citation.
 
 **F11. Assignment and tracking** (Aidan). Assign issues to staff by section, with status and a
 countdown to a response deadline that staff set, on the existing Teams feature. F3 shows the status and assignee it
@@ -343,10 +348,14 @@ Done when, on lead and copper, all five views open, each item page shows a cappe
 ranked queue, themes show icons, and an issue opens in the workspace with its quotes, comment IDs,
 precedent, the coverage meter and the Copilot's checks.
 
-## G. Other MS5 work from the plans
+## G. Other MS5 work
 
-**G1. Reader** (Andrew, issue #99). The small model answers first and the large one when it is
-unsure, with the quote check; GEPA tunes its prompt; its review page is inside Oversight. Under the
+**G1. Reader** (Andrew, issue #99). The linker flags its least sure 20% of passages. A small model
+rereads each flagged passage, a larger model takes the cases the small one is unsure of, and
+anything still unsure goes to a human review queue; every answer's quote is checked against the
+passage. An offline replay gave 70.7% top-1 at $1.33 per 1,000 passages, against 65.5% for the
+linker alone. GEPA, an automatic prompt-optimization method, tunes the reader's prompt, and the
+review queue is a page inside Oversight. Under the
 Decisions it remains a batch Cloud Run job rather than Pub/Sub and KEDA workers; Andrew to confirm.
 
 **G2. Preloaded rules.** Build popular rules in advance, with search counts choosing which. This
