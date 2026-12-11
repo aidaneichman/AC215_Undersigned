@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from collections import Counter
 
 import chromadb
@@ -67,6 +68,20 @@ def section_outline(chunks: list[Chunk]) -> list[tuple[str, str, str, int | None
 
 
 def collect_all(settings: Settings) -> None:
+    """Download each docket's rule text. RULE_OFFLINE=1 uses the files already on disk instead.
+
+    CI sets it with a committed copy of the LCRI proposed rule. A live fetch there once returned
+    a truncated rule and failed the integration test for reasons outside the repo.
+    """
+    if os.environ.get("RULE_OFFLINE") == "1":
+        for docket in settings.dockets:
+            found = sorted((settings.rule_dir / docket).glob("*.txt"))
+            if not found:
+                raise FileNotFoundError(
+                    f"RULE_OFFLINE=1 but no rule text in {settings.rule_dir / docket}"
+                )
+            log.info("[%s] offline, %d documents on disk", docket, len(found))
+        return
     for docket in settings.dockets:
         collect(docket, settings.rule_dir)
 

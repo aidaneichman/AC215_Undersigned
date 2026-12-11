@@ -1,0 +1,27 @@
+# Oversight for `docker compose up` from a fresh clone: the page is built here, and the three demo
+# rule bundles come from demo/outcomes.tgz, so nothing has to exist on the host first. Production
+# uses Dockerfile via deploy.sh instead.
+# Rolldown (the bundler inside Vite 8) declares Node ^20.19 or >=22.12. On 22.11, npm ci
+# skips the optional native addon and `vite build` fails with "Cannot find native binding".
+FROM node:22.22.0-slim AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY web/ ./
+RUN npx vite build
+
+FROM python:3.12-slim-bookworm
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv PATH="/opt/venv/bin:$PATH" PYTHONUNBUFFERED=1 OUTCOME_DATA_ROOT=/data
+RUN pip install --no-cache-dir uv
+WORKDIR /app
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+COPY demo/outcomes.tgz /tmp/outcomes.tgz
+RUN mkdir -p /data/outcomes && tar xzf /tmp/outcomes.tgz -C /data/outcomes && rm /tmp/outcomes.tgz
+# LCRI extras for the platform pages: campaigns, letters, passages, linker output, and the rule text
+# (section headings). Unpacks to /data/... and /raw/federal_register, where the app looks for them.
+COPY demo/extras.tgz /tmp/extras.tgz
+RUN tar xzf /tmp/extras.tgz -C / && rm /tmp/extras.tgz
+COPY src/ ./src/
+COPY --from=web /web/dist ./web/dist
+CMD ["sh", "-c", "uvicorn server:app --app-dir src --host 0.0.0.0 --port ${PORT:-8080}"]

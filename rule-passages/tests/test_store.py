@@ -124,3 +124,13 @@ def test_docket_and_procedural_filters_combine(store):
     store.upsert([replace(CPP[1], procedural=True), CPP[0], CHUNKS[0]])
     hits = store.query("wetland", k=5, include_procedural=False, docket_id=OTHER)
     assert [c.id for c, _ in hits] == [CPP[0].id]
+
+
+def test_connect_opens_a_folder_when_chroma_path_is_set(tmp_path, monkeypatch, embedder):
+    from rule_passages.store import connect
+
+    monkeypatch.setenv("CHROMA_PATH", str(tmp_path / "index"))
+    first = PassageStore(connect("unused", 0), "rules", embedder)
+    first.upsert([make_chunk(0, "Lead service lines must be replaced.")])
+    again = PassageStore(connect("unused", 0), "rules", embedder)
+    assert again.count() == 1

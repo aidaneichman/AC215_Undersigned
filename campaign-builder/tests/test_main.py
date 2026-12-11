@@ -3,7 +3,9 @@
 import hashlib
 import json
 
+import numpy as np
 import pandas as pd
+import pytest
 
 import main as m
 
@@ -105,3 +107,64 @@ def test_an_empty_threshold_in_env_means_the_default(tmp_path, monkeypatch):
     assert m.main() == 0
     summary = json.loads((tmp_path / "derived" / "campaigns" / "D-1" / "summary.json").read_text())
     assert summary["method"] == "containment" and summary["threshold"] == 0.5
+
+
+REWORDED = (
+    "Kindly keep our tap water safe. Every lead service line ought to be swapped out inside a "
+    "decade, and each household in the state should be told what flows from its faucet."
+)
+UNRELATED = (
+    "I oppose this rule because the compliance costs for small rural water systems are far too "
+    "high and the timeline ignores how few contractors are available in our county."
+)
+
+
+def fake_embed(texts):
+    """Stand-in for bge-small: the reworded letter points the same way as the campaign."""
+    return {i: np.array([0.0, 1.0]) if i == "d" else np.array([1.0, 0.0]) for i in texts}
+
+
+def test_meaning_pass_adds_a_reworded_letter_when_switched_on(tmp_path, capsys):
+    rows = {"letter_id": ["a", "b", "c", "d"], "text": [LETTER, LETTER, REWORDED, UNRELATED]}
+    write_letters(tmp_path, "D-1", rows)
+
+    assert m.build_docket("D-1", tmp_path, meaning=True, embed=fake_embed) is True
+
+    out = tmp_path / "derived" / "campaigns" / "D-1"
+    written = pd.read_parquet(out / "assignments.parquet").set_index("letter_id")
+    assert written.campaign_id.tolist()[:3] == ["a", "a", "a"]
+    assert written.method["c"] == "meaning" and written.similarity["c"] == 1.0
+    assert pd.isna(written.campaign_id["d"])
+    summary = json.loads((out / "summary.json").read_text())
+    assert summary["meaning_pass"]["letters_added"] == 1
+    assert "[D-1] meaning pass added 1 letters to 1 groups" in capsys.readouterr().out
+
+
+def test_meaning_pass_is_off_by_default(tmp_path):
+    rows = {"letter_id": ["a", "b", "c"], "text": [LETTER, LETTER, REWORDED]}
+    write_letters(tmp_path, "D-1", rows)
+    assert m.build_docket("D-1", tmp_path) is True
+    out = tmp_path / "derived" / "campaigns" / "D-1"
+    assert pd.isna(pd.read_parquet(out / "assignments.parquet").campaign_id[2])
+    assert "meaning_pass" not in json.loads((out / "summary.json").read_text())
+
+
+def test_meaning_pass_needs_containment(tmp_path):
+    write_letters(tmp_path, "D-1", {"letter_id": ["a"], "text": [LETTER]})
+    with pytest.raises(ValueError, match="containment"):
+        m.build_docket("D-1", tmp_path, method="exact", meaning=True, embed=fake_embed)
+
+
+def test_main_reads_the_meaning_pass_setting(tmp_path, monkeypatch):
+    rows = {"letter_id": ["a", "b", "c"], "text": [LETTER, LETTER, REWORDED]}
+    write_letters(tmp_path, "D-1", rows)
+    seen = []
+    monkeypatch.setattr(m, "build_docket", lambda *args: seen.append(args) or True)
+    monkeypatch.setenv("DOCKET_IDS", "D-1")
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("MEANING_PASS", "on")
+    assert m.main() == 0
+    assert seen[0][-1] is True
+    monkeypatch.setenv("MEANING_PASS", "")
+    m.main()
+    assert seen[1][-1] is False

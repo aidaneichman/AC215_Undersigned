@@ -5,8 +5,13 @@ name: ci
 # frontend: runs the React tests (Vitest, fetch faked, no API needed) and checks the build.
 on:
   push:
-    branches: [main]
+    branches: [main, milestone4]         # Added: run on the working branch too
   pull_request:
+
+permissions:                             # Added: test-reporter needs these
+  contents: read
+  checks: write
+  pull-requests: write
 
 jobs:
   test:
@@ -14,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        container: [rule-passages, data-collector, data-processor, campaign-builder, passage-stage, api-service]
+        container: [rule-passages, data-collector, data-processor, campaign-builder, passage-stage, response-index, api-service, linker-train, argument-graph, outcome-graph]
     defaults:
       run:
         working-directory: ${{ matrix.container }}
@@ -29,8 +34,19 @@ jobs:
         if: steps.has.outputs.run == 'true'
       - run: uv run ruff check .
         if: steps.has.outputs.run == 'true'
-      - run: uv run pytest -q
+      - run: uv run pytest -q --cov --cov-report=xml --junitxml=junit.xml   # Added
         if: steps.has.outputs.run == 'true'
+      - uses: dorny/test-reporter@v1                                        # Added
+        if: always() && steps.has.outputs.run == 'true'
+        with:
+          name: pytest ${{ matrix.container }}
+          path: ${{ matrix.container }}/junit.xml
+          reporter: java-junit
+      - uses: actions/upload-artifact@v4                                    # Added
+        if: always() && steps.has.outputs.run == 'true'
+        with:
+          name: coverage-${{ matrix.container }}
+          path: ${{ matrix.container }}/coverage.xml
 
   frontend:
     runs-on: ubuntu-24.04
@@ -45,5 +61,98 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - run: npm run lint                                                   # Added
       - run: npm test
       - run: npm run build
+
+  oversight-web:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: outcome-graph/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: outcome-graph/web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
+  oversight-e2e:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: touch .env   # compose validates env_file for every service, even ones not started
+      - name: Bring up Oversight
+        run: docker compose up -d --build oversight-db oversight-auth oversight
+      - name: Wait for the page and the auth emulator
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8080/api/health | grep -q '"rules":3' && curl -sf -o /dev/null http://127.0.0.1:9099/ && exit 0
+            sleep 5
+          done
+          docker compose logs oversight oversight-auth oversight-db
+          exit 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: outcome-graph/e2e/package-lock.json
+      - run: npm ci
+        working-directory: outcome-graph/e2e
+      - run: npx playwright install --with-deps chromium
+        working-directory: outcome-graph/e2e
+      - run: npx playwright test
+        working-directory: outcome-graph/e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: outcome-graph/e2e/playwright-report
+          if-no-files-found: warn
+      - if: always()
+        run: docker compose down
+
+  integration:
+    runs-on: ubuntu-24.04
+    needs: [test]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: mkdir -p data/derived/passages
+      - name: Use the committed LCRI rule text instead of a live Federal Register fetch
+        run: |
+          mkdir -p data/raw/federal_register
+          cp -r rule-passages/tests/fixtures/federal_register/EPA-HQ-OW-2022-0801 data/raw/federal_register/
+      - run: touch .env   # compose validates env_file for every service, even ones not started
+      - name: Bring up ChromaDB, fill it, start the API and frontend
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build chromadb rule-passages api-service frontend
+      - name: Wait for the API
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8000/health && exit 0
+            sleep 5
+          done
+          docker compose logs api-service rule-passages
+          exit 1
+      - name: Frontend answers on 3000 and proxies /api
+        run: |
+          curl -sf http://localhost:3000/ | grep -q "<div id=\"root\""
+          curl -sf http://localhost:3000/api/health | grep -q '"status":"ok"'
+      - run: uv sync --frozen
+        working-directory: api-service
+      - run: uv run pytest tests/integration -v --junitxml=junit-integration.xml
+        working-directory: api-service
+        env:
+          API_URL: http://localhost:8000
+      - uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: integration
+          path: api-service/junit-integration.xml
+          reporter: java-junit
+      - if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v

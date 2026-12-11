@@ -12,19 +12,28 @@ Endpoints:
                    the rule's sections in reading order, for the rule page
   GET  /rules/{docket_id}/passages?section_ref=...
                    the comment passages that cite a section or one under it
+  POST /link       a comment passage in, the rule's sections ranked by the tuned linker out
+  GET  /stats      request counts, errors and latency per endpoint since the process started
 
 The section counts and citing passages come from passage-stage's links.parquet and
 passages.parquet in DATA_DIR/derived/passages/<docket>/, also read once at startup. A docket
 without those files keeps its counts and passages null (unknown).
 
-Environment, with the same names rule-passages uses: CHROMA_HOST, CHROMA_PORT, RULE_COLLECTION,
-FASTEMBED_CACHE_PATH, DATA_DIR.
+Environment, with the same names rule-passages uses: CHROMA_HOST, CHROMA_PORT (or CHROMA_PATH for an
+index folder), RULE_COLLECTION, FASTEMBED_CACHE_PATH, DATA_DIR. LINKER_MODEL_DIR is the exported
+linker; without it /link answers 503.
+
+Every request is logged as one JSON line (method, path, status, latency), never its body, so Cloud
+Run's logs can be filtered and charted by field.
 """
 
 from __future__ import annotations
 
+import json
 import logging
-from collections import defaultdict
+import sys
+import time
+from collections import defaultdict, deque
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -38,6 +47,8 @@ from rule_passages.config import Settings
 from rule_passages.embedding import BgeEmbedder
 from rule_passages.retrieve import BM25Retriever, DenseRetriever, FusedRetriever, Hit
 from rule_passages.store import PassageStore, connect
+
+from linker import SectionLinker, open_linker
 
 # uvicorn only prints its own loggers, so startup messages go through this one.
 log = logging.getLogger("uvicorn.error")
@@ -235,6 +246,61 @@ class PassageIndex:
         return bm25.search(text, k) + dense.search(text, k)
 
 
+class LinkRequest(BaseModel):
+    """A comment passage to link to a section of one docket's rule."""
+
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50_000)]
+    docket_id: str = Field(description="the docket whose rule the passage comments on")
+    k: int = Field(5, ge=1, le=MAX_K, description="sections to return")
+
+
+class RequestStats:
+    """Counts, errors and recent latencies per endpoint, for /stats. In memory, per instance."""
+
+    def __init__(self, keep: int = 1000):
+        self.count: dict[str, int] = defaultdict(int)
+        self.errors: dict[str, int] = defaultdict(int)
+        self.latency: dict[str, deque] = defaultdict(lambda: deque(maxlen=keep))
+
+    def add(self, route: str, status: int, ms: float) -> None:
+        self.count[route] += 1
+        self.errors[route] += status >= 500
+        self.latency[route].append(ms)
+
+    def summary(self) -> dict:
+        def pct(xs, q):
+            xs = sorted(xs)
+            return round(xs[min(len(xs) - 1, int(q * len(xs)))], 1) if xs else None
+
+        return {
+            r: {"requests": self.count[r], "server_errors": self.errors[r],
+                "p50_ms": pct(self.latency[r], 0.5), "p90_ms": pct(self.latency[r], 0.9),
+                "p99_ms": pct(self.latency[r], 0.99)}
+            for r in sorted(self.count)
+        }  # fmt: skip
+
+
+class _StdoutHandler(logging.Handler):
+    """Writes to whatever sys.stdout is when the line is logged."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        sys.stdout.write(record.getMessage() + "\n")
+        sys.stdout.flush()
+
+
+def access_logger() -> logging.Logger:
+    """One JSON object per line on stdout, which Cloud Run turns into a structured log entry."""
+    logger = logging.getLogger("undersigned.access")
+    if not logger.handlers:
+        logger.addHandler(_StdoutHandler())
+        logger.setLevel(logging.INFO)
+        logger.propagate = False
+    return logger
+
+
+access = access_logger()
+
+
 class RetrieveRequest(BaseModel):
     """A letter to find rule passages for. Invalid fields are rejected with a 422."""
 
@@ -254,8 +320,12 @@ def open_index() -> PassageIndex:
     return PassageIndex(store, settings.data_dir / "derived" / "passages")
 
 
-def create_app(load_index: Callable[[], PassageIndex] = open_index) -> FastAPI:
-    """Build the app. Tests pass a `load_index` that serves an in-memory collection."""
+def create_app(
+    load_index: Callable[[], PassageIndex] = open_index,
+    load_linker: Callable[[list[Chunk]], SectionLinker | None] = open_linker,
+) -> FastAPI:
+    """Build the app. Tests pass a `load_index` that serves an in-memory collection, and a
+    `load_linker` with a fake embedder."""
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -265,15 +335,73 @@ def create_app(load_index: Callable[[], PassageIndex] = open_index) -> FastAPI:
             len(index.chunks), index.store.name, ", ".join(index.dockets),
         )  # fmt: skip
         app.state.index = index
+        app.state.linker = load_linker(index.chunks)
+        if app.state.linker is None:
+            log.info("No LINKER_MODEL_DIR, so /link is off")
+        else:
+            log.info(
+                "Linker %s ready for %s",
+                app.state.linker.info.get("run"),
+                ", ".join(app.state.linker.dockets),
+            )
         yield
 
     app = FastAPI(title="Undersigned API", lifespan=lifespan)
+    app.state.stats = RequestStats()
+
+    @app.middleware("http")
+    async def log_requests(request: Request, call_next):
+        start = time.perf_counter()
+        status = 500
+        try:
+            response = await call_next(request)
+            status = response.status_code
+            return response
+        finally:
+            ms = (time.perf_counter() - start) * 1000
+            route = request.scope.get("route")
+            name = route.path if route is not None else "unmatched"
+            app.state.stats.add(f"{request.method} {name}", status, ms)
+            access.info(json.dumps({
+                "severity": "ERROR" if status >= 500 else "INFO",
+                "message": f"{request.method} {request.url.path} {status} {ms:.0f}ms",
+                "method": request.method, "route": name, "status": status,
+                "latency_ms": round(ms, 1),
+            }))  # fmt: skip
 
     @app.get("/health")
     def health(request: Request) -> dict:
-        """Liveness check that also says what the API can search."""
+        """Liveness check that also says what the API can search, and which linker it serves."""
         index: PassageIndex = request.app.state.index
-        return {"status": "ok", "passages": len(index.chunks), "dockets": index.dockets}
+        linker: SectionLinker | None = request.app.state.linker
+        return {
+            "status": "ok", "passages": len(index.chunks), "dockets": index.dockets,
+            "linker": None if linker is None else linker.describe(),
+        }  # fmt: skip
+
+    @app.get("/stats")
+    def stats(request: Request) -> dict:
+        """Requests, server errors and latency percentiles per endpoint, for this instance."""
+        return request.app.state.stats.summary()
+
+    @app.post("/link")
+    def link(body: LinkRequest, request: Request) -> dict:
+        """The rule's sections ranked for one comment passage, each with the rule text that matched.
+
+        `needs_reader` is true when the first two sections are too close to call (margin below the
+        cutoff stored with the model). Flagging is built; sending flagged passages to a reader model
+        is planned, not built.
+        """
+        linker: SectionLinker | None = request.app.state.linker
+        if linker is None:
+            raise HTTPException(status_code=503, detail="No linker model (LINKER_MODEL_DIR).")
+        if body.docket_id not in linker.rules:
+            raise HTTPException(
+                status_code=404,
+                detail=f"No regulatory sections indexed for docket {body.docket_id!r}. "
+                f"Linkable: {', '.join(linker.dockets) or 'none'}.",
+            )
+        return {**linker.link(body.text, body.docket_id, body.k), "model": linker.describe()}
 
     # A plain `def`, not `async def`: embedding the query blocks for a moment, and FastAPI runs
     # plain functions in a worker thread so other requests are not held up meanwhile.

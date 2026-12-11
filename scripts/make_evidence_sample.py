@@ -14,7 +14,13 @@ import re
 import shutil
 from pathlib import Path
 
-NAME_FIELDS = ("firstName", "lastName", "submitterRep", "submitterRepAddress", "submitterRepCityState")
+NAME_FIELDS = (
+    "firstName",
+    "lastName",
+    "submitterRep",
+    "submitterRepAddress",
+    "submitterRepCityState",
+)
 TITLE_RE = re.compile(r"(submitted by )(.+?)(?=,|$)", re.IGNORECASE)
 
 
@@ -66,14 +72,14 @@ def main() -> None:
     (sample / detail_file.name).write_text(json.dumps(detail, indent=2))
 
     with open(raw / "comments_index.jsonl") as f:
-        head = [scrub_index_line(json.loads(line)) for line, _ in zip(f, range(5))]
+        head = [scrub_index_line(json.loads(line)) for line, _ in zip(f, range(5), strict=False)]
     (sample / "comments_index.head.jsonl").write_text("".join(json.dumps(r) + "\n" for r in head))
 
     for name in ("details_index.jsonl", "attachments_manifest.jsonl"):
         src = raw / name
         if src.exists():
             with open(src) as f:
-                lines = [line for line, _ in zip(f, range(5))]
+                lines = [line for line, _ in zip(f, range(5), strict=False)]
             (sample / name.replace(".jsonl", ".head.jsonl")).write_text("".join(lines))
 
     if (raw / "manifest.json").exists():
