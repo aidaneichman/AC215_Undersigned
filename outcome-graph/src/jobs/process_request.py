@@ -5,13 +5,20 @@ model and cost money: each step has its own spend cap).
     uv run python src/jobs/process_request.py --docket EPA-HQ-OW-2022-0801 --find-only   # look, change nothing
     uv run python src/jobs/process_request.py --docket EPA-HQ-OW-2022-0801               # download
     uv run python src/jobs/process_request.py --docket EPA-HQ-OW-2022-0801 --build       # download, then build
-    uv run python src/jobs/process_request.py --approved [--build]                       # every approved request
+    uv run python src/jobs/process_request.py --approved                                 # the hourly job
 
-Needs API_DATA_GOV_KEY (Regulations.gov). With DATABASE_URL set, each result is added to the request's
-history (shown on the admin page). A run that cannot go further, or a failed build, moves the request
-to "failed"; a successful build moves it to "ready" and marks the rule ready. Either way everyone
-following the rule (requesting a rule follows it) gets a notification, and the email digest goes out.
---approved needs the database, since that is where approved requests are kept.
+Needs API_DATA_GOV_KEY (Regulations.gov). --approved needs DATABASE_URL, where requests are kept, and
+works only on requests the job has not reported on since an admin last acted on them. Approving a
+request gets its response document found and downloaded. Building costs money, so it waits for the
+admin's "Approve build" (or --build, which builds every new one), and at most --max-builds start in an
+hour; the rest wait for the next run.
+
+With a database, each result is added to the request's history (shown on the admin page). A run that
+cannot go further, or a failed build, moves the request to "failed" and tells the rule's followers. A
+finished build is recorded as built, not ready: the site marks it ready once it serves the map
+(publish.py), so nobody is sent to a page that is not there yet.
+
+With DATA_BUCKET set (gs://bucket/folder), the rule's files are read from and written to the bucket.
 """
 
 from __future__ import annotations
@@ -19,40 +26,46 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from datetime import timedelta
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
+import pipeline
 import watch_rules
+from bucket import Bucket
 
 import config
 import db
 import federal_register
 import intake
 import regulations_gov
+import request_queue
 from store import available
 
 ROOT = Path(__file__).resolve().parents[3]
 
 
 def finish(docket: str, note: str, state: str | None) -> None:
-    """Record the result on the request, and when it ends (ready or failed), tell the rule's followers.
-    Needs the database: requests, followers and notifications all live there."""
+    """Record the result on the request. A failure is final, so followers hear of it now; a finished
+    build is announced by the site, once it serves the map. Needs the database."""
     if not db.enabled():
         return
     import platform_api
 
-    q = platform_api.record_pipeline(docket, note, state)
-    if state not in ("ready", "failed"):
-        return
-    if state == "ready":  # the rule is built: mark it now rather than on the watcher's next run
+    built = state == "ready"
+    # "link" is the last state before ready, which every deployed version of the site knows.
+    q = platform_api.record_pipeline(docket, note, "link" if built else state, built=built)
+    if built:
         for row in watch_rules.ready_rows(available(config.DATA_ROOT)):
             if row["docket"] == docket:
-                db.upsert_rule(row)
+                db.upsert_rule(row | {"status": "built"})
+    if state != "failed":
+        return
     title = ((q or {}).get("title") or docket)[:140]
     followers = [
         r["user_id"] for r in db.q("SELECT user_id FROM rule_follows WHERE docket = %s", docket)
     ]
-    url = f"/rule/{docket}" if state == "ready" else f"/prepare/{docket}"
+    url = f"/prepare/{docket}"
     # Same dedupe key as the watcher's status notices, so its next run does not send this twice.
     watch_rules._push(
         followers,
@@ -65,7 +78,12 @@ def finish(docket: str, note: str, state: str | None) -> None:
     print(watch_rules.email_digest(), flush=True)
 
 
-def run(docket: str, raw_dir: Path, build: bool, find_only: bool) -> dict:
+def run(
+    docket: str, raw_dir: Path, build: bool, find_only: bool, bucket: Bucket | None = None
+) -> dict:
+    save = (lambda: bucket.push(docket)) if bucket and not find_only else (lambda: None)
+    if bucket:
+        bucket.pull(docket)
     try:
         out = intake.prepare(docket, raw_dir, find_only=find_only)
     except (federal_register.SearchFailed, regulations_gov.RegulationsGovFailed) as e:
@@ -84,20 +102,48 @@ def run(docket: str, raw_dir: Path, build: bool, find_only: bool) -> dict:
             )
     built = None
     if build and out["result"] in ("downloaded", "already_on_disk"):
-        done = watch_rules._build(docket)  # the watcher's pipeline runner, with its spend caps
-        out["build"] = done
-        built = done.endswith(": built")
-        out["note"] = "Built: the outcome map is ready." if built else f"Build failed: {done}"
+        if db.enabled():  # before the first model call: it counts toward the hour's builds
+            import platform_api
+
+            platform_api.record_pipeline(docket, "Building the map.", building=True)
+        try:
+            built, say = watch_rules._build(docket, save)
+        except Exception as e:  # noqa: BLE001  (one rule must not stop the others in the queue)
+            built, say = False, f"stopped by {type(e).__name__}"
+        out["build"] = say
+        out["note"] = f"Built: {say}. The map goes live at the next deploy." if built else f"Build failed: {say}."
+    save()
     finish(docket, out["note"], intake.next_state(out["result"], built))
     return out
 
 
-def approved() -> list[str]:
-    if not db.enabled():
-        sys.exit("--approved needs DATABASE_URL: approved requests are kept in the database.")
+def work_approved(raw: Path, build_all: bool, max_builds: int, bucket: Bucket | None) -> str:
+    """One scheduled run over the queue. Returns a line of counts for the log and the admin page."""
     import platform_api
 
-    return [q["id"] for q in platform_api._all("request") if q["state"] == "collect"]
+    now = request_queue.now()
+    requests = platform_api._all("request")
+    for q in requests:
+        if request_queue.is_stalled(q, now):
+            finish(q["id"], "The build was stopped before it finished. Reopen the request to go on "
+                            "from where it stopped.", "failed")  # fmt: skip
+    room = max_builds - request_queue.builds_since(requests, now - timedelta(hours=1))
+    done = {"checked": 0, "built": 0, "waiting for the next hour": 0}
+    for q in [q for q in requests if request_queue.is_new(q)]:
+        build = build_all or request_queue.build_approved(q)
+        if build and room <= 0:
+            done["waiting for the next hour"] += 1
+            continue
+        out = run(q["id"], raw, build, False, bucket)
+        room -= "build" in out
+        done["checked"] += 1
+        done["built"] += "Built:" in out["note"]
+        show(q["id"], out)
+    return ", ".join(f"{n} {what}" for what, n in done.items())
+
+
+def show(docket: str, out: dict) -> None:
+    print(f"{docket}: {out['result']}. {out['note']}", flush=True)
 
 
 def main() -> int:
@@ -113,6 +159,10 @@ def main() -> int:
     ap.add_argument(
         "--find-only", action="store_true", help="look for the response document, download nothing"
     )
+    ap.add_argument("--max-builds", type=int, default=request_queue.MAX_BUILDS_PER_HOUR,
+                    help="with --approved: builds that may start within an hour")  # fmt: skip
+    ap.add_argument("--bucket", default=os.environ.get("DATA_BUCKET"),
+                    help="gs://bucket/folder to read the rule's files from and write them to")  # fmt: skip
     ap.add_argument(
         "--data-dir",
         default=os.environ.get("DATA_DIR", str(ROOT / "data")),
@@ -120,13 +170,25 @@ def main() -> int:
     )
     a = ap.parse_args()
     raw = Path(a.data_dir) / "raw"
-    for docket in [a.docket.strip().upper()] if a.docket else approved():
-        out = run(docket, raw, a.build, a.find_only)
-        print(
-            f"{docket}: {out['result']}. {out['note']}"
-            + (f" Build: {out['build']}" if out.get("build") else ""),
-            flush=True,
-        )
+    pipeline.DATA = Path(a.data_dir)
+    config.DATA_ROOT = Path(a.data_dir) / "derived"
+    bucket = Bucket(a.bucket, raw.parent) if a.bucket else None
+    if a.docket:
+        docket = a.docket.strip().upper()
+        out = run(docket, raw, a.build, a.find_only, bucket)
+        show(docket, out)
+        return 1 if a.build and "Built:" not in out["note"] else 0
+    if not db.enabled():
+        sys.exit("--approved needs DATABASE_URL: approved requests are kept in the database.")
+    request_queue.migrate()
+    this_run = request_queue.start_run()
+    summary = "stopped by an error"
+    try:
+        summary = work_approved(raw, a.build, a.max_builds, bucket)
+    finally:
+        request_queue.finish_run(this_run, summary)
+        print(summary, flush=True)
+        db.close()
     return 0
 
 

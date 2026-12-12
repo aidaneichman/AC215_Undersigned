@@ -164,6 +164,9 @@ def main() -> None:
                         futs[pool.submit(one_batch, nxt, args.model, workdir, args.backend)] = nxt
                 break
     print(f"done, ${spent:.2f}", flush=True)
+    left = [j["key"] for j in jobs if not (out_dir / f"{j['key']}.json").exists()]
+    if left:  # a map with holes must not pass for a whole one; a rerun picks up where this stopped
+        sys.exit(f"{len(left)} not done (budget ${args.budget:.2f} or failed calls): {', '.join(left[:10])}")
 
 
 if __name__ == "__main__":

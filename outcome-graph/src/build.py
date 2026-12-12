@@ -26,6 +26,7 @@ import argparse
 import datetime as dt
 import json
 import math
+import os
 import re
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -34,6 +35,7 @@ import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[2]
+DATA = Path(os.environ.get("DATA_DIR") or ROOT / "data")
 
 # One entry per rulemaking: how the page names it, and short chapter names from each response
 # document's table of contents.
@@ -100,7 +102,7 @@ def section_pattern(parts: set[str]) -> str:
 def rule_meta(docket: str) -> dict:
     """Title and dates for a rule build.py has no entry for, from its Federal Register documents."""
     docs = []
-    for p in sorted((ROOT / "data/raw/federal_register" / docket).glob("*.json")):
+    for p in sorted((DATA / "raw/federal_register" / docket).glob("*.json")):
         d = json.loads(p.read_text())
         docs.append((d.get("publication_date") or "", d.get("type"), d.get("title") or ""))
     finals = sorted(d for d in docs if d[1] == "Rule")
@@ -143,10 +145,15 @@ STAKEHOLDERS = [  # first match wins; order matters
 STAKEHOLDER_RE = [(k, re.compile(p, re.IGNORECASE)) for k, p in STAKEHOLDERS]
 
 
+INDIVIDUAL = "Individual commenter"  # response-index's name for a person, who is never named
+
+
 def stakeholder(org: str) -> str:
     if not org or org.strip().lower() in {"unknown", "anonymous", "anonymous public comment"}:
         return "unknown"
     clean = re.sub(r"\(.*?\)|\bet al\.?", "", org).strip(" ,.-")
+    if org == INDIVIDUAL:
+        return "individual"
     for kind, rx in STAKEHOLDER_RE:
         if rx.search(clean) or rx.search(org):
             return kind
@@ -280,8 +287,8 @@ def main() -> None:
     ap.add_argument("--min-org-entries", type=int, default=3, help="orgs drawn by default")
     ap.add_argument("--reembed", action="store_true", help="recompute excerpt vectors")
     args = ap.parse_args()
-    D = ROOT / f"data/derived/responses/{args.docket}"
-    O = ROOT / f"data/derived/outcomes/{args.docket}"
+    D = DATA / f"derived/responses/{args.docket}"
+    O = DATA / f"derived/outcomes/{args.docket}"
     O.mkdir(parents=True, exist_ok=True)  # extract.py makes it; a build with no asks yet does not
 
     codes = pd.read_parquet(D / "codes.parquet")
@@ -408,7 +415,9 @@ def main() -> None:
     for a in asks:
         asks_by_code[a["code"]].append(a)
     ex = entries.copy()
-    if len(ex) and (not (O / "excerpt_vec.npy").exists() or args.reembed):
+    ids_path = O / "excerpt_vec_ids.parquet"
+    same = ids_path.exists() and list(pd.read_parquet(ids_path)["entry_id"]) == list(ex["entry_id"])
+    if len(ex) and (not same or args.reembed):
         ex_vec = embed([str(t)[:1500] for t in ex["excerpt"].fillna("")])
         np.save(O / "excerpt_vec.npy", ex_vec.astype(np.float16))
         ex[["entry_id"]].to_parquet(O / "excerpt_vec_ids.parquet", index=False)
