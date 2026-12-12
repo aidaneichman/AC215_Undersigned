@@ -19,7 +19,7 @@ let tab = "open";
 function schedule(d) {
   if (!d.schedule) return "";
   const s = d.schedule, at = s.last_run && new Date(s.last_run);
-  return `<p class="note" id="schedule">Processing runs hourly; ${at ? `last run ${at.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}${s.summary ? ` (${esc(s.summary)})` : ""}` : "it has not run yet"}. At most ${s.max_builds} builds start in an hour.</p>`;
+  return `<p class="note" id="schedule" style="margin-top:8px">Processing runs hourly; ${at ? `last run ${at.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}${s.summary ? ` (${esc(s.summary)})` : ""}` : "it has not run yet"}. At most ${s.max_builds} builds start in an hour.</p>`;
 }
 function actions(q, manual) {
   const b = (act, label, kind = "") => `<button type="button" class="btn sm${kind}" data-act="${act}" data-d="${esc(q.docket)}">${label}</button>`;
