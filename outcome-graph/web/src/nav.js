@@ -1,11 +1,12 @@
-// The storefront top nav, the same on every page: brand, the four places (Rules, Teams, Requests,
-// Methods), a search box that opens the rules page, and slots for the search palette, the updates bell,
-// the dev identity and the account. shared.js (siteHeader) and chrome.js (mountChrome) both draw it, and
+// The storefront top nav, the same on every page: brand, the five places (Rules, Your comment, Teams,
+// Requests, Methods), a search box that opens the rules page, and slots for the search palette, the
+// updates bell, the dev identity and the account. shared.js (siteHeader) and chrome.js (mountChrome) both draw it, and
 // each wires the slots to its own palette and sign-in.
 import "./store.css";
 
 export const PLACES = [
   ["rules", "Rules", "/rules"],
+  ["mycomment", "Your comment", "/my-comment"],
   ["teams", "Teams", "/team"],
   ["requests", "Requests", "/requests"],
   ["methods", "Methods", "/methods"],
@@ -16,6 +17,7 @@ const escape = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;",
 /** Which place a page belongs to, from its address, so every page lights the right one. */
 export function placeOf(path) {
   if (/^\/(rules|rule|explore|ask|prepare|rewrite)(\/|$)/.test(path)) return "rules";
+  if (/^\/my-comment(\/|$)/.test(path)) return "mycomment";
   if (/^\/teams?(\/|$)/.test(path)) return "teams";
   if (/^\/requests(\/|$)/.test(path)) return "requests";
   if (/^\/methods(\/|$)/.test(path)) return "methods";
