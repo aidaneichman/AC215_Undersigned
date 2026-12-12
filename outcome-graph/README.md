@@ -134,6 +134,16 @@ uv run python eval/backtest.py --docket EPA-HQ-OW-2022-0114 --train EPA-HQ-OW-20
 
 ## Adding a rule
 
+One command finds and downloads the response document and the rule text, then runs every step below and
+collects the comments the document cites:
+
+```bash
+uv run python src/jobs/process_request.py --docket <docket> --build   # BATCH_BACKEND=vertex for Gemini
+```
+
+In the cloud the same program runs as an hourly job on requests an admin approved
+([`docs/intake-setup.md`](../docs/intake-setup.md)). The steps, one at a time:
+
 | Step | Command | Output |
 |---|---|---|
 | 0. Response document | Save EPA's response-to-comments PDF from regulations.gov as `data/raw/<docket>/rtc/rtc.pdf` (the site blocks scripted downloads; save it from a browser) | |
