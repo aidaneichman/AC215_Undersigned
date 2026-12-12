@@ -592,14 +592,20 @@ def item_neighbourhood(docket: str, kind: str, item_id: str, cap: int = 10) -> d
     c = c.assign(unit=_units(c))
     groups, links = [], []
     if kind == "section":
-        for t, g in c.groupby("commenter_type"):
-            groups.append(_node("type", t, TYPE_LABEL.get(t, t), g["unit"].nunique()))
-            links += [{"source": i, "target": f"type:{t}"} for i in g["issue_id"].unique()]
+        # who is behind the shown issues: types first, then the organizations that raise the most
+        names = dict(zip(b.organizations["org_key"], b.organizations["name"], strict=True))
+        for k, col, label in (("type", "commenter_type", TYPE_LABEL), ("organization", "org_key", names)):
+            part = []
+            for v, g in c.dropna(subset=[col]).groupby(col):
+                part.append(_node(k, v, label.get(v, v), g["issue_id"].nunique() if k == "organization" else g["unit"].nunique()))
+                links += [{"source": i, "target": f"{k}:{v}"} for i in g["issue_id"].unique()]
+            groups += sorted(part, key=lambda n: (-n["weight"], n["label"]))[: 4 if k == "type" else 3]
     else:
         for ref, g in c.groupby("section_ref"):
-            groups.append(_node("section", ref, _section_short(b, ref)["label"], g["unit"].nunique()))
+            s = _section_short(b, ref)
+            groups.append(_node("section", ref, s["label"], g["unit"].nunique(), title=s["title"]))
             links += [{"source": i, "target": f"section:{ref}"} for i in g["issue_id"].unique()]
-    groups = sorted(groups, key=lambda n: -n["weight"])[:8]
+        groups = sorted(groups, key=lambda n: (-n["weight"], n["label"]))[:7]
     keep = {f"{n['kind']}:{n['id']}" for n in groups}
     return {"center": center, "spokes": shown, "more": more, "groups": groups,
             "links": [x for x in links if x["target"] in keep]}  # fmt: skip

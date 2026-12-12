@@ -437,6 +437,7 @@ def match_icons(
             todo.append(t)
     if not todo:
         return out
+    tags = {i: g for i, g in tags.items() if not i.startswith("zodiac-")}
     terms = [(i.replace("-", " "), i, 0.0) for i in sorted(tags)]
     terms += [(g, i, 0.03) for i in sorted(tags) for g in tags[i]]
     words = list(dict.fromkeys(w for w, _, _ in terms))

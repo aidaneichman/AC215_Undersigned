@@ -11,6 +11,7 @@ const PIPE = ["waiting", "collect", "split", "link", "ready"];
 const LABEL = { waiting: "Waiting for approval", collect: "Collecting comments", split: "Splitting into passages", link: "Linking passages to sections", ready: "Ready", rejected: "Rejected" };
 const WHAT = {
   sections: ["Sections", "Which comment passages cite which section of the rule."],
+  raised: ["Raised", "What commenters raised, and how the agency answered."],
   campaigns: ["Campaigns", "Form letters grouped, so one letter stands for its copies."],
   outcomes: ["Outcomes", "Every ask, the agency's verdict on it, and who argued each side."],
   changes: ["Changes", "The rule text from proposal to final, word by word."],
@@ -24,6 +25,7 @@ const svg = (d) => `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" 
 const TAB_ICON = {
   overview: svg('<rect x="3.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.6"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.6"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.6"/>'),
   sections: svg('<path d="M14.5 5.5C13.6 4.5 12.4 4 11 4 9 4 7.5 5.2 7.5 6.9c0 3.8 9 3 9 7.2 0 1.6-1.4 2.7-3.3 2.9M9.5 7c-1.9.2-3.2 1.4-3.2 3 0 4.2 9 3.4 9 7.1 0 1.7-1.5 2.9-3.5 2.9-1.4 0-2.6-.5-3.5-1.5"/>'),
+  raised: svg('<path d="M20 4H4a1.5 1.5 0 0 0-1.5 1.5V16A1.5 1.5 0 0 0 4 17.500h3V21l4.500-3.500H20a1.500 1.500 0 0 0 1.500-1.500V5.500A1.500 1.500 0 0 0 20 4z"/><path d="M7 9h10M7 12.500h6"/>'),
   campaigns: svg('<rect x="8.5" y="8.5" width="11.5" height="12" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8.5a2 2 0 0 0 2 2h2.5"/>'),
   outcomes: svg('<circle cx="12" cy="12" r="8.5" stroke-dasharray="1.6 2.6"/><circle cx="12" cy="12" r="3.2"/>'),
   changes: svg('<path d="M12 4v16"/><path d="M4.5 9h4.5M6.75 6.75v4.5"/><path d="M15 15h4.5"/>'),

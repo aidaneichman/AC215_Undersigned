@@ -35,6 +35,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import agent
+import analysis_api
 import asks_api
 import config
 import db
@@ -655,6 +656,7 @@ def _startup() -> None:
         db.migrate()
         teams.migrate()
         platform_api.migrate()
+        analysis_api.migrate()
         from jobs.watch_rules import ready_rows
 
         for r in ready_rows(available(config.DATA_ROOT)):
@@ -678,6 +680,7 @@ app.include_router(platform_api.router)
 app.include_router(asks_api.router)
 app.include_router(draft_api.router)
 app.include_router(report_api.router)
+app.include_router(analysis_api.router)
 app.mount("/mcp", MCP.streamable_http_app())
 
 
