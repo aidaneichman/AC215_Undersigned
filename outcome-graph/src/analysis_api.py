@@ -163,7 +163,7 @@ def get_issue_letters(key: str, issue_id: str, request: Request) -> dict:
 
 # ------------------------------------------------------------------ coverage and placing letters by hand
 _HEADER = re.compile(r"^.{0,300}?\bsubject:\s*", re.IGNORECASE | re.DOTALL)
-_CLOSING = re.compile(r"\b(many thanks|thanks|thank you|sincerely|(best |kind |warm )?regards|respectfully)\b[^.?!]{0,400}$", re.IGNORECASE)
+_CLOSING = re.compile(r"\b(many thanks|thanks|thank you|sincerely|(best |kind |warm )?regards|respectfully)\b", re.IGNORECASE)
 _EMAIL = re.compile(r"\S+@\S+\.\w+")
 _PHONE = re.compile(r"\(?\b\d{3}\)?[\s.\-]?\d{3}[\s.\-]\d{4}\b")
 _WARNING = re.compile(r"Caution: This email originated.*?(links\.?|$)", re.IGNORECASE | re.DOTALL)
@@ -176,7 +176,9 @@ def without_contacts(text: str) -> str:
     if re.match(r"from:", t, re.IGNORECASE):
         t = _HEADER.sub("", t, count=1)
     t = _PHONE.sub("[phone]", _EMAIL.sub("[email]", t)).strip()
-    return _CLOSING.sub("", t).strip() or t
+    # cut at the first sign-off in the last 400 characters
+    ends = [m.start() for m in _CLOSING.finditer(t) if len(t) - m.start() <= 400 and m.start() > 0]
+    return t[: ends[0]].strip() if ends else t
 
 
 @lru_cache(maxsize=2)

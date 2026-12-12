@@ -32,7 +32,7 @@ const row = (href, title, sub, nums, cls = "") => `<a class="an-row" style="--n:
 const header = (first, cols) => `<div class="an-row hd" style="--n:${cols.length}"><span>${first}</span>${cols.map((c) => `<span class="n">${c}</span>`).join("")}</div>`;
 const list = (hd, rows, none) => `<div class="an-list">${rows.length ? hd + rows.join("") : `<div class="an-empty">${esc(none)}</div>`}</div>`;
 const issueRow = (i) => row(itemHref(KEY, "issue", i.issue_id), i.label, `${esc(i.section)}${i.n_campaigns ? `, ${plural(i.n_campaigns, "campaign")}` : ""}${i.significant ? ", brings data, law or an alternative" : ""}`,
-  [[i.backers, "backers"], [i.opponents, "against"], [i.n_letters_incl_copies, "letters with copies"]], "lb");
+  [[i.backers, i.backers === 1 ? "backer" : "backers"], [i.opponents, "against"], [i.n_letters_incl_copies, "letters with copies"]], "lb");
 const ISSUE_HEAD = header("Issue", ["Backers", "Against", "With copies"]);
 
 /** A ranked, searchable issue list for `filter`, used by the Issues view and under every graph. */

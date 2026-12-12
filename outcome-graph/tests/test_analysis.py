@@ -282,3 +282,9 @@ def test_public_answers_need_a_checked_match(bundle):
     assert all(i["answer"] is None for i in analysis.public_issues(D)["items"])
     x = {**analysis.issues(D)["items"][0], "ask": {"label": "x", "match": "same"}}
     assert analysis._public_issue(x)["answer"]["label"] == "x"
+
+
+def test_a_surname_is_not_a_chamber_of_commerce():
+    assert analysis.commenter_type("Ida Chambers") == "individual"
+    assert analysis.commenter_type("Ida B. Chambers") == "individual"
+    assert analysis.commenter_type("Reno Chamber of Commerce") == "trade"

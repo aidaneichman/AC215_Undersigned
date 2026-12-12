@@ -129,5 +129,6 @@ def test_letter_text_drops_headers_signatures_and_contacts():
     got = f("From: Ida Cole <ida@x.org> Sent: Monday To: LCRI Subject: Pipes Please fix our pipes. "
             "Call 202-555-0101. Thanks Ida Cole 12 Elm Street Caution: This email originated from outside links.")  # fmt: skip
     assert got == "Pipes Please fix our pipes. Call [phone]."
+    assert f("Who is responsible? Thank you! Ida Cole, P.E. COLE INC 12 Elm Street Reno, NV") == "Who is responsible?"
     assert f("Thank you") == "Thank you"
     assert f("") == ""

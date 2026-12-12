@@ -85,6 +85,8 @@ ORG_LIKE_NAME = [
 ]  # fmt: skip
 PERSON = re.compile(
     r"surname|illegible|,?\s(md|m\.d\.|phd|ph\.d\.|rn|esq|jr|sr)\b\.?|^[a-z'\-]+ (and|&) [a-z'\-]+ [a-z'\-]+$", re.IGNORECASE)
+# a surname the classifier reads as a chamber of commerce
+CHAMBERS = re.compile(r"^[a-z'\-]+( [a-z]\.?)? chambers$", re.IGNORECASE)
 ORG_WORD = re.compile(r"\b(of|the|for|on|to|in)\b|\d", re.IGNORECASE)
 
 
@@ -93,6 +95,8 @@ def commenter_type(org: str) -> str:
     from organizations in names the sender typed."""
     if org and TRIBE.search(org):
         return "tribe"
+    if org and CHAMBERS.search(org):
+        return "individual"
     kind = stakeholder(org)
     if kind == "individual":
         return next((k for rx, k in ORG_LIKE_NAME if rx.search(org)), kind)
