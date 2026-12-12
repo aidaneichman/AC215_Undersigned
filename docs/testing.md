@@ -73,7 +73,7 @@ The stack for this comes up from a clean clone with no `.env` and no secrets: `d
 
 ### System tests: a real browser on the real application
 
-Playwright, in `outcome-graph/e2e/`, runs 16 tests. It drives Chromium against the Oversight compose stack: Postgres, the Auth emulator, and the page on port 8080. The `oversight-e2e` job runs `npx playwright test` and uploads the HTML report as `playwright-report`. A failed test keeps a screenshot and a trace in that report. These tests do not start the Chroma stack on ports 3000 and 8000. The two `curl` checks above are still what CI does for that older page.
+Playwright, in `outcome-graph/e2e/`, runs 20 tests. It drives Chromium against the Oversight compose stack: Postgres, the Auth emulator, and the page on port 8080. The `oversight-e2e` job runs `npx playwright test` and uploads the HTML report as `playwright-report`. A failed test keeps a screenshot and a trace in that report. These tests do not start the Chroma stack on ports 3000 and 8000. The two `curl` checks above are still what CI does for that older page.
 
 | Spec | What it covers |
 |---|---|

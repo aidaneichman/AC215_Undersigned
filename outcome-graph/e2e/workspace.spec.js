@@ -1,8 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-// The staff response queue and the page for one issue. The test stack has no comment analysis loaded, so
-// the signed-in tests answer /api/workspace themselves and check what the pages show and send. The API
-// itself is tested in tests/test_workspace_api.py.
+// The staff response queue and the page for one issue. These tests answer /api/workspace themselves, with
+// two issues, and check what the pages show and send. The API is tested in tests/test_workspace_api.py.
 const YEARS = { issue_id: "I1", label: "Allow twenty years for small systems", section: "§ 141.84", backers: 12, opponents: 3, n_letters_incl_copies: 40, n_campaigns: 1 };
 const LINES = { issue_id: "I4", label: "Fund replacement of private lines", section: "§ 141.84", backers: 7, opponents: 0, n_letters_incl_copies: 7, n_campaigns: 0 };
 const ana = { id: "u1", name: "Ana" }, ben = { id: "u2", name: "Ben" };
