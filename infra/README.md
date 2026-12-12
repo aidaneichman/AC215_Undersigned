@@ -9,6 +9,9 @@ makes `outcome-graph-dev`. The live site is `outcome-graph` and is still deploye
 
 ## What it makes
 
+Oversight on a GKE Autopilot cluster is in `gke.py`. See [docs/k8s.md](../docs/k8s.md). The rest of this page is
+about the Cloud Run dev copy in `app.py`.
+
 | Resource | What it is for |
 |---|---|
 | Service account `outcome-graph-dev` | The app's own identity, with no project roles. The live site runs as the project's default service account |
