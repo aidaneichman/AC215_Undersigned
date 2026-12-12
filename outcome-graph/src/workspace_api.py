@@ -556,6 +556,14 @@ def issue(key: str, issue_id: str, request: Request) -> dict:
     }  # fmt: skip
 
 
+@router.get("/{key}/issue/{issue_id}/claims")
+def issue_claims(key: str, issue_id: str) -> dict:
+    """Every claim in the issue, for the split dialog."""
+    docket = _docket(key)
+    iid = _issue_or_404(docket, issue_id)
+    return {"issue_id": iid, "named_by": "C" + iid.removeprefix("I"), "claims": _claims(docket, iid)}
+
+
 @router.put("/{key}/issue/{issue_id}/response")
 def save_response(key: str, issue_id: str, body: ResponseIn, request: Request) -> dict:
     """Save the draft. 409 with the saved text when someone else saved since `version`."""

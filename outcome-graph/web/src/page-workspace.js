@@ -1,14 +1,15 @@
 // The response queue for one rule: /rule/<KEY>/workspace. The deadline, how far along the team is, the
 // ranked issues (src/queue.js), and who has which section.
-import { $, $$, boot, api, esc, fmt, toast, day } from "./ui.js";
+import { $, $$, boot, api, esc, fmt, toast, day, ago } from "./ui.js";
 import { onMe } from "./auth.js";
 import { beat } from "./team-client.js";
+import { editDialogs } from "./issue-edits.js";
 import { mountQueue, assigneeSelect, STATUS_LABEL, plural, refused } from "./queue.js";
 
 const KEY = decodeURIComponent(location.pathname.split("/")[2]);
 const BASE = `/rule/${encodeURIComponent(KEY)}/workspace`;
 const API = `/api/workspace/${encodeURIComponent(KEY)}`;
-const TABS = [["queue", "Issues"], ["sections", "Sections"]];
+const TABS = [["queue", "Issues"], ["sections", "Sections"], ["themes", "Themes"], ["edits", "Edits"]];
 const main = $("#main");
 main.className = "sf-page";
 let D = null;
@@ -42,11 +43,44 @@ function drawPlan(editing = false) {
 
 const refresh = async () => { const r = await api(API); if (!r._err) { D = r; drawPlan(); } };
 
+const edits = editDialogs(API);
+
 const VIEW = {
   queue(el) {
-    const q = document.createElement("div");
-    el.append(q);
-    mountQueue(q, { key: KEY, onChange: refresh });
+    const q = mountQueue(el, { key: KEY, onChange: refresh, actions: [{ label: "Merge", min: 2, run: (_, issues) => edits.mergeIssues(issues, () => { q.reload(); refresh(); }) }] });
+  },
+  /** The themes, or the issues of one (?theme=), where picked issues can leave for a theme of their own. */
+  async themes(el) {
+    const r = await api(`${API}/themes`);
+    if (r._err) { el.innerHTML = `<p class="sf-muted">${esc(r._err)}</p>`; return; }
+    const one = r.themes.find((t) => t.theme_id === new URLSearchParams(location.search).get("theme"));
+    if (one) {
+      el.innerHTML = `<div class="ws-theme-h"><a href="${BASE}?view=themes">All themes</a><h2 class="sf-h2">${esc(one.name)}</h2><button type="button" class="sf-btn sm" data-rename>Rename</button></div><p class="ws-hint">Pick issues to move them into a new theme.</p><div></div>`;
+      $("[data-rename]", el).addEventListener("click", () => edits.renameTheme(one, r.built_at, redraw));
+      mountQueue(el.lastElementChild, { key: KEY, kind: "theme", id: one.theme_id, onChange: refresh,
+        actions: [{ label: "Move to a new theme", run: (_, issues) => edits.splitTheme(issues, redraw) }, { label: "Merge", min: 2, run: (_, issues) => edits.mergeIssues(issues, redraw) }] });
+      return;
+    }
+    el.innerHTML = `<p class="ws-hint">Themes group issues about the same thing. Pick two or more to merge them, or open one to split it. Changes show on your team's analysis pages too.</p>
+      <div class="ws-bulk" hidden></div><div class="ws-list">${r.themes.map((t) => `<div class="ws-theme" data-t="${esc(t.theme_id)}"><label class="ws-pick"><input type="checkbox" aria-label="Pick ${esc(t.name)}"></label><span class="ic">${t.svg}</span>
+        <span class="ws-t"><a href="${BASE}?view=themes&theme=${encodeURIComponent(t.theme_id)}">${esc(t.name)}</a></span><span class="ws-n">${plural(t.n_issues, "issue")}</span><span class="ws-n">${plural(t.independent, "backer")}</span><button type="button" class="sf-btn sm" data-rename>Rename</button></div>`).join("")}</div>`;
+    const bulk = $(".ws-bulk", el), picked = () => $$("input:checked", el).map((i) => r.themes.find((t) => t.theme_id === i.closest("[data-t]").dataset.t));
+    el.addEventListener("change", () => {
+      const n = picked().length;
+      bulk.hidden = !n;
+      bulk.innerHTML = `<b>${plural(n, "theme")} picked</b>${n > 1 ? `<button type="button" class="sf-btn sm" data-merge>Merge</button>` : `<span class="sf-muted">Pick one more to merge.</span>`}`;
+      $("[data-merge]", bulk)?.addEventListener("click", () => edits.mergeThemes(picked(), r.built_at, redraw));
+    });
+    $$("[data-rename]", el).forEach((b) => b.addEventListener("click", () => edits.renameTheme(r.themes.find((t) => t.theme_id === b.closest("[data-t]").dataset.t), r.built_at, redraw)));
+  },
+  async edits(el) {
+    const show = (r) => {
+      if (r._err) { toast(r._err); return; }
+      el.innerHTML = `<p class="ws-hint">Every rename, merge and split your team made. They are applied on top of the analysis, so they stay when it is rebuilt, and any of them can be undone.</p>
+        <div class="ws-list">${r.edits.map((e) => `<div class="ws-edit${e.undone_by ? " undone" : ""}"><span class="ws-t">${esc(e.summary)}<small>${esc(e.by)}, ${ago(e.at)}${e.undone_by ? `. Undone by ${esc(e.undone_by)}` : ""}${e.skipped ? `. <b class="warn">Not applied: ${esc(e.skipped)}</b>` : ""}</small></span>${e.undone_by ? "" : `<button type="button" class="sf-btn sm" data-undo="${esc(e.id)}">Undo</button>`}</div>`).join("") || `<p class="ws-empty">Nothing changed yet. Merge issues from the Issues list, or open Themes.</p>`}</div>`;
+      $$("[data-undo]", el).forEach((b) => b.addEventListener("click", async () => { b.disabled = true; show(await api(`${API}/edits/${b.dataset.undo}`, { method: "DELETE" })); refresh(); }));
+    };
+    show(await api(`${API}/edits`));
   },
   sections(el) {
     const draw = () => {
@@ -65,6 +99,13 @@ const VIEW = {
     });
   },
 };
+
+/** The page as it is now: after an edit the counts above the tabs change too. */
+async function redraw() {
+  const r = await api(API);
+  if (r._err) return toast(r._err);
+  D = r; draw();
+}
 
 function draw() {
   const view = new URLSearchParams(location.search).get("view");

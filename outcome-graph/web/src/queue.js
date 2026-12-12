@@ -5,7 +5,7 @@
 //   mountQueue(el, { key: "LCRI", kind: "section", id: "141.84" });   // kind: section | theme | organization | type
 //
 // Options: title (text before the count), onChange (called after a status or assignee was saved), actions (an
-// array of { label, run(ids) } buttons shown while issues are picked). Returns { reload }.
+// array of { label, min, run(ids, issues) } buttons shown while issues are picked). Returns { reload }.
 // It needs a signed-in team member; anyone else sees why it is empty.
 import { $, $$, api, esc, fmt, toast, gate } from "./ui.js";
 import "./workspace.css";
@@ -66,7 +66,7 @@ export function mountQueue(el, { key, kind = "", id = "", title = "", onChange, 
     bulk.innerHTML = `<b>${plural(S.picked.size, "issue")} picked</b>
       <select class="ws-sel" data-bulk="assignee" aria-label="Assign the picked issues"><option value="" selected disabled>Assign to</option>${S.data.members.map((m) => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("")}</select>
       <select class="ws-sel" data-bulk="status" aria-label="Set the status of the picked issues"><option value="" selected disabled>Set status</option>${S.data.statuses.map((s) => `<option value="${s}">${STATUS_LABEL[s]}</option>`).join("")}</select>
-      ${actions.map((a, n) => `<button type="button" class="sf-btn sm" data-act="${n}">${esc(a.label)}</button>`).join("")}
+      ${actions.map((a, n) => (S.picked.size >= (a.min || 1) ? `<button type="button" class="sf-btn sm" data-act="${n}">${esc(a.label)}</button>` : "")).join("")}
       <button type="button" class="sf-btn sm ghost" data-clear>Clear</button>`;
   }
 

@@ -144,3 +144,23 @@ html:not([data-theme="light"]) .sf-page { color-scheme: dark; }
 
 @media (max-width: 1240px) { .ws-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } #copilot { grid-column: 2; } .ws-cols > .sf-card { position: static; } #body { min-height: 320px; } }
 @media (max-width: 860px) { .ws-cols { grid-template-columns: minmax(0, 1fr); } #copilot { grid-column: auto; } .ws-title { font-size: 19px; } .ws-work, .ws-work label, .ws-work select { width: 100%; } }
+
+/* themes, the edit log and the edit dialogs */
+.ws-theme { display: grid; grid-template-columns: 18px 22px minmax(0, 1fr) 96px 104px auto; gap: 12px; align-items: center; padding: 9px 14px; }
+.ws-theme + .ws-theme, .ws-edit + .ws-edit { border-top: 1px solid var(--sf-line); }
+.ws-theme .ic svg { display: block; width: 18px; height: 18px; color: var(--sf-ink2); }
+.ws-theme .ws-n { color: var(--sf-ink2); }
+.ws-theme-h { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
+.ws-theme-h h2 { margin: 0; }
+.ws-theme-h a { color: var(--sf-ink2); }
+.ws-edit { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 14px; }
+.ws-edit.undone .ws-t { color: var(--sf-ink3); text-decoration: line-through; }
+.ws-edit.undone small { display: inline-block; text-decoration: none; }
+.ws-edit .warn { color: var(--sf-partly); }
+.up-modal form { display: grid; gap: 12px; min-width: 0; }
+.ws-choices { display: grid; gap: 2px; max-height: 42vh; overflow: auto; border: 1px solid var(--sf-line2); border-radius: 9px; padding: 4px; }
+.ws-choices label { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: start; padding: 7px 8px; border-radius: 7px; font-size: 13px; cursor: pointer; }
+.ws-choices label:hover { background: var(--sf-surface2); }
+.ws-choices input { margin: 2px 0 0; accent-color: var(--sf-em); }
+.ws-choices small { display: block; color: var(--sf-ink3); font-size: 12px; }
+@media (max-width: 760px) { .ws-theme { grid-template-columns: 18px 22px minmax(0, 1fr) auto; } .ws-theme .ws-n { display: none; } }

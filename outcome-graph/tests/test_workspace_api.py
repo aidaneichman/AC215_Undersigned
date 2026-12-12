@@ -373,6 +373,8 @@ def test_merge_issues_everywhere_and_undo(team):
 
 
 def test_split_an_issue(team):
+    r = get(team, f"/issue/{YEARS}/claims")
+    assert r["named_by"] == "C1" and {c["claim_id"] for c in r["claims"]} == {"C1", "C2", "C3"}
     put(team, "/issues", issue_ids=[YEARS], assignee="dev:ben", status="in review")
     e = edit(team, kind="split_issue", issue=YEARS, claims=["C3"], label="Keep ten years")
     q = by_id(team)
