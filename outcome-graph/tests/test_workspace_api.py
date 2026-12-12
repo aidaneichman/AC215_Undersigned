@@ -284,11 +284,14 @@ def test_precedent_comes_from_other_rules_only(team, monkeypatch):
 def test_representative_quotes_mix_commenters():
     import workspace_api as W
 
-    c = lambda i, kind, unit, copies=1, side="for", checked=True: {
-        "claim_id": f"C{i}", "side": side, "type": kind, "unit": unit, "copies": copies, "checked": checked, "fit": 1 - i / 100}
+    c = lambda i, kind, unit, copies=1, side="for", checked=True, text="": {
+        "claim_id": f"C{i}", "side": side, "type": kind, "unit": unit, "copies": copies, "checked": checked, "fit": 1 - i / 100,
+        "quote": text or f"Quote {i}"}
     got = W.representative([c(1, "individual", "a"), c(2, "individual", "b"), c(3, "individual", "K", 50), c(4, "individual", "K", 50),
                             c(5, "state", "d"), c(6, "utility", "e", side="against"), c(7, "state", "f", checked=False)], 4)  # fmt: skip
     assert [x["claim_id"] for x in got] == ["C3", "C5", "C1", "C6"]
+    got = W.representative([c(1, "state", "a", text="Ban it."), c(2, "state", "b", text="ban it"), c(3, "state", "c", text="Keep it.")])
+    assert [x["claim_id"] for x in got] == ["C1", "C3"]  # two letters with the same words are quoted once
 
 
 def test_response_is_saved_and_never_overwritten_blindly(team):

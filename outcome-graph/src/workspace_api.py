@@ -401,18 +401,21 @@ def _claims(docket: str, issue_id: str) -> list[dict]:
 
 def representative(claims: list[dict], n: int = 6) -> list[dict]:
     """Up to `n` quotes that cover who raised the issue: both sides, one per letter or campaign, a new
-    kind of commenter before a second of the same kind. Quotes that failed the check are never used."""
+    kind of commenter before a second of the same kind, the same words only once. Quotes that failed the
+    check are never used."""
     pool = [c for c in claims if c["checked"] is not False]
     # a campaign speaks for many; after that, the claims nearest the issue's centre
     pool.sort(key=lambda c: (-c["copies"], -c["fit"], c["claim_id"]))
-    picked, units, kinds = [], set(), Counter()
+    words = lambda c: " ".join(re.findall(r"\w+", c["quote"].lower()))
+    picked, units, said, kinds = [], set(), set(), Counter()
     while len(picked) < n:
-        left = [c for c in pool if c["unit"] not in units]
+        left = [c for c in pool if c["unit"] not in units and words(c) not in said]
         if not left:
             break
         best = min(left, key=lambda c: kinds[c["side"], c["type"]] + kinds[c["side"]])  # min() keeps the order of ties
         picked.append(best)
         units.add(best["unit"])
+        said.add(words(best))
         kinds.update([(best["side"], best["type"]), best["side"]])
     return sorted(picked, key=lambda c: c["side"] != "for")
 

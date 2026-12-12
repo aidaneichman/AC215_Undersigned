@@ -73,7 +73,7 @@ The stack for this comes up from a clean clone with no `.env` and no secrets: `d
 
 ### System tests: a real browser on the real application
 
-Playwright, in `outcome-graph/e2e/`, runs 12 tests. It drives Chromium against the Oversight compose stack: Postgres, the Auth emulator, and the page on port 8080. The `oversight-e2e` job runs `npx playwright test` and uploads the HTML report as `playwright-report`. A failed test keeps a screenshot and a trace in that report. These tests do not start the Chroma stack on ports 3000 and 8000. The two `curl` checks above are still what CI does for that older page.
+Playwright, in `outcome-graph/e2e/`, runs 16 tests. It drives Chromium against the Oversight compose stack: Postgres, the Auth emulator, and the page on port 8080. The `oversight-e2e` job runs `npx playwright test` and uploads the HTML report as `playwright-report`. A failed test keeps a screenshot and a trace in that report. These tests do not start the Chroma stack on ports 3000 and 8000. The two `curl` checks above are still what CI does for that older page.
 
 | Spec | What it covers |
 |---|---|
@@ -81,6 +81,7 @@ Playwright, in `outcome-graph/e2e/`, runs 12 tests. It drives Chromium against t
 | `coach.spec.js` | The coach tab is removed when the stack has no model key. |
 | `team.spec.js` | One account creates a team and invites a second person, and both names show on the member list. |
 | `storefront.spec.js` | The home page lists the ready rules. A search opens the best match. A ready rule's card opens its overview. A section lists the passages that cite it. Iris opens and closes. A search with no match offers a request by docket ID. Requesting a rule that is not built asks a signed-out visitor to sign in. The requests page asks a signed-out visitor to sign in. |
+| `workspace.spec.js` | The response queue and its API refuse a signed-out visitor. With stubbed replies: issues are listed by backers, assigned and merged, a quote goes into a draft and the draft is saved, and a second writer never overwrites the first. |
 | `tour.spec.js` | `?tour=1` starts the map tour, Next advances it, and Escape closes it. |
 
 A real answer from Iris is not tested in CI, because it costs money and changes every time. The backend tests check everything around it with a fake model.
