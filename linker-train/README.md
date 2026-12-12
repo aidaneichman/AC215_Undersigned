@@ -25,10 +25,15 @@ uv run python src/main.py train --mode lodo --out out/lodo            # one mode
 uv run python src/main.py report --runs out/in out/in-pre out/in-pre+ctx --out out/report
 uv run python src/main.py export --run out/in-pre --out out/in-pre/onnx
 uv run python src/main.py promote --run out/in-pre --serve ../data/models/linker
+uv run python src/main.py zeroshot --rerank                           # Opus zero-shot, same test set
 ```
 
 `promote` writes `promotion.json` in the run either way, and exports to `--serve` only if the run
 beats hybrid search and is no worse than the model already in `--serve`.
+
+`zeroshot` asks Claude Opus, through the Claude Code CLI, to rank each test passage's sections
+with no training, and also to rerank the linker's top 10. Results, cost and how to rerun:
+[`docs/evidence/linker-train/zero-shot/`](../docs/evidence/linker-train/zero-shot/README.md).
 
 ## Vertex AI (`vertex/`)
 
@@ -59,4 +64,4 @@ workspace. Its run records live in the Autolab project, not here.
 
 ## Tests
 
-`uv run pytest` (5 tests, offline) and `uv run ruff check .`.
+`uv run pytest` (14 tests, offline) and `uv run ruff check .`.

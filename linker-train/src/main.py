@@ -6,6 +6,7 @@
     python src/main.py report --runs out/in out/lodo  # tables against every saved method
     python src/main.py export --run out/in            # ONNX folder the API serves
     python src/main.py promote --run out/in --serve DIR  # gate, then export to DIR if it passes
+    python src/main.py zeroshot --rerank              # frontier model zero-shot, same test set
 
 Data comes from DATA_ROOT (default ../data/linking; on Vertex AI a gs:// path, read through the
 /gcs/ mount). Each run writes OUT_DIR/<name>/: config.json, history.json, predictions.jsonl,
@@ -34,6 +35,7 @@ from linker.metrics import accuracy, by_docket
 from linker.train import TrainConfig, config_dict, device, fit
 
 HERE = Path(__file__).resolve().parent
+EVIDENCE = HERE.parent.parent / "docs" / "evidence" / "linker-train"
 load_dotenv(HERE.parent.parent / ".env")
 if not os.environ.get("WANDB_API_KEY"):
     os.environ.pop("WANDB_API_KEY", None)  # an empty line in .env would hide a `wandb login`
@@ -392,6 +394,13 @@ def cmd_report(args):
     report(data_root(args.data), [Path(r) for r in args.runs], Path(args.out))
 
 
+def cmd_zeroshot(args):
+    from linker.zeroshot import main as zeroshot
+
+    args.data = str(data_root(args.data))
+    zeroshot(args)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--data", help="frozen linking set (folder or gs:// path)")
@@ -452,6 +461,17 @@ def main(argv=None):
     r = sub.add_parser("report")
     r.add_argument("--runs", nargs="+", required=True)
     r.add_argument("--out", default="out/report")
+    z = sub.add_parser("zeroshot", help="frontier model zero-shot on the same test set, via `claude -p`")
+    z.add_argument("--linker", default=str(EVIDENCE / "in-pre"), help="run folder with predictions.jsonl")
+    z.add_argument("--out", default=str(EVIDENCE / "zero-shot"))
+    z.add_argument("--cache", default="out/zero-shot-cache", help="raw answers by prompt hash")
+    z.add_argument("--model", default="opus")
+    z.add_argument("--batch", type=int, default=10, help="passages per call")
+    z.add_argument("--seed", type=int, default=0)
+    z.add_argument("--workers", type=int, default=6, help="calls in parallel")
+    z.add_argument("--budget", type=float, default=40.0, help="stop starting calls past this many dollars")
+    z.add_argument("--rerank", action="store_true", help="also rerank the linker's top 10")
+    z.add_argument("--onnx", help="served ONNX folder, to time the linker on this CPU")
     args = ap.parse_args(argv)
     {
         "baseline": cmd_baseline,
@@ -464,6 +484,7 @@ def main(argv=None):
         "report": cmd_report,
         "extras": cmd_extras,
         "combine": cmd_combine,
+        "zeroshot": cmd_zeroshot,
     }[args.cmd](args)
 
 
