@@ -59,4 +59,49 @@ runs they affect.
 
 ## Results
 
-Filled in after the runs.
+Run on 12 Dec 2026 with `gemini-3.8-flash`. **Gemini misses the threshold on one line, so `cli` (Opus) stays
+the default.** The job has no Opus login, so it runs Gemini, and a map it builds says so under "About this
+data".
+
+| Measure, lead and copper | Needed | Gemini | Holds |
+|---|---|---|---|
+| Gemini quotes verified word for word | 95% | 100% (553 of 553) | yes |
+| Opus asks with a matched Gemini ask | 75% | 43.6% (363 of 832) | **no** |
+| Verdict agreement on matched asks | 80% | 91.2% | yes |
+| assign: same ask as Opus, or both none | 75% | 80.6% of 1,496 excerpts (60 of 268 batches) | yes |
+| assign: same side, where the ask is the same | 90% | 99.9% of 786 | yes |
+| Cost of extract plus assign | below $26.77 | about $12 (estimate) | yes |
+
+Extract cost $1.73 against $8.77 for Opus. The 60 sampled assign batches cost $2.19 against $3.79 for the
+same batches with Opus. The $12 scales that ratio to all 268 batches.
+
+**Why the ask line fails.** Gemini lists fewer asks: 553 against 832. It merges related ones and leaves
+some out. Paired one to one, at most 64.5% of the Opus asks could have a partner at any similarity cutoff,
+so the line fails whatever cutoff is used. The 43.6% itself is on the low side. Some pairs under 0.85 are
+the same ask in other words, for example "Remove the assumption that parent companies will shift resources
+across operations" and "Remove statement about shifting resources across operations" (0.82).
+
+Agreement with Opus is not accuracy. Nobody checked by hand which of the two lists is better.
+
+**The larger model gave no result.** Every call to `gemini-4-hydrogen` that finished was refused for quota
+(429), so the run was stopped with none of its 39 topics answered.
+
+### Copper smelting
+
+Reported only, as said above. Both models read the same text.
+
+| Measure | Gemini |
+|---|---|
+| Quotes verified | 100% (95 of 95) |
+| Opus asks matched | 8.4% (14 of 166, in 39 topics); at most 57.2% at any cutoff |
+| Verdict agreement | 9 of 14 matched asks |
+| assign: same ask | 91.2% of 137 excerpts |
+| assign: same side | 100% of 125 |
+| Cost | $0.33 and $0.37, against $2.14 and $0.68 |
+
+Four more topics (7 Opus asks) were not read: their replies are under the 300 characters `extract.py` asks for.
+
+The map the job built from scratch has fewer asks still, 71 in 33 topics. That is the input, not the model.
+50 of the document's 137 replies only point to the final rule's preamble ("See preamble section IV.C.2.c."),
+and `response-index` does not follow the pointer. The comparison above used an input where those answers had
+been filled in.
