@@ -235,6 +235,33 @@ service = k8s.core.v1.Service(
 # record and a Google-managed certificate can point at it.
 address = gcp.compute.GlobalAddress("oversight-ip", name=f"oversight-{stack}")
 
+# HTTPS on a hostname. Google issues the certificate only once the hostname's DNS A record points
+# at the reserved IP (a Cloudflare record set to "DNS only"); until then it stays Provisioning.
+hostname = config.get("hostname") or "k8s.undersigned.me"
+certificate = k8s.apiextensions.CustomResource(
+    "oversight-cert",
+    api_version="networking.gke.io/v1",
+    kind="ManagedCertificate",
+    metadata={"name": "oversight-cert", "namespace": namespace.metadata.name},
+    spec={"domains": [hostname]},
+    opts=on_cluster,
+)
+
+# Sending http:// to https:// is off until the certificate is Active, because before that the
+# redirect would leave the site reachable on neither. The load balancer's health checks go to the
+# pods directly, so the redirect does not affect them.
+redirect = config.get_bool("redirectToHttps") or False
+frontend_config = k8s.apiextensions.CustomResource(
+    "oversight-frontend",
+    api_version="networking.gke.io/v1beta1",
+    kind="FrontendConfig",
+    metadata={"name": APP, "namespace": namespace.metadata.name},
+    spec={
+        "redirectToHttps": {"enabled": redirect, "responseCodeName": "MOVED_PERMANENTLY_DEFAULT"}
+    },
+    opts=on_cluster,
+)
+
 ingress = k8s.networking.v1.Ingress(
     "oversight",
     metadata={
@@ -243,12 +270,17 @@ ingress = k8s.networking.v1.Ingress(
         "annotations": {
             "kubernetes.io/ingress.class": "gce",
             "kubernetes.io/ingress.global-static-ip-name": address.name,
+            "networking.gke.io/managed-certificates": "oversight-cert",
+            "networking.gke.io/v1beta1.FrontendConfig": APP,
         },
     },
     spec={"default_backend": {"service": {"name": service.metadata.name, "port": {"number": 80}}}},
-    opts=pulumi.ResourceOptions(provider=k8s_provider, depends_on=[deployment]),
+    opts=pulumi.ResourceOptions(
+        provider=k8s_provider, depends_on=[deployment, certificate, frontend_config]
+    ),
 )
 
 pulumi.export("cluster", cluster.name)
 pulumi.export("oversight_ip", address.address)
 pulumi.export("oversight_url", address.address.apply(lambda ip: f"http://{ip}/"))
+pulumi.export("oversight_https_url", f"https://{hostname}/")

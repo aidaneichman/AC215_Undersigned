@@ -145,3 +145,18 @@ def test_ingress_uses_the_reserved_ip():
 
 def test_no_iam_changes():
     assert not [t for t, _ in made if "iam" in t.lower()]
+
+
+def test_managed_certificate_for_the_hostname_on_the_ingress():
+    cert = one("networking.gke.io/v1:ManagedCertificate")
+    assert cert["spec"]["domains"] == ["k8s.undersigned.me"]
+    notes = one("kubernetes:networking.k8s.io/v1:Ingress")["metadata"]["annotations"]
+    assert notes["networking.gke.io/managed-certificates"] == cert["metadata"]["name"]
+    assert notes["kubernetes.io/ingress.global-static-ip-name"] == "oversight-dev"
+
+
+def test_https_redirect_is_off_until_switched_on():
+    fc = one("networking.gke.io/v1beta1:FrontendConfig")
+    assert fc["spec"]["redirectToHttps"]["enabled"] is False
+    notes = one("kubernetes:networking.k8s.io/v1:Ingress")["metadata"]["annotations"]
+    assert notes["networking.gke.io/v1beta1.FrontendConfig"] == fc["metadata"]["name"]

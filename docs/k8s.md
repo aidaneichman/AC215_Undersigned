@@ -19,7 +19,9 @@ The live Cloud Run service `outcome-graph` is separate. Nothing here changes it.
 | BackendConfig | `oversight` | A 300 second load balancer timeout, so Iris can stream long answers, as on Cloud Run |
 | Service | `oversight` | Sends traffic to the pods. Container-native, so the load balancer reaches pods directly |
 | Global static IP | `oversight-dev` | Stays the same if the Ingress is recreated, so a DNS record can point at it |
-| Ingress | `oversight` | A Google HTTP load balancer on that IP |
+| ManagedCertificate | `oversight-cert` | A Google-managed certificate for `k8s.undersigned.me` |
+| FrontendConfig | `oversight` | Redirects http:// to https://. Off until the certificate is Active |
+| Ingress | `oversight` | A Google load balancer on that IP, HTTP on port 80 and HTTPS on port 443 |
 
 The image is in the existing Artifact Registry repo `undersigned`, as
 `us-central1-docker.pkg.dev/ac215-undersigned/undersigned/outcome-graph`. The stack pins it by
@@ -49,6 +51,35 @@ The pods use the live Cloud SQL instance `oversight-db`, the same database as th
 At startup the app creates any missing tables (`CREATE ... IF NOT EXISTS` only) and updates the
 rows of the rules it carries. The Cloud Run site does the same on every cold start. Only deploy an
 image whose code matches the live site, or whose schema changes the live site already expects.
+
+## HTTPS on k8s.undersigned.me
+
+The certificate is issued only after `k8s.undersigned.me` resolves to the reserved IP. That needs a
+Cloudflare A record `k8s.undersigned.me` to `136.69.75.199`, set to "DNS only". A proxied record
+hides the IP and the certificate is never issued. After the record exists, issuing takes about 15
+to 60 minutes.
+
+```bash
+dig +short k8s.undersigned.me A
+kubectl -n oversight get managedcertificate oversight-cert -o jsonpath='{.status.certificateStatus}'
+```
+
+The status goes from `Provisioning` to `Active`. Then switch on the redirect from http:// to
+https://:
+
+```bash
+cd infra
+pulumi config set redirectToHttps true
+pulumi up
+```
+
+The redirect is off at first. While the certificate is provisioning, a redirect would make the site
+unreachable over both HTTP and HTTPS. The load balancer's health checks go to the pods directly,
+so the redirect does not affect them. With it on, http://136.69.75.199/ redirects to https on the
+bare IP, which has no valid certificate. Use the hostname.
+
+Google sign-in also needs `k8s.undersigned.me` in Identity Platform's authorized domains and in
+the web API key's allowed referrers. Those are set by hand, not here.
 
 ## Build the image
 
@@ -118,11 +149,8 @@ Pulumi sets it back to 2 on the next `pulumi up`. Use `pulumi config set replica
 
 ## What it does not do yet
 
-- **HTTPS on undersigned.me.** Needs a Cloudflare DNS record (DNS only) for the static IP, a
-  Google-managed certificate on the Ingress, and the hostname in Identity Platform's authorized
-  domains. Until then it is plain HTTP on the IP.
-- **Sign-in.** The database is connected, but Google sign-in only works on an authorized domain
-  over HTTPS, so signing in on the bare IP fails.
+- **Sign-in.** It works only on `https://k8s.undersigned.me` once the certificate is Active and
+  the hostname is an authorized domain. Signing in on the bare IP fails.
 - **Admin emails.** `ADMIN_EMAILS` is empty, so nobody is an admin on the GKE copy.
 - **Iris's voice.** Text-to-Speech now runs as `oversight-gke`, which has no role for it. It may
   need one.
