@@ -1,9 +1,9 @@
 // The response queue for one rule: /rule/<KEY>/workspace. The deadline, how far along the team is, the
 // ranked issues (src/queue.js), and who has which section.
-import { $, $$, boot, api, esc, fmt, toast, gate, day } from "./ui.js";
+import { $, $$, boot, api, esc, fmt, toast, day } from "./ui.js";
 import { onMe } from "./auth.js";
 import { beat } from "./team-client.js";
-import { mountQueue, assigneeSelect, STATUS_LABEL, plural } from "./queue.js";
+import { mountQueue, assigneeSelect, STATUS_LABEL, plural, refused } from "./queue.js";
 
 const KEY = decodeURIComponent(location.pathname.split("/")[2]);
 const BASE = `/rule/${encodeURIComponent(KEY)}/workspace`;
@@ -14,10 +14,10 @@ main.className = "sf-page";
 let D = null;
 
 /** Whole days from today (the reader's date) to an ISO date. */
-export const daysTo = (iso) => Math.round((new Date(`${iso}T00:00`) - new Date(new Date().toDateString())) / 864e5);
+const daysTo = (iso) => Math.round((new Date(`${iso}T00:00`) - new Date(new Date().toDateString())) / 864e5);
 const countdown = (n) => (n > 0 ? plural(n, "day") + " left" : n === 0 ? "Due today" : `${plural(-n, "day")} past the deadline`);
 
-export function progressBar(p) {
+function progressBar(p) {
   const total = Object.values(p).reduce((a, b) => a + b, 0) || 1;
   return `<div class="ws-meter" role="img" aria-label="${Object.entries(p).map(([k, n]) => `${fmt(n)} ${STATUS_LABEL[k].toLowerCase()}`).join(", ")}">${["final", "in review", "drafting"].map((s) => (p[s] ? `<i data-s="${s}" style="width:${(100 * p[s]) / total}%"></i>` : "")).join("")}</div>`;
 }
@@ -76,13 +76,6 @@ function draw() {
   drawPlan();
   VIEW[on]($("#view"));
   $$(".ws-tabs a").forEach((a) => a.addEventListener("click", (e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); history.pushState(null, "", a.href); draw(); }));
-}
-
-/** What a visitor without a team sees on any workspace page. */
-export function refused(el, r) {
-  if (r._status === 401) gate(el, { title: "The response workspace is for teams", lede: "Sign in to assign issues and write responses.", rows: [["Queue", "Every issue the letters raise, ranked by independent backers"], ["Assignments", "Who answers what, and by when"], ["Responses", "One page per issue with its evidence and your draft"]] });
-  else if (r._status === 403) el.innerHTML = `<section class="panel gate"><div class="eyebrow">Undersigned</div><h1>Join a team first</h1><p>Assignments and drafts are shared by a team, and only its members can see them.</p><div class="row-btns"><a class="btn primary" href="/team">Start or join a team</a></div></section>`;
-  else el.innerHTML = `<h1 class="sf-h1">Nothing to show</h1><p class="ws-lede">${esc(r._err)}</p>`;
 }
 
 async function start() {

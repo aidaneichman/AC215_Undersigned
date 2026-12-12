@@ -7,7 +7,7 @@
 // Options: title (text before the count), onChange (called after a status or assignee was saved), actions (an
 // array of { label, run(ids) } buttons shown while issues are picked). Returns { reload }.
 // It needs a signed-in team member; anyone else sees why it is empty.
-import { $, $$, api, esc, fmt, toast } from "./ui.js";
+import { $, $$, api, esc, fmt, toast, gate } from "./ui.js";
 import "./workspace.css";
 
 export const STATUS_LABEL = { unassigned: "Unassigned", drafting: "Drafting", "in review": "In review", final: "Final" };
@@ -20,6 +20,13 @@ export const statusSelect = (st, label) => `<select class="ws-st" data-s="${esc(
 export function assigneeSelect(members, a, { bySection = false, none = "Nobody", label = "Assignee" } = {}) {
   const gone = a && !members.some((m) => m.id === a.id);
   return `<select class="ws-who" data-f="assignee" aria-label="${esc(label)}"><option value="">${esc(none)}</option>${gone ? `<option value="${esc(a.id)}" selected disabled>${esc(a.name)} (left the team)</option>` : ""}${members.map((m) => `<option value="${esc(m.id)}" ${a?.id === m.id ? "selected" : ""}>${esc(m.name)}${bySection && a?.id === m.id ? " (section)" : ""}</option>`).join("")}</select>`;
+}
+
+/** What a visitor without a team sees on any workspace page. */
+export function refused(el, r) {
+  if (r._status === 401) gate(el, { title: "The response workspace is for teams", lede: "Sign in to assign issues and write responses.", rows: [["Queue", "Every issue the letters raise, ranked by independent backers"], ["Assignments", "Who answers what, and by when"], ["Responses", "One page per issue with its evidence and your draft"]] });
+  else if (r._status === 403) el.innerHTML = `<section class="panel gate"><div class="eyebrow">Undersigned</div><h1>Join a team first</h1><p>Assignments and drafts are shared by a team, and only its members can see them.</p><div class="row-btns"><a class="btn primary" href="/team">Start or join a team</a></div></section>`;
+  else el.innerHTML = `<h1 class="sf-h1">Nothing to show</h1><p class="ws-lede">${esc(r._err)}</p>`;
 }
 
 export function mountQueue(el, { key, kind = "", id = "", title = "", onChange, actions = [] } = {}) {

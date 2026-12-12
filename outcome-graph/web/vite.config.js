@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 const PAGES = ["index", "rule", "org", "methods", "connect", "prepare", "admin", "profile", "heard", "alliances", "odds", "rewrite", "rematch", "verdict", "team",
   "home", "map", "watchlist", "comments", "teams", "explore", "rulehub", "developers",
   "start", "ask", "grid", "inbox", "soon", "draft", "orgreport", "requests",
-  "workspace"];  // the platform pages on the shared chrome (src/chrome.js)
+  "workspace", "response"];  // the platform pages on the shared chrome (src/chrome.js)
 
 // In production FastAPI maps /team, /rule/LCRI, /org/<slug> and so on to the built pages. The dev
 // server needs the same map, or every pretty URL falls back to the landing page.
@@ -24,7 +24,7 @@ const prettyUrls = () => ({
       else if (seg[0] === "rules" && seg.length === 2) page = "grid";
       else if (seg[0] === "org" && seg.length === 4 && seg[2] === "rule") page = "orgreport";  // org outcome report (src/page-org.js)
       else if (seg[0] === "rule" && seg.length === 3 && seg[2] === "draft") page = "draft";  // draft workspace (src/page-draft.js)
-      else if (seg[0] === "rule" && seg[2] === "workspace") page = "workspace";  // staff response queue (src/page-workspace.js)
+      else if (seg[0] === "rule" && seg[2] === "workspace") page = seg[3] === "issue" ? "response" : "workspace";  // staff response queue and one issue (src/page-workspace.js, src/page-response.js)
       else if (seg[0] === "landing" && seg.length === 1) page = "index";
       else if (seg[0] === "desk" && seg.length === 1) page = "home";
       else if (seg[0] === "rule" && seg.length === 2) page = "rule";
