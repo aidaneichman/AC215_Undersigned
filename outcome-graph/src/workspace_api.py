@@ -20,9 +20,11 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from datetime import date
+from pathlib import Path
 
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 import analysis as A
@@ -164,7 +166,7 @@ class IssuesIn(BaseModel):
 
 
 def _href(docket: str) -> str:
-    return f"/workspace/{_rule(docket)['key']}"
+    return f"/rule/{_rule(docket)['key']}/workspace"
 
 
 def _check_member(work: Work, uid: str | None) -> None:
@@ -253,3 +255,77 @@ def set_issues(key: str, body: IssuesIn, request: Request) -> dict:
         what = f"{len(ids)} issues" if len(ids) > 1 else "an issue"
         teams._post(team["id"], u, "note", {"label": f"gave {what} on {_rule(docket)['key']} to {work.names[body.assignee]}", "href": _href(docket)})
     return {"items": [{"issue_id": i, **work.of(i, sec[i])} for i in ids]}
+
+
+# ------------------------------------------------------------------ the queue (F3)
+# what each sort looks at, largest first; status, assignee and section sort from their first value
+SORTS = {"backers": ["backers", "independent"], "opponents": ["opponents", "independent"],
+         "copies": ["n_letters_incl_copies", "independent"], "claims": ["n_claims", "independent"]}  # fmt: skip
+VIEWS = ("section", "theme", "organization", "type")
+
+
+@router.get("/{key}/queue")
+def queue(
+    key: str, request: Request, kind: str = "", id: str = "", q: str = "", status: str = "", assignee: str = "",
+    sort: str = "backers", reverse: bool = False, limit: int = 50, offset: int = 0,
+) -> dict:  # fmt: skip
+    """Issues ranked by independent backers, with status and assignee. `kind` and `id` narrow the list
+    to one item of the analysis: a section, theme, organization or commenter type."""
+    u, team = member(request)
+    docket = _docket(key)
+    b, work = A.load(docket), Work(team, docket)
+    if sort not in (*SORTS, "status", "assignee", "section"):
+        raise HTTPException(400, "Unknown sort.")
+    df = b.issues
+    if kind:
+        if kind not in VIEWS:
+            raise HTTPException(400, f"The queue can be narrowed to a {', '.join(VIEWS)}.")
+        if kind == "section":  # pages name a section by its number, the bundle by part and number
+            id = next((s for s, n in zip(b.sections["section_ref"], b.sections["label"], strict=True) if id in (s, n, n.removeprefix("\u00a7 "))), id)
+        df = df[df["issue_id"].isin(A._issue_ids_for(b, kind, id)["issue_id"])]
+    if q.strip():
+        df = df[df["label"].str.contains(q.strip(), case=False, na=False, regex=False)]
+    df = df.sort_values(["backers", "independent", "issue_id"], ascending=[False, False, True])
+    df = df.assign(rank=range(1, len(df) + 1))
+    state = work.column(df)
+    df = df.assign(status=[w["status"] for w in state], who=[w["assignee"]["id"] if w["assignee"] else "" for w in state],
+                   who_name=[w["assignee"]["name"].lower() if w["assignee"] else "~" for w in state])  # fmt: skip
+    counts = df["status"].value_counts()
+    if status:
+        df = df[df["status"] == status]
+    if assignee:
+        df = df[df["who"] == {"me": u["id"], "none": ""}.get(assignee, assignee)]
+    if sort in SORTS:
+        df = df.sort_values([*SORTS[sort], "rank"], ascending=[reverse, reverse, True])
+    elif sort == "section":
+        place = {r: i for i, r in enumerate(b.sections["section_ref"])}
+        df = df.assign(_k=df["section_ref"].map(place)).sort_values(["_k", "rank"], ascending=[not reverse, True])
+    else:
+        df = df.assign(_k=df["status"].map(STATUS.index) if sort == "status" else df["who_name"]).sort_values(["_k", "rank"], ascending=[not reverse, True])
+    limit, offset = max(1, min(limit, MAX_BULK)), max(0, offset)
+    drafted = {i for i, rs in current(_saved("ws_response", team, docket), docket).items() if any((r.get("body") or "").strip() for r in rs)}
+    items = []
+    for r in df.iloc[offset : offset + limit].to_dict("records"):
+        w = work.of(r["issue_id"], r["section_ref"])
+        items.append({**A._issue_row(b, r), **w, "rank": r["rank"], "has_response": r["issue_id"] in drafted})
+    return {"total": len(df), "offset": offset, "items": items, "statuses": STATUS, "me": u["id"],
+            "counts": {s: int(counts.get(s, 0)) for s in STATUS},
+            "members": [{"id": k, "name": v} for k, v in work.names.items()]}  # fmt: skip
+
+
+# ------------------------------------------------------------------ pages (they ask for the data themselves)
+pages = APIRouter()
+WEB = Path(__file__).resolve().parent.parent / "web" / "dist"
+
+
+def _page(name: str, title: str) -> HTMLResponse:
+    p = WEB / f"{name}.html"
+    if not p.exists():
+        raise HTTPException(404, "The page is not built.")
+    return HTMLResponse(p.read_text().replace("<title>Oversight</title>", f"<title>{title} \u00b7 Undersigned</title>", 1),
+                        headers={"Cache-Control": "no-cache"})  # fmt: skip
+
+
+@pages.get("/rule/{key}/workspace", include_in_schema=False)
+def workspace_page(key: str) -> HTMLResponse:
+    return _page("workspace", "Response queue")

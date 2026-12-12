@@ -680,6 +680,7 @@ app.include_router(asks_api.router)
 app.include_router(draft_api.router)
 app.include_router(report_api.router)
 app.include_router(workspace_api.router)
+app.include_router(workspace_api.pages)
 app.mount("/mcp", MCP.streamable_http_app())
 
 

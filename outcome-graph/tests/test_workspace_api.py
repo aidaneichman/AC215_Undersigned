@@ -177,3 +177,46 @@ def test_rows_saved_before_a_rebuild_merged_two_issues(team, monkeypatch):
 
     t = {"id": get(team)["team"]["id"]}
     assert W.Work(t, D).of(NOTICES, S85)["assignee"]["name"] == "Ben"  # split again: the old row is intact
+
+
+# ------------------------------------------------------------------ the queue
+def ids(r):
+    return [i["issue_id"] for i in r["items"]]
+
+
+def test_queue_ranks_by_backers_with_status_and_assignee(team):
+    put(team, "/issues", issue_ids=[LINES], assignee="dev:ben", status="in review")
+    r = get(team, "/queue")
+    assert ids(r) == [YEARS, LINES, NOTICES] and [i["rank"] for i in r["items"]] == [1, 2, 3]
+    assert [i["backers"] for i in r["items"]] == [2, 2, 1]
+    assert [(i["status"], i["assignee"] and i["assignee"]["name"]) for i in r["items"]] == [
+        ("unassigned", None), ("in review", "Ben"), ("unassigned", None)]  # fmt: skip
+    assert r["counts"] == {"unassigned": 2, "drafting": 0, "in review": 1, "final": 0}
+
+
+def test_queue_sorts_filters_and_pages(team):
+    put(team, "/issues", issue_ids=[NOTICES], status="final")
+    assert ids(get(team, "/queue?sort=status")) == [YEARS, LINES, NOTICES]
+    assert ids(get(team, "/queue?sort=status&reverse=true")) == [NOTICES, YEARS, LINES]
+    assert ids(get(team, "/queue?sort=assignee")) == [NOTICES, YEARS, LINES]
+    assert ids(get(team, "/queue?sort=section&reverse=true")) == [NOTICES, YEARS, LINES]
+    assert ids(get(team, "/queue?sort=copies")) == [LINES, YEARS, NOTICES]
+    assert ids(get(team, "/queue?sort=backers&reverse=true"))[0] == NOTICES
+    assert ids(get(team, "/queue?assignee=me")) == [NOTICES]
+    assert ids(get(team, "/queue?assignee=none")) == [YEARS, LINES]
+    assert ids(get(team, "/queue?status=final")) == [NOTICES]
+    assert ids(get(team, "/queue?q=SPANISH")) == [NOTICES]
+    assert ids(get(team, "/queue?q=(")) == []
+    r = get(team, "/queue?limit=1&offset=1")
+    assert ids(r) == [LINES] and r["total"] == 3 and r["items"][0]["rank"] == 2
+    get(team, "/queue?sort=luck", ok=400)
+
+
+def test_queue_under_one_item(team):
+    assert ids(get(team, "/queue?kind=section&id=141.85")) == [NOTICES]
+    assert set(ids(get(team, "/queue?kind=type&id=individual"))) == {YEARS, LINES}
+    theme = A.load(D).issues.set_index("issue_id")["theme_id"][NOTICES]
+    assert NOTICES in ids(get(team, f"/queue?kind=theme&id={theme}"))
+    org = next(o["org_key"] for o in A.organizations(D) if o["name"] == "Denver Water")
+    assert set(ids(get(team, f"/queue?kind=organization&id={org}"))) == {YEARS, LINES}
+    get(team, "/queue?kind=campaign&id=K1", ok=400)
