@@ -67,6 +67,34 @@ def test_a_clear_answer_is_not_sent_to_the_reader_and_a_tie_is(client):
     assert tie["margin"] == 0 and tie["needs_reader"] is True
 
 
+def test_also_about_lists_the_sections_within_the_margin_whatever_k_is(client):
+    both = link(client, text="wetland permit and ditch farm", docket_id=LEAD, k=1)
+    clear = link(client, text="wetland permit", docket_id=LEAD, k=3)
+    assert clear["primary"] == clear["sections"][0]["section_ref"] == "PART 141/§ 141.84"
+    assert clear["also_about"] == []
+    tie = link(client, text="nothing the vocabulary knows", docket_id=LEAD, k=1)
+    assert len(tie["sections"]) == 1 and [a["section_ref"] for a in tie["also_about"]] == [
+        "PART 141/§ 141.85"
+    ]
+    assert all(a["gap"] == 0 for a in tie["also_about"])
+    assert all(a["gap"] <= both["model"]["also_margin"] for a in both["also_about"])
+
+
+def test_the_margin_can_be_set_and_does_not_change_the_ranking(store, chunks, monkeypatch):
+    store.upsert(chunks)
+    body = {"text": "wetland permit and a ditch", "docket_id": LEAD, "k": 3}
+    out = []
+    for margin in ("0", "2"):
+        monkeypatch.setenv("LINK_ALSO_MARGIN", margin)
+        app = create_app(
+            lambda: PassageIndex(store), lambda cs: SectionLinker(cs, FakeEmbedder(), INFO)
+        )
+        with TestClient(app) as client:
+            out.append(link(client, **body))
+    assert out[0]["sections"] == out[1]["sections"]
+    assert len(out[1]["also_about"]) == 2
+
+
 def test_a_docket_without_regulatory_sections_is_a_404(client):
     response = client.post("/link", json={"text": "wetland", "docket_id": "EPA-HQ-OW-2018-0149"})
     assert response.status_code == 404

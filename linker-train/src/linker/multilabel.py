@@ -193,7 +193,9 @@ class OnnxEncoder:
         self.tok.enable_padding()
         opts = ort.SessionOptions()
         opts.log_severity_level = 3
-        self.sess = ort.InferenceSession(str(model_dir / "model.onnx"), opts, providers=["CPUExecutionProvider"])
+        self.sess = ort.InferenceSession(
+            str(model_dir / "model.onnx"), opts, providers=["CPUExecutionProvider"]
+        )
         self.inputs = {i.name for i in self.sess.get_inputs()}
 
     def encode(self, texts, batch_size: int = 32, normalize_embeddings: bool = True, convert_to_numpy=True):
@@ -237,7 +239,9 @@ def shingles(text: str, n: int = 8) -> set[str]:
     return {" ".join(w[i : i + n]) for i in range(max(1, len(w) - n + 1))}
 
 
-def load_gold(passages_dir: Path, linking: D.LinkingSet, docket: str, min_sections: int = 1) -> list[GoldPassage]:
+def load_gold(
+    passages_dir: Path, linking: D.LinkingSet, docket: str, min_sections: int = 1
+) -> list[GoldPassage]:
     """Citing passages of one docket with every rule section they cite."""
     import pandas as pd
 
@@ -252,7 +256,9 @@ def load_gold(passages_dir: Path, linking: D.LinkingSet, docket: str, min_sectio
         gold = [s for s in cited[r.passage_id] if s in rule.sections]
         if len(gold) < min_sections:
             continue
-        group = "train" if r.letter_id in train_letters else "test" if r.letter_id in test_letters else "unseen"
+        group = (
+            "train" if r.letter_id in train_letters else "test" if r.letter_id in test_letters else "unseen"
+        )
         out.append(GoldPassage(r.passage_id, r.letter_id, mask(r.text_masked), gold, group))
     return out
 
@@ -297,10 +303,15 @@ def evaluate(
             m = choose_margin([linker_scores[i] for i in idx], [golds[i] for i in idx])
             for x in apply_to:
                 margin_for[x] = m
-        f1 = np.mean([set_scores(names(predicted(linker_scores[i], margin_for[x])), gold[i].gold)["f1"]
-                      for i, x in enumerate(letters)])  # fmt: skip
-        splits.append({"seed": seed, "margins": sorted(set(margin_for.values())), "mean_f1": round(float(f1), 3),
-                       "margin_for": margin_for})  # fmt: skip
+        idx = [predicted(linker_scores[i], margin_for[x]) for i, x in enumerate(letters)]
+        splits.append(
+            {
+                "seed": seed,
+                "margins": sorted(set(margin_for.values())),
+                "mean_f1": round(float(np.mean([r["f1"] for r in score(idx)])), 3),
+                "margin_for": margin_for,
+            }
+        )
     margin_for = splits[0]["margin_for"]
     read = [predicted(linker_scores[i], margin_for[x]) for i, x in enumerate(letters)]
     counts = [len(r) for r in read]
@@ -319,11 +330,15 @@ def evaluate(
     out = {
         "methods": {m: summarize(r, letters) for m, r in rows.items()},
         "readout_minus_hybrid": {
-            k: paired_diff([r[k] for r in rows["linker_readout"]], [r[k] for r in rows["hybrid_same_count"]], letters)
+            k: paired_diff(
+                [r[k] for r in rows["linker_readout"]], [r[k] for r in rows["hybrid_same_count"]], letters
+            )
             for k in ("precision", "recall", "f1", "exact")
         },
         "readout_minus_top1": {
-            k: paired_diff([r[k] for r in rows["linker_readout"]], [r[k] for r in rows["linker_top1"]], letters)
+            k: paired_diff(
+                [r[k] for r in rows["linker_readout"]], [r[k] for r in rows["linker_top1"]], letters
+            )
             for k in ("precision", "recall", "f1", "exact")
         },
         "margin_splits": [{k: v for k, v in s.items() if k != "margin_for"} for s in splits],
@@ -341,7 +356,188 @@ def evaluate(
     return out
 
 
-def apply_margin(gold: list[GoldPassage], linker_scores: np.ndarray, sections: list[str], margin: float) -> dict:
+def apply_margin(
+    gold: list[GoldPassage], linker_scores: np.ndarray, sections: list[str], margin: float
+) -> dict:
     """A fixed margin on another set of passages (single-section ones), for what it costs there."""
-    rows = [set_scores([sections[j] for j in predicted(s, margin)], g.gold) for s, g in zip(linker_scores, gold, strict=True)]
+    rows = [
+        set_scores([sections[j] for j in predicted(s, margin)], g.gold)
+        for s, g in zip(linker_scores, gold, strict=True)
+    ]
     return summarize(rows, [g.letter for g in gold])
+
+
+# ------------------------------------------------------------------ scoring once, to disk
+def score_docket(
+    passages_dir: Path,
+    linking: D.LinkingSet,
+    docket: str,
+    model_dir: Path,
+    out: Path,
+    base: str,
+    batch: int = 16,
+) -> dict:
+    """Linker scores for every passage of a docket, and hybrid scores for the ones that cite a section.
+
+    Passages are embedded shortest first in small batches, so padding and memory stay small. Everything
+    the evaluation needs goes to one .npz, and a rerun reads it instead of loading a model.
+    """
+    import pandas as pd
+
+    rule = linking.rules[docket]
+    p = pd.read_parquet(passages_dir / "passages.parquet", columns=["passage_id", "text_masked"])
+    links = pd.read_parquet(passages_dir / "links.parquet").dropna(subset=["section_ref"])
+    ids, texts = p.passage_id.tolist(), [mask(t) for t in p.text_masked]
+    short = lambda t: " ".join(t.split()[: D.QUERY_MAX_WORDS])  # noqa: E731
+    queries = [D.QUERY_PREFIX + short(t) for t in texts]
+    test = [x for x in linking.test if x["docket"] == docket]
+
+    enc = OnnxEncoder(model_dir)
+    windows = enc.encode([w.text for w in rule.windows], batch)
+    linker = by_length(enc, queries, batch) @ windows.T
+    check = by_length(enc, [D.query_text(x) for x in test], batch) @ windows.T
+    del enc
+
+    from sentence_transformers import SentenceTransformer
+
+    st = SentenceTransformer(base, device="cpu")
+    st.max_seq_length = 384
+    cited = set(links.passage_id)
+    pos = [i for i, x in enumerate(ids) if x in cited]
+    wv = st.encode([w.text for w in rule.windows], batch_size=batch, normalize_embeddings=True)
+    dense = st.encode([queries[i] for i in pos], batch_size=batch, normalize_embeddings=True) @ wv.T
+    dense_check = (
+        st.encode([D.query_text(x) for x in test], batch_size=batch, normalize_embeddings=True) @ wv.T
+    )
+    bm25 = BM25([w.text for w in rule.windows])
+
+    def hybrid(text, cos):
+        return rrf(section_max(bm25.scores(short(text)), rule), section_max(cos, rule))
+
+    by_section = lambda m: np.stack([section_max(r, rule) for r in m])  # noqa: E731
+    np.savez_compressed(
+        out,
+        sections=np.array(rule.sections),
+        passage_id=np.array(ids),
+        linker=by_section(linker).astype(np.float32),
+        cited_id=np.array([ids[i] for i in pos]),
+        hybrid=np.stack([hybrid(texts[i], c) for i, c in zip(pos, dense, strict=True)]),
+        check_qid=np.array([x["qid"] for x in test]),
+        check_linker=by_section(check),
+        check_hybrid=np.stack(
+            [hybrid(D.clean(x["masked"]), c) for x, c in zip(test, dense_check, strict=True)]
+        ),
+    )
+    return {"passages": len(ids), "cited": len(pos), "check": len(test)}
+
+
+def by_length(enc, texts: list[str], batch: int) -> np.ndarray:
+    """Embed short texts together and put the rows back in order."""
+    order = np.argsort([len(t) for t in texts], kind="stable")
+    v = enc.encode([texts[i] for i in order], batch)
+    out = np.empty_like(v)
+    out[order] = v
+    return out
+
+
+# ------------------------------------------------------------------ the report
+BANDS = (0.0, 0.4, 0.5, 0.6, 0.7, 1.01)
+
+
+def link_quality(gold: list[GoldPassage], scores: np.ndarray, sections: list[str], margin: float) -> dict:
+    """How often a first section, and an added one, is a section the author cited."""
+    first, added = [], []
+    for s, g in zip(scores, gold, strict=True):
+        idx = predicted(s, margin)
+        top = float(s[idx[0]])
+        first.append((top, sections[idx[0]] in g.gold))
+        added += [(top, sections[j] in g.gold) for j in idx[1:]]
+
+    def share(rows):
+        return {"n": len(rows), "cited": round(sum(ok for _, ok in rows) / len(rows), 3) if rows else None}
+
+    return {
+        "first": share(first),
+        "added": share(added),
+        "first_by_score": [
+            {"from": lo, "to": min(hi, 1.0), **share([r for r in first if lo <= r[0] < hi])}
+            for lo, hi in zip(BANDS, BANDS[1:], strict=False)
+        ],
+        "first_score_p10": round(float(np.percentile([t for t, _ in first], 10)), 3),
+    }
+
+
+def agreement_with_frozen(z, linking: D.LinkingSet, docket: str) -> dict:
+    """Both methods on the docket's frozen test passages, to check them against the published numbers."""
+    sections = z["sections"].tolist()
+    by_qid = {x["qid"]: x["section"] for x in linking.test if x["docket"] == docket}
+    labels = [by_qid[q] for q in z["check_qid"].tolist()]
+    saved = json.loads((linking.root / "baselines" / "rankings.json").read_text())
+    out = {"n": len(labels)}
+    for m in ("linker", "hybrid"):
+        tops = [sections[int(np.argmax(s))] for s in z[f"check_{m}"]]
+        out[f"{m}_top1"] = round(float(np.mean([a == b for a, b in zip(tops, labels, strict=True)])), 4)
+        if m == "hybrid":
+            old = [saved[q]["sec_top10"]["hybrid"][0] for q in z["check_qid"].tolist()]
+            out["saved_hybrid_top1"] = round(
+                float(np.mean([a == b for a, b in zip(old, labels, strict=True)])), 4
+            )
+            out["same_first_section_as_saved_hybrid"] = round(
+                float(np.mean([a == b for a, b in zip(tops, old, strict=True)])), 4
+            )
+    return out
+
+
+def report(passages_dir: Path, linking: D.LinkingSet, docket: str, scores: Path, out: Path) -> dict:
+    z = np.load(scores)
+    sections = z["sections"].tolist()
+    li = {x: i for i, x in enumerate(z["passage_id"].tolist())}
+    hi = {x: i for i, x in enumerate(z["cited_id"].tolist())}
+    cited = load_gold(passages_dir, linking, docket)
+    held = [g for g in cited if g.group != "train"]
+    copies = copies_of_training(held, linking)
+    held = [g for g in held if g.passage_id not in copies]
+    multi, single = [g for g in held if len(g.gold) > 1], [g for g in held if len(g.gold) == 1]
+    L = lambda gs: z["linker"][[li[g.passage_id] for g in gs]]  # noqa: E731
+    H = lambda gs: z["hybrid"][[hi[g.passage_id] for g in gs]]  # noqa: E731
+
+    main = evaluate(multi, L(multi), H(multi), sections)
+    preds = main.pop("_predictions")
+    idx = [{sections.index(s) for s in g.gold} for g in multi]
+    tuned_on_multi = choose_margin(list(L(multi)), idx)
+    # Served on every passage, where the number of sections is not known, so chosen on all of them.
+    serve = choose_margin(list(L(held)), [{sections.index(s) for s in g.gold} for g in held])
+
+    # The same read-out where most passages name one section: what the extra sections cost there.
+    everyone = evaluate(held, L(held), H(held), sections)
+    everyone.pop("_predictions")
+    brief = lambda s: {k: s[k][0] for k in ("precision", "recall", "f1", "exact", "n_pred")}  # noqa: E731
+    curve = []
+    for m in (0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.10, 0.12, 0.15):
+        a, b = apply_margin(multi, L(multi), sections, m), apply_margin(single, L(single), sections, m)
+        curve.append({"margin": m, "multi": brief(a), "single": brief(b)})
+    res = {
+        "docket": docket,
+        "passages": {
+            "citing": len(cited),
+            "citing_two_or_more": sum(len(g.gold) > 1 for g in cited),
+            "two_or_more_by_letter_group": dict(Counter(g.group for g in cited if len(g.gold) > 1)),
+            "held_out_dropped_as_copies": len(copies),
+            "held_out_two_or_more": len(multi),
+            "held_out_one": len(single),
+        },
+        "frozen_check": agreement_with_frozen(z, linking, docket),
+        "two_or_more": main,
+        "margin_two_or_more": tuned_on_multi,
+        "margin_served": serve,
+        "all_citing": everyone,
+        "one_section_at_margin_two_or_more": apply_margin(single, L(single), sections, tuned_on_multi),
+        "one_section_at_margin_served": apply_margin(single, L(single), sections, serve),
+        "two_or_more_at_margin_served": apply_margin(multi, L(multi), sections, serve),
+        "links_at_margin_served": link_quality(held, L(held), sections, serve),
+        "margin_curve": curve,
+    }
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "metrics.json").write_text(json.dumps(res, indent=1) + "\n")
+    (out / "predictions.jsonl").write_text("".join(json.dumps(p, ensure_ascii=False) + "\n" for p in preds))
+    return res

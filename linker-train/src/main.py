@@ -349,6 +349,18 @@ def cmd_report(args):
     report(data_root(args.data), [Path(r) for r in args.runs], Path(args.out))
 
 
+def cmd_multilabel(args):
+    from linker import multilabel as M
+
+    linking = D.load(data_root(args.data))
+    scores = Path(args.scores)
+    if not scores.exists():
+        scores.parent.mkdir(parents=True, exist_ok=True)
+        print(M.score_docket(Path(args.passages), linking, args.docket, Path(args.onnx), scores, args.base))
+    res = M.report(Path(args.passages), linking, args.docket, scores, Path(args.out))
+    print(json.dumps(res, indent=1))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--data", help="frozen linking set (folder or gs:// path)")
@@ -385,6 +397,13 @@ def main(argv=None):
     r = sub.add_parser("report")
     r.add_argument("--runs", nargs="+", required=True)
     r.add_argument("--out", default="out/report")
+    m = sub.add_parser("multilabel", help="several sections per passage from the served linker's scores")
+    m.add_argument("--passages", required=True, help="passage-stage output for the docket")
+    m.add_argument("--docket", default="EPA-HQ-OW-2022-0801")
+    m.add_argument("--onnx", default="../data/models/linker", help="the served model's folder")
+    m.add_argument("--base", default="BAAI/bge-small-en-v1.5", help="untuned encoder for hybrid search")
+    m.add_argument("--scores", default="out/multilabel/scores.npz", help="made once, then reused")
+    m.add_argument("--out", default="out/multilabel")
     args = ap.parse_args(argv)
     {
         "baseline": cmd_baseline,
@@ -394,6 +413,7 @@ def main(argv=None):
         "report": cmd_report,
         "extras": cmd_extras,
         "combine": cmd_combine,
+        "multilabel": cmd_multilabel,
     }[args.cmd](args)
 
 
