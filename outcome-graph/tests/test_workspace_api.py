@@ -46,12 +46,14 @@ def bundle(tmp_path_factory):
 
 @pytest.fixture(params=["memory", "postgres"], autouse=True)
 def storage(request, monkeypatch):
+    import analysis_api
     import db
     import platform_api
     import teams
 
     if request.param == "memory":
         monkeypatch.setattr(platform_api, "_M", {})
+        monkeypatch.setattr(analysis_api, "_M", [])
         yield request.param
         return
     url = os.environ.get("TEST_DATABASE_URL")
@@ -60,7 +62,8 @@ def storage(request, monkeypatch):
     monkeypatch.setattr(config, "DATABASE_URL", url)
     teams.migrate()
     platform_api.migrate()
-    db.q("TRUNCATE platform_items, teams, team_members, team_invites, team_status, team_feed CASCADE")
+    analysis_api.migrate()
+    db.q("TRUNCATE analysis_moves, platform_items, teams, team_members, team_invites, team_status, team_feed CASCADE")
     yield request.param
     db.close()
 
@@ -279,7 +282,7 @@ def test_representative_quotes_mix_commenters():
     import workspace_api as W
 
     c = lambda i, kind, unit, copies=1, side="for", checked=True: {
-        "claim_id": f"C{i}", "side": side, "type": kind, "unit": unit, "copies": copies, "checked": checked, "evidence_type": [], "quote": "x" * 200}
+        "claim_id": f"C{i}", "side": side, "type": kind, "unit": unit, "copies": copies, "checked": checked, "fit": 1 - i / 100}
     got = W.representative([c(1, "individual", "a"), c(2, "individual", "b"), c(3, "individual", "K", 50), c(4, "individual", "K", 50),
                             c(5, "state", "d"), c(6, "utility", "e", side="against"), c(7, "state", "f", checked=False)], 4)  # fmt: skip
     assert [x["claim_id"] for x in got] == ["C3", "C5", "C1", "C6"]
@@ -486,3 +489,30 @@ def test_recounting_matches_the_builder():
     assert key(out.issues) == key(b.issues)
     tcols = ["theme_id", "name", "n_issues", "n_claims", "independent", "n_letters"]
     assert out.themes[tcols].to_dict("records") == b.themes[tcols].to_dict("records")
+
+
+# ------------------------------------------------------------------ with the analysis pages
+def test_the_analysis_pages_show_the_teams_edits_and_the_public_page_does_not(team):
+    AN, RAISED = f"/api/analysis/{D}", f"/api/raised/{D}"
+    read = lambda path, who=None: team.get(path, headers=who or {}).json()
+    edit(team, kind="merge_issues", issue=YEARS, issues=[LINES], label="Time and money")
+    edit(team, kind="rename_theme", theme=by_id(team)[YEARS]["theme_id"], label="Deadlines")
+    assert read(AN, ANA)["counts"]["issues"] == 2
+    assert read(f"{AN}/issues", ANA)["total"] == 2
+    assert "Deadlines" in [t["name"] for t in read(f"{AN}/themes", ANA)]
+    assert next(s for s in read(f"{AN}/sections", ANA) if s["section_ref"] == S84)["n_issues"] == 1
+    assert next(o for o in read(f"{AN}/organizations", ANA) if o["name"] == "Denver Water")["n_issues"] == 1
+    assert next(t for t in read(f"{AN}/types", ANA) if t["type"] == "individual")["n_issues"] == 1
+    g = read(f"{AN}/item/issue/{LINES}", ANA)["graph"]
+    assert g["center"]["id"] == YEARS and g["center"]["label"] == "Time and money"
+    # another team, and everybody on the public page, see the analysis as it was built
+    assert read(f"{AN}/issues", CY)["total"] == 3
+    assert read(f"{RAISED}/issues", ANA)["total"] == read(f"{RAISED}/issues")["total"] == 3
+    assert team.get(AN).status_code == 401 and team.get(AN, headers=OUT).status_code == 403
+
+
+def test_letters_placed_by_hand_are_listed(team):
+    assert team.post(f"/api/analysis/{D}/moves", json={"letter_id": "L8", "issue_id": NOTICES}, headers=ANA).status_code == 200
+    r = one(team, NOTICES)["letters"]
+    assert {(x["letter_id"], x["how"]) for x in r["items"]} == {("L7", "claim"), ("L8", "manual")}
+    assert one(team, NOTICES, who=CY)["letters"]["letters"] == 1

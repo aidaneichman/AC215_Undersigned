@@ -58,6 +58,7 @@ TYPES = [
 TYPE_LABEL = dict(TYPES)
 TRIBE = re.compile(r"\btrib(e|es|al)\b|\bnation\b|\bpueblo\b|\brancheria\b|\bband of\b|indian community", re.IGNORECASE)
 NO_ISSUE = "none"  # the "no specific issue" group
+MORE_ITEMS = 200  # how many folded items a graph carries; issues() pages through all of them
 KINDS = ("section", "theme", "organization", "type", "issue")
 
 
@@ -152,6 +153,11 @@ class Bundle:
         return self.letters.set_index("letter_id", drop=False)
 
     @cached_property
+    def section_by_ref(self) -> dict[str, dict]:
+        cols = ["section_ref", "label", "title"]
+        return {r["section_ref"]: r for r in self.sections[cols].to_dict("records")}
+
+    @cached_property
     def ask_by_id(self) -> dict[str, dict]:
         return {r["ask_id"]: r for r in self.asks.to_dict("records")} if len(self.asks) else {}
 
@@ -235,11 +241,7 @@ def _match(q: str | None, *texts) -> bool:
 
 
 def _section_short(b: Bundle, ref: str) -> dict:
-    row = b.sections[b.sections["section_ref"] == ref]
-    if not len(row):
-        return {"section_ref": ref, "label": ref, "title": ""}
-    r = row.iloc[0]
-    return {"section_ref": ref, "label": r["label"], "title": r["title"]}
+    return b.section_by_ref.get(ref) or {"section_ref": ref, "label": ref, "title": ""}
 
 
 def _ask(b: Bundle, ask_id, match=None) -> dict | None:
@@ -249,7 +251,8 @@ def _ask(b: Bundle, ask_id, match=None) -> dict | None:
         return None
     a = b.ask_by_id.get(ask_id)
     return a and {"ask_id": ask_id, "label": a["label"], "verdict": a["verdict"], "code": a["code"],
-                  "changed": bool(a["changed"]), "match": match if isinstance(match, str) else "unchecked"}  # fmt: skip
+                  "changed": bool(a["changed"]), "match": match if isinstance(match, str) else "unchecked",
+                  "quote": a["quote"] if isinstance(a.get("quote"), str) else None}  # fmt: skip
 
 
 def _issue_row(b: Bundle, r) -> dict:
@@ -402,9 +405,18 @@ def issue(docket: str, issue_id: str) -> dict:
     out["quotes"] = [
         {"claim_id": x["claim_id"], "letter_id": x["letter_id"], "quote": x["quote"], "verified": bool(x["quote_verified"]),
          "side": x["side"], "commenter_type": x["commenter_type"], "org": names.get(x["org_key"]) if isinstance(x["org_key"], str) else None}
-        for x in c.sort_values(["quote_verified", "side"], ascending=[False, False]).head(6).to_dict("records")
+        for x in _typical(c, 6).to_dict("records")
     ]  # fmt: skip
     return out
+
+
+def _typical(c: pd.DataFrame, n: int) -> pd.DataFrame:
+    """The claims to quote: word for word in the letter, nearest the issue's centre, one for each
+    backer, with at least one opponent when there is one."""
+    c = c[c["quote_verified"]].sort_values(["fit", "claim_id"], ascending=[False, True])
+    c = c.drop_duplicates("unit").drop_duplicates("quote")
+    against = c[c["side"] == "against"].head(2)
+    return pd.concat([c[c["side"] == "for"].head(n - len(against)), against])
 
 
 def claims_for_issue(docket: str, issue_id: str) -> list[dict]:
@@ -577,10 +589,12 @@ def item_neighbourhood(docket: str, kind: str, item_id: str, cap: int = 10) -> d
         spokes.append(_node("section", r["section_ref"], s["label"], int(r["independent"]), title=s["title"]))
         names = dict(zip(b.organizations["org_key"], b.organizations["name"], strict=True))
         for (o, side), g in c.dropna(subset=["org_key"]).groupby(["org_key", "side"]):
-            spokes.append(_node("organization", o, names.get(o, o), g["unit"].nunique(), side=side))
+            kind_of = g["commenter_type"].iloc[0]
+            spokes.append(_node("organization", o, names.get(o, o), g["unit"].nunique(), side=side,
+                                type_label=TYPE_LABEL.get(kind_of, kind_of)))  # fmt: skip
         no_org = c[c["org_key"].isna() & c["campaign_id"].isna()]
         for (t, side), g in no_org.groupby(["commenter_type", "side"]):
-            spokes.append(_node("type", t, f"{TYPE_LABEL.get(t, t)} ({g['unit'].nunique()})", g["unit"].nunique(), side=side))
+            spokes.append(_node("type", t, TYPE_LABEL.get(t, t), g["unit"].nunique(), side=side))
         sizes = b.letters.dropna(subset=["campaign_id"]).groupby("campaign_id")["campaign_size"].first().to_dict()
         for cid, g in c.dropna(subset=["campaign_id"]).groupby("campaign_id"):
             side = g["side"].mode().iloc[0]
@@ -594,25 +608,35 @@ def item_neighbourhood(docket: str, kind: str, item_id: str, cap: int = 10) -> d
         rest, more = _fold([n for n in spokes if n["kind"] not in ("section", "ask")], cap - len(fixed))
         return {"center": center, "spokes": fixed + rest, "more": more, "links": []}
 
-    sub = _issue_ids_for(b, kind, item_id)
-    for r in sub.to_dict("records"):
-        spokes.append(_node("issue", r["issue_id"], r["label"], r["weight"], backers=int(r["backers"]),
-                            side=r.get("side", "for"), section=_section_short(b, r["section_ref"])["label"]))  # fmt: skip
-    shown, more = _fold(spokes, cap)
+    sub = _issue_ids_for(b, kind, item_id).sort_values(["weight", "issue_id"], ascending=[False, True])
+    n_shown = len(sub) if len(sub) <= cap else cap - 1
+    nodes = [
+        _node("issue", r["issue_id"], r["label"], r["weight"], backers=int(r["backers"]),
+              side=r.get("side", "for"), section=_section_short(b, r["section_ref"])["label"])
+        for r in sub.head(n_shown + MORE_ITEMS).to_dict("records")
+    ]  # fmt: skip
+    shown, rest = nodes[:n_shown], nodes[n_shown:]
+    more = {"n": len(sub) - n_shown, "kinds": ["issue"], "items": rest} if rest else None
     # second ring: the groups behind the shown issues (types for a section, sections otherwise)
     ids = [n["id"] for n in shown]
     c = b.claims[b.claims["issue_id"].isin(ids)]
     c = c.assign(unit=_units(c))
     groups, links = [], []
     if kind == "section":
-        for t, g in c.groupby("commenter_type"):
-            groups.append(_node("type", t, TYPE_LABEL.get(t, t), g["unit"].nunique()))
-            links += [{"source": i, "target": f"type:{t}"} for i in g["issue_id"].unique()]
+        # who is behind the shown issues: types first, then the organizations that raise the most
+        names = dict(zip(b.organizations["org_key"], b.organizations["name"], strict=True))
+        for k, col, label in (("type", "commenter_type", TYPE_LABEL), ("organization", "org_key", names)):
+            part = []
+            for v, g in c.dropna(subset=[col]).groupby(col):
+                part.append(_node(k, v, label.get(v, v), g["issue_id"].nunique() if k == "organization" else g["unit"].nunique()))
+                links += [{"source": i, "target": f"{k}:{v}"} for i in g["issue_id"].unique()]
+            groups += sorted(part, key=lambda n: (-n["weight"], n["label"]))[: 4 if k == "type" else 3]
     else:
         for ref, g in c.groupby("section_ref"):
-            groups.append(_node("section", ref, _section_short(b, ref)["label"], g["unit"].nunique()))
+            s = _section_short(b, ref)
+            groups.append(_node("section", ref, s["label"], g["unit"].nunique(), title=s["title"]))
             links += [{"source": i, "target": f"section:{ref}"} for i in g["issue_id"].unique()]
-    groups = sorted(groups, key=lambda n: -n["weight"])[:8]
+        groups = sorted(groups, key=lambda n: (-n["weight"], n["label"]))[:7]
     keep = {f"{n['kind']}:{n['id']}" for n in groups}
     return {"center": center, "spokes": shown, "more": more, "groups": groups,
             "links": [x for x in links if x["target"] in keep]}  # fmt: skip

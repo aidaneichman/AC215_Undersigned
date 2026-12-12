@@ -57,6 +57,7 @@ ASK_THRESHOLD = 0.85  # cosine between an issue and the agency's nearest ask, wh
 ASK_CANDIDATE = 0.76  # an ask this close to an issue is worth a model's reading
 ASK_MAX_ISSUES = 1500
 NAME_MODEL = "sonnet"
+CONFIRM_MODEL = "opus"  # rereads every match before it may appear on the public page
 MAX_USD = 5.0
 STOP = frozenset(
     """a an the of to and or for in on at by with from as is are be been was were that this these those
@@ -365,7 +366,7 @@ def claude_json(prompt: str, model: str = NAME_MODEL) -> tuple[dict, float]:
 
 
 def name_themes(
-    samples: dict[int, list[str]], cache: dict, ask: Callable[[str], tuple[dict, float]] | None,
+    samples: dict[int, list[str]], cache: dict, ask: Callable[..., tuple[dict, float]] | None,
 ) -> tuple[dict[int, str], dict[int, str], float, str]:  # fmt: skip
     """Theme number -> name, and -> the object its icon should show. Both are cached by the theme's
     sample labels; one call names the rest. Without a model the name is the theme's top words."""
@@ -437,6 +438,7 @@ def match_icons(
             todo.append(t)
     if not todo:
         return out
+    tags = {i: g for i, g in tags.items() if not i.startswith("zodiac-")}
     terms = [(i.replace("-", " "), i, 0.0) for i in sorted(tags)]
     terms += [(g, i, 0.03) for i in sorted(tags) for g in tags[i]]
     words = list(dict.fromkeys(w for w, _, _ in terms))
@@ -466,14 +468,20 @@ def clean_svg(svg: str) -> str:
 def agency_asks(outcomes_dir: Path) -> tuple[pd.DataFrame, dict[str, str]]:
     g = outcomes_dir / "graph.json"
     if not g.exists():
-        return pd.DataFrame(columns=["ask_id", "label", "verdict", "code", "changed"]), {}
+        return pd.DataFrame(columns=["ask_id", "label", "verdict", "code", "changed", "quote"]), {}
     nodes = json.loads(g.read_text())["nodes"]
+    d = outcomes_dir / "details.json"
+    details = json.loads(d.read_text()) if d.exists() else {}
+    said = {i: x.get("quote") for i, x in details.items() if x.get("quote_verified")}  # EPA's own sentence
     asks = pd.DataFrame([
         {"ask_id": n["id"], "label": n["label"], "verdict": n.get("verdict"), "code": n.get("code"),
-         "changed": bool(n.get("changed"))}
+         "changed": bool(n.get("changed")), "quote": said.get(n["id"])}
         for n in nodes if n["kind"] == "ask"
     ])  # fmt: skip
     titles = {n["label"].replace("§", "").strip(): n.get("title") or "" for n in nodes if n["kind"] == "section"}
+    for k, t in titles.items():  # the graph keeps only the first line of a wrapped heading
+        if re.search(r"\b(to|and|of|for|in)$", t):
+            titles[k] = t + " …"
     return asks, titles
 
 
@@ -506,16 +514,31 @@ def ask_prompt(batch: list[tuple[str, str, list[str]]]) -> str:
     )
 
 
+def confirm_prompt(batch: list[tuple[str, str, str, str, str]]) -> str:
+    blocks = "\n\n".join(
+        f"PAIR {i} ({m})\n  Issue: {issue}\n  EPA ask: {a}\n  EPA said: {said}" for i, m, issue, a, said in batch
+    )
+    return (
+        "A public page will show each issue that commenters raised on EPA's lead and copper rule beside "
+        "EPA's answer to the ask paired with it. For a pair marked same, say yes only if EPA's answer is "
+        "plainly its answer to the issue too. For a pair marked opposite, say yes only if the issue asks "
+        "for the reverse of the ask, so that a yes to one is a no to the other. Say no when the two are "
+        "about different provisions, conditions, numbers or people, or when a reader could be misled.\n\n"
+        f"{blocks}\n\nReply with JSON only: {{\"answers\": {{\"<pair number>\": \"yes\" | \"no\"}}}}"
+    )
+
+
 def check_asks(
     iss: pd.DataFrame, asks: pd.DataFrame, idx: np.ndarray, score: np.ndarray, cache: dict,
-    ask: Callable[[str], tuple[dict, float]] | None, max_usd: float, threshold: float = ASK_THRESHOLD,
+    ask: Callable[..., tuple[dict, float]] | None, max_usd: float, threshold: float = ASK_THRESHOLD,
     max_issues: int = ASK_MAX_ISSUES, batch: int = 40, save: Callable[[], None] = lambda: None,
 ) -> tuple[list[str | None], list[str | None], list[float], float]:  # fmt: skip
     """The agency's ask on the same point as each issue.
 
     Similar wording is not the same request: "extend the two-foot limit" sits next to "keep the
     two-foot limit". So a model reads each issue beside its nearest asks and says same, opposite or
-    none. It reads the most-backed issues of every section first, up to max_issues and max_usd.
+    none, and a stronger model must agree with every same or opposite before it counts. It reads the
+    most-backed issues of every section first, up to max_issues and max_usd.
     An issue it did not read keeps its nearest ask above the threshold, marked "unchecked"."""
     labels, ask_ids = asks["label"].tolist(), asks["ask_id"].tolist()
     ids: list[str | None] = [None] * len(iss)
@@ -553,11 +576,30 @@ def check_asks(
                 ok = m in ("same", "opposite") and isinstance(k, int) and 1 <= k <= len(keys[i][1])
                 cache[keys[i][0]] = [ask_ids[keys[i][1][k - 1]], m] if ok else [None, "none"]
         save()
+    label_of, said = dict(zip(ask_ids, labels, strict=True)), dict(zip(ask_ids, asks.get("quote", labels), strict=True))
+    open_ = list({keys[i][0]: i for i in keys if len(cache.get(keys[i][0], [])) == 2 and cache[keys[i][0]][0]}.values())
+    for s in range(0, len(open_) if ask else 0, batch):
+        if usd >= max_usd:
+            break
+        part = open_[s : s + batch]
+        pairs = [cache[keys[i][0]] for i in part]
+        try:
+            reply, cost = ask(confirm_prompt([(str(n), m, iss["label"].iloc[i], label_of[a], said[a] or "(no quote)")
+                                              for n, (i, (a, m)) in enumerate(zip(part, pairs, strict=True), 1)]), CONFIRM_MODEL)  # fmt: skip
+        except Exception as e:  # noqa: BLE001
+            print(f"ask confirmation failed for {len(part)} issues ({str(e)[:200]})", file=sys.stderr)
+            continue
+        usd += cost
+        for n, i in enumerate(part, 1):
+            v = reply.get("answers", {}).get(str(n))
+            if v in ("yes", "no"):
+                cache[keys[i][0]] = [*cache[keys[i][0]], "confirmed"] if v == "yes" else [None, "none"]
+        save()
     for i, (key, cands) in keys.items():
         if key in cache:
-            a, m = cache[key]
+            a, m, *confirmed = cache[key]
             if a:
-                ids[i], how[i] = a, m
+                ids[i], how[i] = a, m if confirmed else "unchecked"
                 best[i] = float(score[i][[ask_ids[int(x)] for x in idx[i]].index(a)])
         elif score[i][0] >= threshold:
             ids[i], how[i] = ask_ids[cands[0]], "unchecked"
@@ -573,7 +615,7 @@ def section_label(ref: str) -> tuple[str, str]:
 
 def build(
     docket: str, graph_dir: Path, data: Path, out: Path, cache_dir: Path, embed: Embed,
-    ask: Callable[[str], tuple[dict, float]] | None = None, max_usd: float = MAX_USD,
+    ask: Callable[..., tuple[dict, float]] | None = None, max_usd: float = MAX_USD,
     lucide: Path | None = None, max_issues: int = ASK_MAX_ISSUES,
 ) -> dict:  # fmt: skip
     derived = data / "derived"
@@ -604,6 +646,9 @@ def build(
     claims["side"] = claims["claim_id"].map(sides(claims, pairs))
 
     iss, ivecs = issue_table(issues, claims, cvecs)
+    row_of = {i: n for n, i in enumerate(iss["issue_id"])}
+    # how typical each claim is of its issue, so the page quotes the clearest ones
+    claims["fit"] = np.round((cvecs * ivecs[claims["issue_id"].map(row_of)]).sum(axis=1), 4)
     k = theme_count(len(iss))
     weights = iss["independent"].to_numpy(dtype=float)
     theme_of = kmeans(ivecs, weights, k)
@@ -673,7 +718,7 @@ def build(
     # write
     out.mkdir(parents=True, exist_ok=True)
     keep = ["claim_id", "letter_id", "passage_id", "campaign_id", "section_ref", "issue_id", "side", "quote",
-            "quote_verified", "stance", "ask", "evidence_type", "commenter_type", "org_key"]  # fmt: skip
+            "quote_verified", "stance", "ask", "evidence_type", "commenter_type", "org_key", "fit"]  # fmt: skip
     claims[keep].to_parquet(out / "claims.parquet", index=False)
     iss.to_parquet(out / "issues.parquet", index=False)
     np.save(out / "issue_vecs.npy", ivecs.astype(np.float16))
@@ -732,7 +777,7 @@ def main() -> None:
     graph = (a.graph or data / "derived" / "graph" / a.docket).expanduser()
     out = (a.out or data / "derived" / "analysis" / a.docket).expanduser()
     cache = (a.cache or out.parent / ".cache").expanduser()
-    ask = None if a.no_model else (lambda p: claude_json(p, a.model))
+    ask = None if a.no_model else (lambda p, model=a.model: claude_json(p, model))
     m = build(a.docket, graph, data, out, cache, fastembed_embedder(), ask, a.max_usd, max_issues=a.max_issues)
     print(json.dumps(m, indent=2))
 

@@ -34,6 +34,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 import analysis as A
+import analysis_api
 import config
 import db
 import hub
@@ -383,11 +384,13 @@ def _claims(docket: str, issue_id: str) -> list[dict]:
     b = A.load(docket)
     names = dict(zip(b.organizations["org_key"], b.organizations["name"], strict=True))
     size = b.letter_by_id["campaign_size"]
+    rows = b.claims.iloc[b.claims_by_issue.get(issue_id, [])]
+    fit = dict(zip(rows["claim_id"], rows["fit"], strict=True))
     out = []
     for c in A.claims_for_issue(docket, issue_id):
         org = names.get(c["org_key"])
         out.append({**{k: c[k] for k in ("claim_id", "letter_id", "campaign_id", "side", "ask", "quote", "evidence_type")},
-                    "checked": quote_check(docket, c["passage_id"], c["quote"]),
+                    "checked": quote_check(docket, c["passage_id"], c["quote"]), "fit": float(fit[c["claim_id"]]),
                     "copies": int(size[c["letter_id"]]) if c["campaign_id"] else 1, "type": c["commenter_type"],
                     "who": org or {"individual": "An individual", "unknown": "Anonymous"}.get(c["commenter_type"], A.TYPE_LABEL.get(c["commenter_type"], "")),
                     "unit": f"campaign:{c['campaign_id']}" if c["campaign_id"] else c["letter_id"]})  # fmt: skip
@@ -398,8 +401,8 @@ def representative(claims: list[dict], n: int = 6) -> list[dict]:
     """Up to `n` quotes that cover who raised the issue: both sides, one per letter or campaign, a new
     kind of commenter before a second of the same kind. Quotes that failed the check are never used."""
     pool = [c for c in claims if c["checked"] is not False]
-    # a campaign speaks for many, then claims that bring evidence, then quotes of a readable length
-    pool.sort(key=lambda c: (-c["copies"], not c["evidence_type"], abs(len(c["quote"]) - 220), c["claim_id"]))
+    # a campaign speaks for many; after that, the claims nearest the issue's centre
+    pool.sort(key=lambda c: (-c["copies"], -c["fit"], c["claim_id"]))
     picked, units, kinds = [], set(), Counter()
     while len(picked) < n:
         left = [c for c in pool if c["unit"] not in units]
@@ -425,17 +428,9 @@ def _offers(claims: list[dict]) -> list[dict]:
     return out
 
 
-def _moves(team: dict, docket: str) -> dict:
-    """Letters the team placed by hand (the analysis pages' coverage meter)."""
-    try:
-        import analysis_api
-    except ImportError:
-        return {}
-    return analysis_api.placements(team["id"], docket)
-
-
 def _letters(docket: str, issue_id: str, moves: dict) -> dict:
-    """Every comment ID that raises the issue. A campaign is one row that carries all its copies."""
+    """Every comment ID that raises the issue, with the letters the team placed by hand (`moves`). A
+    campaign is one row that carries all its copies."""
     b, r = A.load(docket), A.letters_for_issue(docket, issue_id, moves)
     copies = b.letters.dropna(subset=["campaign_id"]).groupby("campaign_id")["letter_id"].agg(sorted).to_dict()
     for x in r["items"]:
@@ -549,7 +544,7 @@ def issue(key: str, issue_id: str, request: Request) -> dict:
                                     "n_letters_incl_copies", "by_type", "stances")},
         "work": work.of(iid, x["section_ref"]),
         "quotes": representative(claims), "claims": len(claims), "quotes_failed": sum(c["checked"] is False for c in claims),
-        "letters": _letters(docket, iid, _moves(team, docket)), "offers": _offers(claims),
+        "letters": _letters(docket, iid, analysis_api.placements(team["id"], docket)), "offers": _offers(claims),
         # this rule's own response document, when there is one: a similar past ask, not the answer to this issue
         "similar_ask": ask and {**ask, "href": f"/ask/{_rule(docket)['key']}-{ask['ask_id'].removeprefix('ask:').replace(':', '-')}"},
         "precedent": precedent(docket, iid), **_responses(team, docket, iid),

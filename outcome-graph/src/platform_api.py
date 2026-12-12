@@ -238,7 +238,7 @@ def catalog(u: dict | None = None) -> list[dict]:
                      "proposed_on": d["proposed_on"], "final_on": d["final_on"], "comments_close": d["comments_close"],
                      "fr_url": d["fr_url"], "fr_cite": d["fr_cite"], "abstract": d["abstract"], "asks": m.get("asks"),
                      "changed": _changed(docket), "comments": m.get("comments"), "verdicts": m.get("verdicts"),
-                     "has": {"outcomes": True, "changes": m.get("short") in changes,
+                     "has": {"raised": _has(docket, "analysis", "manifest.json"), "outcomes": True, "changes": m.get("short") in changes,
                              "sections": _has(docket, "passages", "links.parquet"),
                              "campaigns": _has(docket, "campaigns", "campaigns.parquet")}})  # fmt: skip
     if db.enabled():
