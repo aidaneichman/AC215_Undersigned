@@ -12,6 +12,15 @@
   "held_out_two_or_more": 98,
   "held_out_one": 308
  },
+ "frozen_set_labels": {
+  "rows": 5265,
+  "rows_with_several_citations": 963,
+  "rows_naming_several_sections": 116,
+  "label_is_first_named": 48,
+  "label_is_last_named": 66,
+  "label_is_middle_named": 2,
+  "passages_entered_once_per_section": 4
+ },
  "frozen_check": {
   "n": 80,
   "linker_top1": 0.525,
