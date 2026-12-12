@@ -5,18 +5,21 @@ does not agree ..." or "... The EPA has adopted Y in the final rule." One model 
 that text into rows. Every row carries a quote from EPA's own text, and code checks the quote word for
 word against the summary, so a verdict can always be traced to the sentence it came from.
 
-Calls go through `claude -p` (the laptop's Claude Code login, as argument-graph's CliBackend does).
-Results are cached per topic in raw/<code>.json, so a rerun only calls the model for missing topics.
+Calls go through `claude -p` (--backend cli, the laptop's Claude Code login) or Gemini on Vertex AI
+(--backend vertex, with a JSON schema for the reply); see model_calls.py. Results are cached per
+topic in raw/<code>.json, so a rerun only calls the model for missing topics. DATA_DIR sets the data
+root (default: the repository's data/).
 
     uv run python src/extract.py --docket EPA-HQ-OW-2022-0801 --budget 25
+    uv run python src/extract.py --docket EPA-HQ-OW-2022-0801 --backend vertex --budget 5
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
-import subprocess
 import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -24,7 +27,10 @@ from pathlib import Path
 
 import pandas as pd
 
+import model_calls
+
 ROOT = Path(__file__).resolve().parents[2]
+DATA = Path(os.environ.get("DATA_DIR") or ROOT / "data")
 VERDICTS = ("adopted", "partly_adopted", "declined", "clarified", "already_required")
 
 SYSTEM = """You read one topic of an agency's response-to-comments document and record, as data, \
@@ -64,19 +70,28 @@ def quote_ok(quote: str, text: str) -> bool:
     return len(q) > 15 and q in norm(text)
 
 
-def call(prompt: str, model: str, workdir: Path) -> tuple[str, float]:
-    cmd = [
-        "claude", "-p", "--model", model, "--output-format", "json",
-        "--system-prompt", SYSTEM, "--tools", "", "--setting-sources", "",
-        "--strict-mcp-config", "--no-session-persistence",
-    ]  # fmt: skip
-    r = subprocess.run(
-        cmd, input=prompt, capture_output=True, text=True, cwd=workdir, timeout=900, check=False
-    )
-    out = json.loads(r.stdout)
-    if out.get("is_error"):
-        raise RuntimeError(str(out)[:500])
-    return out["result"], float(out.get("total_cost_usd") or 0)
+# The reply shape SYSTEM asks for, as a JSON schema for the vertex backend.
+SCHEMA = {
+    "type": "object",
+    "properties": {"asks": {"type": "array", "items": {
+        "type": "object",
+        "properties": {
+            "ask": {"type": "string"},
+            "who": {"type": ["string", "null"]},
+            "verdict": {"type": "string", "enum": list(VERDICTS)},
+            "quote": {"type": "string"},
+            "final_rule_change": {"type": ["string", "null"]},
+            "sections": {"type": "array", "items": {"type": "string"}},
+        },
+        "required": ["ask", "who", "verdict", "quote", "final_rule_change", "sections"],
+    }}},
+    "required": ["asks"],
+}  # fmt: skip
+
+
+def call(prompt: str, model: str, workdir: Path, backend: str = "cli") -> model_calls.Reply:
+    return model_calls.call(SYSTEM, prompt, backend=backend, model=model, schema=SCHEMA,
+                            workdir=workdir)  # fmt: skip
 
 
 def parse(text: str) -> list[dict]:
@@ -96,7 +111,7 @@ def agency_part(text: str) -> str:
     return " ".join(chunk.split("COMMENTS (EPA's summary):")[0] for chunk in text.split(AGENCY_MARK)[1:])
 
 
-def one_topic(row: dict, model: str, workdir: Path) -> dict:
+def one_topic(row: dict, model: str, workdir: Path, backend: str = "cli") -> dict:
     note = ""
     if AGENCY_MARK in row["summary_response"]:
         note = ("\nThe text has EPA's summary of the comments, then parts marked AGENCY RESPONSE. "
@@ -107,37 +122,46 @@ def one_topic(row: dict, model: str, workdir: Path) -> dict:
         f"{row['summary_response']}"
     )
     check = agency_part(row["summary_response"])
-    text, usd = call(prompt, model, workdir)
-    asks = parse(text)
+    first = call(prompt, model, workdir, backend)
+    replies = [first]
+    asks = parse(first.text)
     bad = [a for a in asks if not quote_ok(a.get("quote", ""), check)]
     if bad:  # one retry, naming the quotes that were not exact
         fix = "\n".join(f"- {a.get('quote', '')}" for a in bad)
-        text2, usd2 = call(
+        second = call(
             prompt + "\n\nYour previous answer had quotes that are not exact copies of the "
-            f"agency text:\n{fix}\nAnswer again with exact quotes.\n\nPrevious answer:\n{text}",
+            f"agency text:\n{fix}\nAnswer again with exact quotes.\n\nPrevious answer:\n"
+            f"{first.text}",
             model,
             workdir,
+            backend,
         )
-        usd += usd2
-        asks = parse(text2)
+        replies.append(second)
+        asks = parse(second.text)
     for a in asks:
         a["quote_verified"] = quote_ok(a.get("quote", ""), check)
         if a.get("verdict") not in VERDICTS:
             a["verdict"] = "clarified"
-    return {"code": row["code"], "title": row["title"], "asks": asks, "usd": usd, "model": model}
+    return {"code": row["code"], "title": row["title"], "asks": asks, "model": model,
+            "backend": backend, "usd": sum(r.usd for r in replies), "calls": len(replies),
+            "tokens_in": sum(r.tokens_in for r in replies),
+            "tokens_out": sum(r.tokens_out for r in replies)}  # fmt: skip
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--docket", default="EPA-HQ-OW-2022-0801")
-    ap.add_argument("--model", default="opus")
+    ap.add_argument("--backend", choices=model_calls.BACKENDS,
+                    default=os.environ.get("BATCH_BACKEND", "cli"))  # fmt: skip
+    ap.add_argument("--model", help="default: opus for cli, gemini-3.8-flash for vertex")
     ap.add_argument("--budget", type=float, default=25.0, help="stop starting new calls past this")
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--only", nargs="*", help="topic codes to run (default all)")
     args = ap.parse_args()
+    args.model = args.model or model_calls.DEFAULT_MODEL[args.backend]
 
-    codes = pd.read_parquet(ROOT / f"data/derived/responses/{args.docket}/codes.parquet")
-    entries = pd.read_parquet(ROOT / f"data/derived/responses/{args.docket}/entries.parquet")
+    codes = pd.read_parquet(DATA / f"derived/responses/{args.docket}/codes.parquet")
+    entries = pd.read_parquet(DATA / f"derived/responses/{args.docket}/entries.parquet")
     # A topic with no summary (PFAS's section-by-section topics) is read from EPA's individual
     # replies in it, each distinct reply once, capped so one topic stays one call.
     for i, r in codes.iterrows():
@@ -146,7 +170,7 @@ def main() -> None:
             if replies:
                 codes.at[i, "summary_response"] = "EPA's replies to individual comments:\n\n" + "\n\n".join(replies)[:40000]
     codes = codes[codes["summary_response"].fillna("").str.len() >= 300]
-    out_dir = ROOT / f"data/derived/outcomes/{args.docket}"
+    out_dir = DATA / f"derived/outcomes/{args.docket}"
     raw = out_dir / "raw"
     raw.mkdir(parents=True, exist_ok=True)
     workdir = Path(tempfile.mkdtemp(prefix="outcome-graph-"))
@@ -160,7 +184,7 @@ def main() -> None:
         futs = {}
         it = iter(todo)
         for r in it:
-            futs[pool.submit(one_topic, r, args.model, workdir)] = r
+            futs[pool.submit(one_topic, r, args.model, workdir, args.backend)] = r
             if len(futs) >= args.workers:
                 break
         while futs:
@@ -181,7 +205,7 @@ def main() -> None:
                 if spent < args.budget:
                     nxt = next(it, None)
                     if nxt:
-                        futs[pool.submit(one_topic, nxt, args.model, workdir)] = nxt
+                        futs[pool.submit(one_topic, nxt, args.model, workdir, args.backend)] = nxt
                 break
     print(f"done, ${spent:.2f}", flush=True)
 
