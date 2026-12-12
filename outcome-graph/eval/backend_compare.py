@@ -69,21 +69,26 @@ def compare_extract(reference: list[dict], other: list[dict], vectors=embed) -> 
                 confusion[f"{v} -> {w}"] += 1
     n_old = sum(len(o) for o, _ in topics)
     n_new = sum(len(g) for _, g in topics)
+    most = sum(min(len(o), len(g)) for o, g in topics)  # pairs there could be at any MATCH
     exact = sum(bool(a["quote_verified"]) for _, g in topics for a in g)
     return {"topics": len(topics), "topics_missing": len(reference) - len(topics),
             "reference_asks": n_old, "new_asks": n_new, "matched": matched,
-            "reference_asks_matched": share(matched, n_old), "new_asks_matched": share(matched, n_new),
+            "reference_asks_matched": share(matched, n_old), "most_that_could_match": share(most, n_old), "new_asks_matched": share(matched, n_new),
             "verdict_agreement": share(same, matched), "moved_or_not_agreement": share(moved, matched),
             "quotes_verified": share(exact, n_new), "verdict_changes": dict(confusion.most_common(8))}  # fmt: skip
 
 
-def compare_assign(reference: list[dict], other: list[dict]) -> dict:
+def compare_assign(reference: list[dict], other: list[dict], topics: set[str] | None = None) -> dict:
+    """topics: score only these topics' batches (a sample). Unanswered excerpts in them count as misses."""
+    if topics:
+        keep = lambda docs: [d for d in docs if d["key"].rsplit("_", 1)[0] in topics]
+        reference, other = keep(reference), keep(other)
     rows = lambda docs: {r["entry_id"]: (r["ask"], r["side"]) for d in docs for r in d["rows"]}
     old, new = rows(reference), rows(other)
     both = [e for e in old if e in new]
     same = [e for e in both if old[e][0] == new[e][0]]
     tied = [e for e in same if old[e][0]]
-    return {"excerpts": len(old), "answered": len(both), "same_ask": share(len(same), len(old)),
+    return {"batches": len(reference), "excerpts": len(old), "answered": len(both), "same_ask": share(len(same), len(old)),
             "same_ask_and_tied": len(tied),
             "same_side": share(sum(old[e][1] == new[e][1] for e in tied), len(tied)),
             "tied_reference": share(sum(bool(old[e][0]) for e in both), len(both)),
@@ -98,11 +103,12 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     for name in ("reference", "extract", "assign"):
         ap.add_argument(f"--{name}", type=Path, required=True)
+    ap.add_argument("--assign-topics", nargs="*", default=[], help="score assign on these topics only")
     a = ap.parse_args()
     old_raw, old_assign = load(a.reference / "raw"), load(a.reference / "assign")
     new_raw, new_assign = load(a.extract / "raw"), load(a.assign / "assign")
     print(json.dumps({
-        "extract": compare_extract(old_raw, new_raw), "assign": compare_assign(old_assign, new_assign),
+        "extract": compare_extract(old_raw, new_raw), "assign": compare_assign(old_assign, new_assign, set(a.assign_topics)),
         "usd": {"reference_extract": usd(old_raw), "reference_assign": usd(old_assign),
                 "new_extract": usd(new_raw), "new_assign": usd(new_assign)}}, indent=1))  # fmt: skip
 

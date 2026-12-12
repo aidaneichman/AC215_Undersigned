@@ -121,6 +121,9 @@ def test_compare_matches_asks_one_to_one_and_scores_sides():
     a = bc.compare_assign([{"rows": [row("1", "x", "for"), row("2", None, None), row("3", "x", "for"), row("4", "y", "for")]}],
                           [{"rows": [row("1", "x", "against"), row("2", None, None), row("3", "x", "for")]}])  # fmt: skip
     assert (a["same_ask"], a["same_side"], a["answered"]) == (0.75, 0.5, 3)
+    old = [{"key": "1.1_000", "rows": [row("1", "x", "for")]}, {"key": "2_000", "rows": [row("2", "y", "for")]}]
+    sampled = bc.compare_assign(old, old[1:], {"2"})
+    assert (sampled["batches"], sampled["excerpts"], sampled["same_ask"]) == (1, 1, 1.0)
 
 
 # ------------------------------------------------------------------ the bucket

@@ -478,8 +478,10 @@ def main() -> None:
     # ---- layout: the rule at the core, EPA's topics on a ring, commenters in an outer halo
     rings = layout(nodes, edges)
 
+    models = sorted({json.loads(p.read_text()).get("model") or "opus"
+                     for step in ("raw", "assign") for p in (O / step).glob("*.json")})  # fmt: skip
     stats = {
-        "docket": args.docket, "rings": rings,
+        "docket": args.docket, "models": models, "rings": rings,
         "meta": {k: meta.get(k) for k in ("title", "short", "proposed", "final")},
         "topics": len(codes), "asks": len(asks), "comments": len(entries),
         "orgs": len(set(org_counts.index) - NOT_NAMED), "sections": sum(n["kind"] == "section" for n in nodes.values()),
