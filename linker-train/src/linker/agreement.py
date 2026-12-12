@@ -11,6 +11,7 @@ from __future__ import annotations
 import html
 import json
 import random
+import re
 from pathlib import Path
 
 import numpy as np
@@ -19,6 +20,7 @@ from linker import data as D
 from linker import multilabel as M
 
 # two or more sections cited, one section cited, none cited
+CONTACT = re.compile(r"\S+@\S+\.\w+|\(?\b\d{3}[).\s-]{1,2}\d{3}[\s.-]\d{4}\b")
 STRATA = {"two_or_more": 25, "one": 20, "none": 15}
 MAX_PER_LETTER, MIN_WORDS, SEED = 4, 40, 2026
 
@@ -78,10 +80,11 @@ def section_cards(linking: D.LinkingSet, docket: str, words: int = 120) -> list[
 
 
 def write_page(template: Path, out: Path, sample_id: str, passages: list, sections: list[dict]) -> None:
+    read = lambda t: CONTACT.sub("[contact]", html.unescape(t))  # noqa: E731
     payload = {
         "sample": sample_id,
         "sections": sections,
-        "passages": [{"id": g.passage_id, "text": html.unescape(g.text)} for g in passages],
+        "passages": [{"id": g.passage_id, "text": read(g.text)} for g in passages],
     }
     blob = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
     out.write_text(template.read_text().replace("/*DATA*/null", blob, 1))

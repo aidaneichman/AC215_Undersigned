@@ -25,10 +25,15 @@ uv run python src/main.py train --mode lodo --out out/lodo            # one mode
 uv run python src/main.py report --runs out/in out/in-pre out/in-pre+ctx --out out/report
 uv run python src/main.py export --run out/in-pre --out out/in-pre/onnx
 uv run python src/main.py promote --run out/in-pre --serve ../data/models/linker
+uv run python src/main.py multilabel --passages ../data/derived/passages/EPA-HQ-OW-2022-0801   # several sections per passage
 ```
 
 `promote` writes `promotion.json` in the run either way, and exports to `--serve` only if the run
 beats hybrid search and is no worse than the model already in `--serve`.
+
+`multilabel` scores the read-out that returns several sections per passage
+([results](../docs/evidence/linker-train/multi-label/README.md)). `agreement-sample` and `agreement-score` are the
+kit for two people to label the same passages ([what they do](agreement/README.md)).
 
 ## Vertex AI (`vertex/`)
 
@@ -47,4 +52,4 @@ workspace. Its run records live in the Autolab project, not here.
 
 ## Tests
 
-`uv run pytest` (5 tests, offline) and `uv run ruff check .`.
+`uv run pytest` (offline) and `uv run ruff check .`.

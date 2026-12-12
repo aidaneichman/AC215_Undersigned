@@ -492,6 +492,38 @@ def agreement_with_frozen(z, linking: D.LinkingSet, docket: str) -> dict:
     return out
 
 
+def label_entry(linking: D.LinkingSet) -> dict:
+    """How the frozen set holds passages that cite several sections."""
+    out: Counter = Counter()
+    sections: dict[str, set[str]] = {}
+    labels: dict[str, set[str]] = {}
+    for x in linking.train + linking.test:
+        d = x["docket"]
+        if d not in sections:
+            raw = json.loads((linking.root / "rules" / f"{d}.json").read_text())
+            sections[d] = {s["section"] for s in raw["sections"]}
+        labels.setdefault(x["qid"], set()).add(x["section"])
+        out["rows"] += 1
+        out["rows_with_several_citations"] += x.get("n_cites", 1) > 1
+        found = re.findall(r"(?<![\d.])(\d+\.\d+)(?!\d)", x.get("raw", ""))
+        named = list(dict.fromkeys(f for f in found if f in sections[d]))
+        if len(named) > 1:
+            out["rows_naming_several_sections"] += 1
+            at = named.index(x["section"]) if x["section"] in named else None
+            where = (
+                "absent"
+                if at is None
+                else "first"
+                if at == 0
+                else "last"
+                if at == len(named) - 1
+                else "middle"
+            )
+            out[f"label_is_{where}_named"] += 1
+    out["passages_entered_once_per_section"] = sum(len(v) > 1 for v in labels.values())
+    return dict(out)
+
+
 def report(passages_dir: Path, linking: D.LinkingSet, docket: str, scores: Path, out: Path) -> dict:
     z = np.load(scores)
     sections = z["sections"].tolist()
@@ -530,6 +562,7 @@ def report(passages_dir: Path, linking: D.LinkingSet, docket: str, scores: Path,
             "held_out_two_or_more": len(multi),
             "held_out_one": len(single),
         },
+        "frozen_set_labels": label_entry(linking),
         "frozen_check": agreement_with_frozen(z, linking, docket),
         "two_or_more": main,
         "margin_two_or_more": tuned_on_multi,
