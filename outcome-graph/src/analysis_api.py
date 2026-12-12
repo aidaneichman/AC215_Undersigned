@@ -149,8 +149,6 @@ def get_item(key: str, kind: str, item_id: str, request: Request, cap: int = 10)
     if kind == "section":
         item_id = _section_ref(docket, item_id)
     g = _or_404(analysis.item_neighbourhood, docket, kind, item_id, cap)
-    if g["more"]:
-        g["more"]["items"] = g["more"]["items"][:200]
     return {"graph": g, "issue": analysis.issue(docket, item_id) if kind == "issue" else None}
 
 

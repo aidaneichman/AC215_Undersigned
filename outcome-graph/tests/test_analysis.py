@@ -130,12 +130,28 @@ def test_asks_are_matched_by_meaning_not_wording():
     asks = pd.DataFrame({"ask_id": ["p", "q"], "label": ["a b c d", "x y z"]})
     idx, score = ab.nearest_asks(fakegraph.embed(iss["label"].tolist()), fakegraph.embed(asks["label"].tolist()))
     cache: dict = {}
-    reply = lambda p: ({"answers": {"1": [1, "opposite"], "2": [0, "none"]}}, 0.2)
-    ids, how, _, usd = ab.check_asks(iss, asks, idx, score, cache, reply, 1.0, max_issues=2)
+
+    def model(prompt, model="sonnet"):
+        if model == ab.CONFIRM_MODEL:
+            assert "PAIR 1 (opposite)" in prompt
+            return {"answers": {"1": "yes"}}, 0.3
+        return {"answers": {"1": [1, "opposite"], "2": [0, "none"]}}, 0.2
+
+    ids, how, _, usd = ab.check_asks(iss, asks, idx, score, cache, model, 1.0, max_issues=2)
     # the first is the reverse request, the second is dropped, the third was never read
-    assert (ids, how, usd) == (["p", None, "q"], ["opposite", None, "unchecked"], 0.2)
+    assert (ids, how, usd) == (["p", None, "q"], ["opposite", None, "unchecked"], 0.5)
     again = ab.check_asks(iss, asks, idx, score, cache, None, 1.0, max_issues=2)
     assert again[0] == ids and again[3] == 0.0
+
+
+@pytest.mark.parametrize(("second", "want"), [("no", (None, None)), ("?", ("p", "unchecked"))])
+def test_a_match_counts_only_when_the_second_model_agrees(second, want):
+    iss = pd.DataFrame({"label": ["a b c"], "section_ref": ["s"], "independent": [3]})
+    asks = pd.DataFrame({"ask_id": ["p"], "label": ["a b c d"], "quote": [None]})
+    idx, score = ab.nearest_asks(fakegraph.embed(["a b c"]), fakegraph.embed(["a b c d"]))
+    model = lambda p, model="sonnet": ({"answers": {"1": second if model == ab.CONFIRM_MODEL else [1, "same"]}}, 0.1)
+    ids, how, _, _ = ab.check_asks(iss, asks, idx, score, {}, model, 1.0)
+    assert (ids[0], how[0]) == want
 
 
 def test_the_spend_cap_stops_the_ask_checks():
@@ -143,7 +159,7 @@ def test_the_spend_cap_stops_the_ask_checks():
     asks = pd.DataFrame({"ask_id": ["p"], "label": ["a b c"]})
     idx, score = ab.nearest_asks(fakegraph.embed(["a b", "a c"]), fakegraph.embed(["a b c"]))
     calls = []
-    ab.check_asks(iss, asks, idx, score, {}, lambda p: (calls.append(1), ({"answers": {}}, 5.0))[1], 1.0, batch=1)
+    ab.check_asks(iss, asks, idx, score, {}, lambda *a: (calls.append(1), ({"answers": {}}, 5.0))[1], 1.0, batch=1)
     assert len(calls) == 1
 
 

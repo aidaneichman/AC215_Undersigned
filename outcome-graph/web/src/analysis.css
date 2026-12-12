@@ -76,7 +76,7 @@ a.an-node:hover, button.an-node:hover { border-color: var(--sf-em); }
 .an-node.issue .c b { display: block; color: var(--sf-ink); font-size: 14px; font-variant-numeric: tabular-nums; }
 .an-node.center { height: auto; min-height: 76px; padding: 12px 14px; border: 2px solid var(--sf-em); text-align: center; font-size: 13.5px; font-weight: 650; z-index: 2; }
 .an-node.center .l { -webkit-line-clamp: 5; }
-.an-node.more { border-style: dashed; color: var(--sf-ink2); cursor: pointer; font-family: inherit; text-align: left; background: var(--sf-bg2); }
+.an-node.rest { border-style: dashed; color: var(--sf-ink2); cursor: pointer; font-family: inherit; text-align: left; background: var(--sf-bg2); }
 
 .an-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; align-items: start; margin-top: 20px; }
 .an-cols h2 { margin: 0 0 10px; }
@@ -87,6 +87,8 @@ a.an-node:hover, button.an-node:hover { border-color: var(--sf-em); }
 .an-quote a, .an-letters a { color: var(--sf-em); text-decoration: none; }
 .an-ans { font-weight: 650; }
 .an-ans::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; background: var(--c); }
+/* EPA's own sentence, quoted */
+.an-said { margin: 8px 0 0; padding-left: 10px; border-left: 2px solid var(--sf-line2); color: var(--sf-ink2); font-size: 12.5px; }
 .an-side { display: flex; flex-direction: column; gap: 14px; }
 .an-side .sf-card p { margin: 6px 0 0; color: var(--sf-ink2); font-size: 13px; }
 .an-letters { font-size: 12.5px; max-height: 300px; overflow: auto; }
@@ -144,3 +146,4 @@ a.an-node:hover, button.an-node:hover { border-color: var(--sf-em); }
   .an-cap { margin: 12px 0 6px 18px; }
   button.an-node { width: calc(100% - 18px) !important; }
 }
+html:has(.an-head), body:has(.an-head) { overflow-x: clip; }  /* the rosette behind the header runs past the window */

@@ -20,7 +20,9 @@ function sub(n) {
   if (n.kind === "section") return esc(n.title || "Rule section");
   if (n.kind === "ask") return `${VERDICT[n.verdict] || esc(n.verdict || "")} ${n.match === "same" ? "by EPA" : n.match === "opposite" ? "by EPA, opposite request" : "by EPA, match not checked"}`;
   if (n.kind === "campaign") return `${n.side === "against" ? `<span class="ag">Against</span>, ` : ""}counted once`;
-  if (n.kind === "type" || n.kind === "organization") return n.side ? (n.side === "against" ? `<span class="ag">Argues against</span>` : "Backs this") : n.kind === "type" ? backers(n.weight) : `${fmt(n.weight)} of these issues`;
+  const against = n.side === "against" ? `<span class="ag">Against</span>, ` : "";
+  if (n.kind === "type") return n.side === "against" ? `<span class="ag">${fmt(n.weight)} against</span>` : backers(n.weight);
+  if (n.kind === "organization") return n.side ? against + esc(n.type_label || "") : `${fmt(n.weight)} of these issues`;
   return "";
 }
 
@@ -73,8 +75,8 @@ export function drawGraph(el, key, g, { onMore } = {}) {
     <div class="an-node center" style="left:${cx}px;top:${cy}px;--w:${wC}px"><span class="l">${esc(g.center.label)}</span>${g.center.title ? `<span class="c" style="white-space:normal">${esc(g.center.title)}</span>` : ""}</div>
     ${left.length ? `<div class="an-cap" style="left:18px">${SIDES[g.center.kind][0]}</div>` : ""}${left.map((n, i) => card(key, n, ...L[i])).join("")}
     <div class="an-cap" style="right:18px;width:${wR}px">${SIDES[g.center.kind][1]}</div>${right.map((n, i) => card(key, n, ...R[i])).join("")}
-    ${g.more ? `<button type="button" class="an-node more" style="left:${R.at(-1)[0]}px;top:${R.at(-1)[1]}px;--w:${R.at(-1)[2]}px">+${fmt(g.more.n)} more</button>` : ""}`;
-  el.querySelector(".more")?.addEventListener("click", () => onMore?.());
+    ${g.more ? `<button type="button" class="an-node rest" style="left:${R.at(-1)[0]}px;top:${R.at(-1)[1]}px;--w:${R.at(-1)[2]}px">+${fmt(g.more.n)} more</button>` : ""}`;
+  el.querySelector(".rest")?.addEventListener("click", () => onMore?.());
 
   // pointing at a group shows which of the issues it is behind, and the other way round
   const near = {};

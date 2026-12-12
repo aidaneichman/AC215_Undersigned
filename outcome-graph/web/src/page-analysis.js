@@ -136,7 +136,7 @@ async function issueBody(el, x) {
       <div class="an-list">${x.quotes.map((q) => `<blockquote class="an-quote"><p>${esc(q.quote)}</p><footer>${esc(q.org || { individual: "An individual", unknown: "Anonymous" }[q.commenter_type] || q.commenter_type)}${q.side === "against" ? ", arguing against" : ""} · <a href="${regs(q.letter_id)}" target="_blank" rel="noopener">${esc(q.letter_id)}</a></footer></blockquote>`).join("")}</div></section>
     <aside class="an-side"><div class="sf-card sf-pad"><h2 class="sf-h2">Backing</h2><p>${backers(x.backers)}, ${fmt(x.opponents)} against. ${plural(x.n_letters_incl_copies, "letter")} counting every campaign copy.</p>
         ${x.theme ? `<p>Theme: <a href="${esc(itemHref(KEY, "theme", x.theme.theme_id))}" style="color:var(--sf-em)">${esc(x.theme.name)}</a></p>` : ""}</div>
-      <div class="sf-card sf-pad"><h2 class="sf-h2">EPA's answer on this rule</h2>${x.ask ? `<p>${verdict(x.ask)}</p><p><a href="/ask/${esc(O.rule.key)}-${esc(x.ask.ask_id.replace(/^ask:/, "").replace(":", "-"))}" style="color:inherit">${esc(x.ask.label)}</a></p><p class="sf-muted">${ANSWER[x.ask.match]}</p>` : "<p>No EPA ask is close enough to this issue to show.</p>"}</div>
+      <div class="sf-card sf-pad"><h2 class="sf-h2">EPA's answer on this rule</h2>${x.ask ? `<p>${verdict(x.ask)}</p><p><a href="/ask/${esc(O.rule.key)}-${esc(x.ask.ask_id.replace(/^ask:/, "").replace(":", "-"))}" style="color:inherit">${esc(x.ask.label)}</a></p>${x.ask.quote ? `<blockquote class="an-said">${esc(x.ask.quote)}</blockquote>` : ""}<p class="sf-muted">${ANSWER[x.ask.match]}</p>` : "<p>No EPA ask is close enough to this issue to show.</p>"}</div>
       <div class="sf-card sf-pad"><h2 class="sf-h2" id="lh">Letters</h2><div class="an-letters" id="letters"></div></div></aside></div>`;
   const r = await api(`${API}/issue-letters/${encodeURIComponent(x.issue_id)}`);
   if (r._err) return;
@@ -189,7 +189,7 @@ function fail(r) {
 async function start() {
   O = await api(API);
   if (O._err) return fail(O);
-  beat({ what: "Comment analysis", rule: O.rule.key });
+  beat({ page: "analysis", label: "Comment analysis", detail: O.rule.key, docket: O.rule.key });
   if (KIND_) return item();
   if (qs().get("view") === "unplaced") return unplaced();
   landing();

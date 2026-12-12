@@ -116,7 +116,7 @@ def test_moves_are_added_to_postgres_never_updated(client, signed_in, monkeypatc
     import teams
 
     monkeypatch.setattr(teams, "_team_of", lambda uid: {"id": "t1", "name": "Water", "role": "owner"})
-    monkeypatch.setattr(db, "rules", lambda: [])
+    monkeypatch.setattr(db, "rules", list)
     r = client.post(A + "/moves", json={"letter_id": "L8", "issue_id": "I6"}, headers=AUTH)
     assert r.status_code == 200
     mine = [s for s in signed_in.sql if "analysis_moves" in s]

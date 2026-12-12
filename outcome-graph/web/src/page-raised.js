@@ -17,7 +17,7 @@ function answer(i) {
   const a = i.answer;
   if (!a) return `<span class="sf-muted">Not matched to an answer in EPA's response document</span>`;
   return `<span class="an-ans" style="--c:${VERDICT[a.verdict]?.c || "var(--sf-ink3)"}">${esc(VERDICT[a.verdict]?.l || a.verdict)}</span>${a.match === "opposite" ? " <span class=\"sf-muted\">the opposite request</span>" : ""}
-    <div class="s">EPA on: <a href="${esc(askHref(a.ask_id))}">${esc(a.label)}</a></div>`;
+    <div class="s">EPA on: <a href="${esc(askHref(a.ask_id))}">${esc(a.label)}</a></div>${a.quote ? `<blockquote class="an-said">${esc(a.quote)}</blockquote>` : ""}`;
 }
 
 async function show(f) {
