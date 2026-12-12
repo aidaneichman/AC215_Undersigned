@@ -17,6 +17,7 @@ lists, so the pages, the response workspace and the Copilot can share it:
     item_neighbourhood(docket, kind, id, cap)   the capped radial graph around any item
     coverage(docket, moves)           letters placed in an issue, in "no specific issue", unread
     unplaced_letters(docket, moves)   the letters the meter counts, for staff to place by hand
+    resolve_issue(docket, id)         the current id for an issue id saved before a rebuild
     letter(docket, letter_id)         one letter's claims and issues
     public_view(docket)               H3: what was raised and how the agency answered, no staff data
 
@@ -39,7 +40,6 @@ import pandas as pd
 
 import config
 from build import stakeholder
-from store import org_key
 
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA_VERSION = 1
@@ -53,7 +53,7 @@ TYPES = [
     ("individual", "Individuals"), ("unknown", "Anonymous"),
 ]  # fmt: skip
 TYPE_LABEL = dict(TYPES)
-TRIBE = re.compile(r"\btrib(e|es|al)\b|\bnation\b|\bpueblo\b|\brancheria\b|\bband of\b|indian community", re.I)
+TRIBE = re.compile(r"\btrib(e|es|al)\b|\bnation\b|\bpueblo\b|\brancheria\b|\bband of\b|indian community", re.IGNORECASE)
 NO_ISSUE = "none"  # the "no specific issue" group
 KINDS = ("section", "theme", "organization", "type", "issue")
 
@@ -63,17 +63,44 @@ def organization_from_title(title: str) -> str:
     """Regulations.gov titles a comment "Comment submitted by X" or "Mass Comment Campaign sponsored
     by X". Returns X, or "" for anonymous comments and campaigns with no named sponsor."""
     t = (title or "").strip()
-    if re.match(r"anonymous", t, re.I) or re.search(r"sponsoring organization unknown", t, re.I):
+    if re.match(r"anonymous", t, re.IGNORECASE) or re.search(r"sponsoring organization unknown", t, re.IGNORECASE):
         return ""
-    t = re.sub(r"^(comment submitted (by|bt)|mass comment campaign sponsored by)\s*", "", t, flags=re.I)
+    if re.search(r"public hearing", t, re.IGNORECASE):
+        return "Public hearing transcript"
+    t = re.sub(r"\s*\((e-?mail|web|paper)\)$", "", t, flags=re.IGNORECASE)
+    t = re.sub(r"^(comment submitted (by|bt)|mass comment campaign sponsored by)\s*", "", t, flags=re.IGNORECASE)
     return t.strip()
 
 
+# The classifier reads two to four capitalized words as a person and everything else unmatched as
+# "other". These two checks fix the cases it gets wrong in letter titles, where names are typed by the
+# sender: a person in lower case, a couple, or a name with a degree must never be listed as an
+# organization, and a few organizations look like names.
+ORG_LIKE_NAME = [
+    (re.compile(r"\bwater board\b", re.IGNORECASE), "utility"),
+    (re.compile(r"^AFT\b"), "labor"),
+    (re.compile(r"\b(board|commons|center|committee|club|ministr(y|ies)|project|network)\b|^children's\b", re.IGNORECASE), "other"),
+]  # fmt: skip
+PERSON = re.compile(
+    r"surname|illegible|,?\s(md|m\.d\.|phd|ph\.d\.|rn|esq|jr|sr)\b\.?|^[a-z'\-]+ (and|&) [a-z'\-]+ [a-z'\-]+$", re.IGNORECASE)
+ORG_WORD = re.compile(r"\b(of|the|for|on|to|in)\b|\d", re.IGNORECASE)
+
+
 def commenter_type(org: str) -> str:
-    """Oversight's classifier (build.stakeholder), with tribes checked first."""
+    """Oversight's classifier (build.stakeholder), with tribes checked first and people told apart
+    from organizations in names the sender typed."""
     if org and TRIBE.search(org):
         return "tribe"
-    return stakeholder(org)
+    kind = stakeholder(org)
+    if kind == "individual":
+        return next((k for rx, k in ORG_LIKE_NAME if rx.search(org)), kind)
+    if kind == "other":
+        words = org.split()
+        if PERSON.search(org) or (
+            2 <= len(words) <= 4 and not ORG_WORD.search(org) and any(w[0].islower() for w in words)
+        ):
+            return "individual"
+    return kind
 
 
 # ------------------------------------------------------------------ loading
@@ -112,6 +139,10 @@ class Bundle:
     @cached_property
     def claims_by_issue(self) -> dict[str, np.ndarray]:
         return {k: v for k, v in self.claims.groupby("issue_id").indices.items()}
+
+    @cached_property
+    def issue_of_claim(self) -> dict[str, str]:
+        return dict(zip(self.claims["claim_id"], self.claims["issue_id"], strict=True))
 
     @cached_property
     def letter_by_id(self) -> pd.DataFrame:
@@ -153,7 +184,7 @@ def load(docket: str) -> Bundle:
         hit = _CACHE.get(docket)
         if hit and hit[0] == stamp:
             return hit[1]
-    rd = lambda n: pd.read_parquet(d / n)  # noqa: E731
+    rd = lambda n: pd.read_parquet(d / n)
     asks = rd("asks.parquet") if (d / "asks.parquet").exists() else pd.DataFrame(columns=["ask_id", "label", "verdict", "code", "changed"])
     b = Bundle(
         docket=docket, dir=d, manifest=json.loads(m.read_text()), claims=rd("claims.parquet"),
@@ -167,6 +198,15 @@ def load(docket: str) -> Bundle:
 
 
 # ------------------------------------------------------------------ small helpers
+def resolve_issue(docket: str, issue_id: str) -> str | None:
+    """The current id for a saved issue id. An issue is named by its lowest claim, so when a rebuild
+    merged it into another issue, the claim says which. None when there is no such claim."""
+    b = load(docket)
+    if issue_id in b.issue_by_id.index:
+        return issue_id
+    return b.issue_of_claim.get("C" + str(issue_id).removeprefix("I"))
+
+
 def _units(df: pd.DataFrame) -> pd.Series:
     """Independent unit per claim row: the campaign for a copy, otherwise the letter."""
     c = df["campaign_id"]
@@ -267,8 +307,8 @@ def commenter_types(docket: str) -> list[dict]:
     for key, label in TYPES:
         letters = lt[lt["commenter_type"] == key]
         cc = c[c["commenter_type"] == key]
-        out.append({"type": key, "label": label, "n_letters": int(len(letters)),
-                    "independent": int(len(set(np.where(letters["campaign_id"].notna(), "campaign:" + letters["campaign_id"].astype(str), letters["letter_id"])))),
+        out.append({"type": key, "label": label, "n_letters": len(letters),
+                    "independent": len(set(np.where(letters["campaign_id"].notna(), "campaign:" + letters["campaign_id"].astype(str), letters["letter_id"]))),
                     "n_organizations": int(letters["org_key"].nunique()), "n_issues": int(cc["issue_id"].nunique())})  # fmt: skip
     return out
 
@@ -317,13 +357,14 @@ def issues(
             "opponents": ["opponents", "independent"], "copies": ["n_letters_incl_copies", "independent"],
             "claims": ["n_claims", "independent"]}.get(sort, ["backers", "independent"])  # fmt: skip
     df = df.sort_values(keys + ["issue_id"], ascending=[False, False, True])
-    return {"total": int(len(df)), "offset": offset,
+    return {"total": len(df), "offset": offset,
             "items": [_issue_row(b, r) for r in df.iloc[offset : offset + limit].to_dict("records")]}
 
 
 # ------------------------------------------------------------------ one issue
 def issue(docket: str, issue_id: str) -> dict:
     b = load(docket)
+    issue_id = resolve_issue(docket, issue_id) or issue_id
     if issue_id not in b.issue_by_id.index:
         raise KeyError(issue_id)
     r = b.issue_by_id.loc[issue_id].to_dict()
@@ -352,6 +393,7 @@ def issue(docket: str, issue_id: str) -> dict:
 
 def claims_for_issue(docket: str, issue_id: str) -> list[dict]:
     b = load(docket)
+    issue_id = resolve_issue(docket, issue_id) or issue_id
     c = b.claims.iloc[b.claims_by_issue.get(issue_id, [])]
     cols = ["claim_id", "letter_id", "passage_id", "campaign_id", "side", "stance", "ask", "quote",
             "quote_verified", "evidence_type", "commenter_type", "org_key"]  # fmt: skip
@@ -383,19 +425,20 @@ def _placed(b: Bundle, moves: dict | None) -> dict[str, set[str]]:
     for lid, cid in camp_of.items():
         if isinstance(cid, str):
             members.setdefault(cid, []).append(lid)
-    for lid, iid in moves.items():
-        if lid not in out:
+    for lid, saved in moves.items():
+        iid = resolve_issue(b.docket, saved) if saved else None
+        if lid not in out or not iid:
             continue
         cid = camp_of.get(lid)
         for x in members.get(cid, [lid]) if isinstance(cid, str) else [lid]:
-            if iid:
-                out[x].add(iid)
+            out[x].add(iid)
     return out
 
 
 def letters_for_issue(docket: str, issue_id: str, moves: dict | None = None) -> dict:
     """Letters in an issue. Campaign copies are folded into one row per campaign."""
     b = load(docket)
+    issue_id = resolve_issue(docket, issue_id) or issue_id
     placed = _placed(b, moves)
     lids = sorted(lid for lid, s in placed.items() if issue_id in s)
     own = set(b.claims.iloc[b.claims_by_issue.get(issue_id, [])]["letter_id"])
@@ -438,7 +481,7 @@ def coverage(docket: str, moves: dict | None = None) -> dict:
     counts = {k: sum(1 for v in st.values() if v == k) for k in ("issue", NO_ISSUE, "unread")}
     own = set(b.claims["letter_id"])
     via_campaign = sum(1 for lid, s in st.items() if s == "issue" and lid not in own and not (moves and lid in moves))
-    manual = sum(1 for lid in (moves or {}) if lid in st and moves[lid])
+    manual = sum(1 for lid, i in (moves or {}).items() if lid in st and i and resolve_issue(docket, i))
     total = len(st)
     return {"letters": total, "in_issue": counts["issue"], "no_specific_issue": counts[NO_ISSUE],
             "unread": counts["unread"], "outside": counts[NO_ISSUE] + counts["unread"],
@@ -505,6 +548,8 @@ def item_neighbourhood(docket: str, kind: str, item_id: str, cap: int = 10) -> d
     b = load(docket)
     if kind == "section" and item_id not in set(b.sections["section_ref"]):
         raise KeyError(item_id)
+    if kind == "issue":
+        item_id = resolve_issue(docket, item_id) or item_id
     center = _center(b, kind, item_id)
     cap = max(3, min(int(cap), 40))
     spokes: list[dict] = []
@@ -571,7 +616,7 @@ def public_view(docket: str, per_section: int = 8) -> dict:
             x = _issue_row(b, r)
             items.append({k: x[k] for k in ("issue_id", "label", "backers", "opponents", "independent", "n_letters_incl_copies", "ask")})
         out.append({**{k: s[k] for k in ("section_ref", "label", "title", "n_issues", "independent", "n_letters")},
-                    "issues": items, "more": max(0, int(len(top)) - per_section)})  # fmt: skip
+                    "issues": items, "more": max(0, len(top) - per_section)})  # fmt: skip
     answered = int(b.issues["ask_id"].notna().sum())
     return {"docket": docket, "built_at": b.manifest.get("built_at"), "has_response": bool(len(b.asks)),
             "counts": {**b.manifest.get("counts", {}), "issues_answered": answered},

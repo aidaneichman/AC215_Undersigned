@@ -43,7 +43,8 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from analysis import SCHEMA_VERSION, commenter_type, org_key, organization_from_title  # noqa: E402
+from analysis import SCHEMA_VERSION, commenter_type, organization_from_title
+from store import org_key
 
 ROOT = Path(__file__).resolve().parents[2]
 Embed = Callable[[list[str]], np.ndarray]
@@ -54,11 +55,11 @@ ICON_THRESHOLD = 0.70  # cosine between a theme name and an icon's name and tags
 ASK_THRESHOLD = 0.82  # cosine between an issue and the agency's nearest ask; below it, no ask is shown
 NAME_MODEL = "sonnet"
 NAME_MAX_USD = 5.0
-STOP = set(
-    "a an the of to and or for in on at by with from as is are be been was were that this these those it its "
-    "their they them we our us epa rule proposed final should would could must may will can not no any all "
-    "more less than also such which who what when where how other each per into under over about lcri lcrr "
-    "require requirement requirements systems system water provide include including".split()
+STOP = frozenset(
+    """a an the of to and or for in on at by with from as is are be been was were that this these those
+    it its their they them we our us epa rule proposed final should would could must may will can not no
+    any all more less than also such which who what when where how other each per into under over about
+    lcri lcrr require requirement requirements systems system water provide include including""".split()  # noqa: SIM905
 )
 
 
@@ -89,10 +90,12 @@ class VecCache:
         todo = list(dict.fromkeys(k for k in keys if k not in self.vecs))
         if todo:
             first = {k: t for k, t in zip(keys, texts, strict=True)}
-            out = np.asarray(self.embed([first[k] for k in todo]), dtype=np.float32)
-            out /= np.linalg.norm(out, axis=1, keepdims=True) + 1e-12
-            self.vecs.update(zip(todo, out, strict=True))
-            self.added += len(todo)
+            for i in range(0, len(todo), 2048):  # saved as it goes, so a stopped run resumes
+                part = todo[i : i + 2048]
+                out = unit(np.asarray(self.embed([first[k] for k in part]), dtype=np.float32))
+                self.vecs.update(zip(part, out, strict=True))
+                self.added += len(part)
+                self.save()
         if not keys:
             return np.zeros((0, 384), dtype=np.float32)
         return np.stack([self.vecs[k] for k in keys])
@@ -103,6 +106,7 @@ class VecCache:
             tmp = self.path.with_suffix(".tmp.npz")
             np.savez(tmp, **self.vecs)
             tmp.replace(self.path)
+            self.added = 0
 
 
 def unit(v: np.ndarray) -> np.ndarray:
@@ -156,7 +160,15 @@ def letters_table(
     return pd.DataFrame(rows)
 
 
-# ------------------------------------------------------------------ sides and backers
+# ------------------------------------------------------------------ issue ids, sides and backers
+def stable_issue_ids(claim_issues: pd.DataFrame) -> dict[str, str]:
+    """The argument graph numbers issues afresh on every run. Here an issue is named by its lowest
+    claim id (claims keep their ids), so saved work still finds its issue after a rebuild:
+    I000123 is the issue that holds claim C000123 (analysis.resolve_issue)."""
+    low = claim_issues.groupby("issue_id")["claim_id"].min()
+    return {i: "I" + str(c).removeprefix("C") for i, c in low.items()}
+
+
 def unit_of(letter_id: str, campaign_id) -> str:
     """The independent unit behind a claim: its campaign (copies count once) or its letter."""
     return f"campaign:{campaign_id}" if isinstance(campaign_id, str) and campaign_id else letter_id
@@ -253,7 +265,7 @@ def issue_table(
             "section_ref": iss.section_ref,
             "label": label,
             "label_claim_id": label_claim,
-            "n_claims": int(len(g)),
+            "n_claims": len(g),
             "n_letters": int(g["letter_id"].nunique()),
             "n_letters_incl_copies": int(iss.n_letters_incl_copies),
             "n_campaigns": int(g["campaign_id"].dropna().nunique()),
@@ -307,7 +319,7 @@ def kmeans(vecs: np.ndarray, weights: np.ndarray, k: int, seed: int = 0, iters: 
 
 
 def top_words(texts: list[str], n: int = 3) -> list[str]:
-    c = Counter(w for t in texts for w in set(re.findall(r"[a-z][a-z\-]{2,}", t.lower())) if w not in STOP)
+    c = Counter(w for t in texts for w in dict.fromkeys(re.findall(r"[a-z][a-z\-]{2,}", t.lower())) if w not in STOP)
     return [w for w, _ in c.most_common(n)]
 
 
@@ -337,12 +349,12 @@ def claude_names(prompt: str, model: str = NAME_MODEL) -> tuple[dict[str, str], 
     cmd = ["claude", "-p", "--model", model, "--output-format", "json", "--tools", "",
            "--setting-sources", "", "--strict-mcp-config", "--no-session-persistence"]  # fmt: skip
     with tempfile.TemporaryDirectory() as d:
-        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, cwd=d, timeout=600)
+        r = subprocess.run(cmd, check=False, input=prompt, capture_output=True, text=True, cwd=d, timeout=600)
     out = json.loads(r.stdout)
     if out.get("is_error"):
         raise RuntimeError(str(out)[:500])
     text = out["result"]
-    m = re.search(r"\{.*\}", text, re.S)
+    m = re.search(r"\{.*\}", text, re.DOTALL)
     names = json.loads(m.group(0))["names"] if m else {}
     return {str(k): str(v).strip().strip(".") for k, v in names.items()}, float(out.get("total_cost_usd") or 0)
 
@@ -386,7 +398,7 @@ def lucide_dir(cache_dir: Path) -> Path | None:
     if not shutil.which("npm"):
         return None
     d.parent.mkdir(parents=True, exist_ok=True)
-    r = subprocess.run(["npm", "pack", f"lucide-static@{LUCIDE_VERSION}", "--silent"], cwd=d.parent,
+    r = subprocess.run(["npm", "pack", f"lucide-static@{LUCIDE_VERSION}", "--silent"], check=False, cwd=d.parent,
                        capture_output=True, text=True, timeout=300)  # fmt: skip
     tgz = d.parent / f"lucide-static-{LUCIDE_VERSION}.tgz"
     if r.returncode or not tgz.exists():
@@ -426,7 +438,7 @@ def match_icons(
 
 
 def clean_svg(svg: str) -> str:
-    svg = re.sub(r"<!--.*?-->", "", svg, flags=re.S)
+    svg = re.sub(r"<!--.*?-->", "", svg, flags=re.DOTALL)
     svg = re.sub(r'\s*class="[^"]*"', "", svg)
     return re.sub(r"\s+", " ", svg).replace("> <", "><").strip()
 
@@ -486,6 +498,10 @@ def build(
     if missing:
         raise SystemExit(f"{missing} claims have no issue: the argument graph output is incomplete")
 
+    ids = stable_issue_ids(claim_issues)
+    claims["issue_id"] = claims["issue_id"].map(ids)
+    issues = issues[issues["issue_id"].isin(ids)].assign(issue_id=lambda d: d["issue_id"].map(ids))
+
     cache_dir.mkdir(parents=True, exist_ok=True)
     vc = VecCache(cache_dir / "vectors.npz", embed)
     text = [a if isinstance(a, str) and a.strip() else (q or "") for a, q in zip(claims["ask"], claims["quote"], strict=True)]
@@ -537,7 +553,7 @@ def build(
         label, part = section_label(ref)
         srows.append({"section_ref": ref, "label": label, "part": part,
                       "title": sec_titles.get(label.replace("§", "").strip(), ""),
-                      "n_issues": int(g["issue_id"].nunique()), "n_claims": int(len(g)),
+                      "n_issues": int(g["issue_id"].nunique()), "n_claims": len(g),
                       "independent": int(g["unit"].nunique()), "n_letters": int(g["letter_id"].nunique())})  # fmt: skip
     sections = pd.DataFrame(srows)
     sections["_k"] = sections["label"].map(lambda s: [int(x) if x.isdigit() else 0 for x in re.findall(r"\d+", s)])
@@ -550,7 +566,7 @@ def build(
         g = tu[tu["theme_id"] == tid]
         ti = iss[iss["theme_id"] == tid]
         trows.append({"theme_id": tid, "name": names[t], "icon": icons[t][0], "icon_score": round(icons[t][1], 4),
-                      "n_issues": int(len(ti)), "n_claims": int(len(g)), "independent": int(g["unit"].nunique()),
+                      "n_issues": len(ti), "n_claims": len(g), "independent": int(g["unit"].nunique()),
                       "n_letters": int(g["letter_id"].nunique()),
                       "sections": [s for s, _ in Counter(g["section_ref"]).most_common()],
                       "samples": samples[t][:5]})  # fmt: skip
@@ -588,9 +604,9 @@ def build(
                    "argument_graph_usd": summary.get("usd_total"), "model": summary.get("model"),
                    "claims_sha1": hashlib.sha1((graph_dir / "claims.parquet").read_bytes()).hexdigest()[:12],
                    "issues_sha1": hashlib.sha1((graph_dir / "issues.parquet").read_bytes()).hexdigest()[:12]},
-        "counts": {"letters": int(len(lt)), "claims": int(len(claims)), "issues": int(len(iss)),
-                   "issues_multi_claim": int((iss["n_claims"] > 1).sum()), "themes": int(len(themes)),
-                   "sections": int(len(sections)), "organizations": int(len(orgs)),
+        "counts": {"letters": len(lt), "claims": len(claims), "issues": len(iss),
+                   "issues_multi_claim": int((iss["n_claims"] > 1).sum()), "themes": len(themes),
+                   "sections": len(sections), "organizations": len(orgs),
                    "issues_with_ask": int(iss["ask_id"].notna().sum())},
         "themes": {"k": k, "rule": "round(sqrt(issues)/4) clipped to 8..30", "names": name_how,
                    "name_usd": round(name_usd, 4), "icon_set": f"lucide-static {LUCIDE_VERSION} (ISC)",
