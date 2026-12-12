@@ -18,8 +18,9 @@ Rerun it in one command whenever the argument graph is rebuilt, for example afte
         --graph ~/Downloads/f0-run/data/derived/graph/EPA-HQ-OW-2022-0801
 
 The schema is in docs/analysis-bundle.md. Embeddings, theme names and icon matches are cached, so a
-rerun embeds and names only what changed. Theme names cost one `claude -p` call per build (the
-laptop's Claude Code login, never an API key); --no-names uses the top words instead.
+rerun embeds, names and checks only what changed. The model calls (theme names, and whether an
+issue and the agency's nearest ask are the same point) go through `claude -p`, the laptop's Claude
+Code login, never an API key, and stop at --max-usd; --no-model skips them.
 """
 
 from __future__ import annotations
@@ -51,10 +52,12 @@ Embed = Callable[[list[str]], np.ndarray]
 
 LUCIDE_VERSION = "1.90.0"
 GENERIC_ICON = "messages-square"
-ICON_THRESHOLD = 0.70  # cosine between a theme name and an icon's name and tags; below it, the generic icon
-ASK_THRESHOLD = 0.82  # cosine between an issue and the agency's nearest ask; below it, no ask is shown
+ICON_THRESHOLD = 0.80  # cosine between a theme's object and an icon's name or tag; below it, the generic icon
+ASK_THRESHOLD = 0.85  # cosine between an issue and the agency's nearest ask, when no model has compared them
+ASK_CANDIDATE = 0.76  # an ask this close to an issue is worth a model's reading
+ASK_MAX_ISSUES = 1500
 NAME_MODEL = "sonnet"
-NAME_MAX_USD = 5.0
+MAX_USD = 5.0
 STOP = frozenset(
     """a an the of to and or for in on at by with from as is are be been was were that this these those
     it its their they them we our us epa rule proposed final should would could must may will can not no
@@ -337,13 +340,16 @@ def name_prompt(samples: dict[int, list[str]]) -> str:
         "Below are groups of points public commenters made on an EPA drinking water rule (lead and "
         "copper pipes, sampling, notices). Give each group a short neutral name of two to four words "
         "that a staff analyst would use as a heading, in sentence case. No verbs telling EPA what to "
-        "do, no quotation marks, and different names for different groups.\n\n"
-        f"{blocks}\n\nReply with JSON only: {{\"names\": {{\"<theme number>\": \"<name>\"}}}}"
+        "do, no quotation marks, and different names for different groups. Also give one everyday object "
+        "that could stand for the group as a line icon, one word or two, such as calendar, school or "
+        "flask. Use a different object for each group.\n\n"
+        f"{blocks}\n\nReply with JSON only: {{\"names\": {{\"<theme number>\": [\"<name>\", \"<object>\"]}}}}"
     )
 
 
-def claude_names(prompt: str, model: str = NAME_MODEL) -> tuple[dict[str, str], float]:
-    """One `claude -p` call. Runs in an empty folder so no repo instructions or tools apply."""
+def claude_json(prompt: str, model: str = NAME_MODEL) -> tuple[dict, float]:
+    """One `claude -p` call that answers in JSON, and its cost. Runs in an empty folder so no repo
+    instructions or tools apply."""
     if not shutil.which("claude"):
         raise RuntimeError("claude CLI not found")
     cmd = ["claude", "-p", "--model", model, "--output-format", "json", "--tools", "",
@@ -351,42 +357,42 @@ def claude_names(prompt: str, model: str = NAME_MODEL) -> tuple[dict[str, str], 
     with tempfile.TemporaryDirectory() as d:
         r = subprocess.run(cmd, check=False, input=prompt, capture_output=True, text=True, cwd=d, timeout=600)
     out = json.loads(r.stdout)
-    if out.get("is_error"):
+    usd = float(out.get("total_cost_usd") or 0)
+    m = re.search(r"\{.*\}", out.get("result") or "", re.DOTALL)
+    if out.get("is_error") or not m:
         raise RuntimeError(str(out)[:500])
-    text = out["result"]
-    m = re.search(r"\{.*\}", text, re.DOTALL)
-    names = json.loads(m.group(0))["names"] if m else {}
-    return {str(k): str(v).strip().strip(".") for k, v in names.items()}, float(out.get("total_cost_usd") or 0)
+    return json.loads(m.group(0)), usd
 
 
 def name_themes(
-    samples: dict[int, list[str]], cache: dict, namer: Callable[[str], tuple[dict, float]] | None,
-    max_usd: float,
-) -> tuple[dict[int, str], float, str]:  # fmt: skip
-    """Theme number -> name. Names are cached by the theme's sample labels; one call names the rest."""
+    samples: dict[int, list[str]], cache: dict, ask: Callable[[str], tuple[dict, float]] | None,
+) -> tuple[dict[int, str], dict[int, str], float, str]:  # fmt: skip
+    """Theme number -> name, and -> the object its icon should show. Both are cached by the theme's
+    sample labels; one call names the rest. Without a model the name is the theme's top words."""
     sig = {t: hashlib.sha1("\n".join(ss).encode()).hexdigest()[:16] for t, ss in samples.items()}
-    names = {t: cache[s] for t, s in sig.items() if s in cache}
-    todo = {t: ss for t, ss in samples.items() if t not in names}
-    usd, how = 0.0, "cache" if not todo else "words"
-    if todo and namer and max_usd > 0:
+    got = {t: cache[s] for t, s in sig.items() if s in cache}
+    todo = {t: ss for t, ss in samples.items() if t not in got}
+    usd, how = 0.0, "words" if todo else "cache"
+    if todo and ask:
         try:
-            got, usd = namer(name_prompt(todo))
+            reply, usd = ask(name_prompt(todo))
             for t in todo:
-                if got.get(str(t)):
-                    names[t] = got[str(t)]
-                    cache[sig[t]] = got[str(t)]
+                v = reply.get("names", {}).get(str(t))
+                if v and isinstance(v, list) and str(v[0]).strip():
+                    got[t] = cache[sig[t]] = [str(v[0]).strip().strip("."), str(v[-1]).strip().lower()]
             how = "model"
         except Exception as e:  # noqa: BLE001
             print(f"theme names: model call failed ({str(e)[:200]}); using top words", file=sys.stderr)
     for t, ss in samples.items():
-        if t not in names:
-            names[t] = " ".join(top_words(ss)).capitalize() or f"Theme {t + 1}"
-    seen = Counter()
-    for t in sorted(names):  # names must differ
-        seen[names[t]] += 1
-        if seen[names[t]] > 1:
-            names[t] = f"{names[t]} ({seen[names[t]]})"
-    return names, usd, how
+        if t not in got:
+            words = " ".join(top_words(ss)).capitalize() or f"Theme {t + 1}"
+            got[t] = [words, words]
+    names, seen = {}, Counter()
+    for t in sorted(got):  # names must differ
+        n = got[t][0]
+        seen[n] += 1
+        names[t] = n if seen[n] == 1 else f"{n} ({seen[n]})"
+    return names, {t: got[t][1] for t in got}, usd, how
 
 
 # ------------------------------------------------------------------ icons (Lucide, ISC licence)
@@ -413,27 +419,40 @@ def norm_label(s: str) -> str:
 
 
 def match_icons(
-    names: dict[int, str], tags: dict[str, list[str]], embed: Embed, cache: dict,
+    names: dict[int, str], objects: dict[int, str], tags: dict[str, list[str]], embed: Embed, cache: dict,
     threshold: float = ICON_THRESHOLD,
 ) -> dict[int, tuple[str, float]]:  # fmt: skip
-    """Theme -> (icon name, score). The cache (normalized label -> [icon, score]) is read first."""
-    out, todo = {}, {}
+    """Theme -> (icon name, score), or the generic icon below the threshold.
+
+    The cache (normalized theme name -> [icon, score]) is read first. Otherwise the theme's object
+    is compared with every icon's name and with each of its tags, one at a time: a whole theme name
+    against a whole tag list mostly matched on noise ("service line inventories" found a truck). A
+    tag match counts slightly less than a name match, and an icon is used once."""
+    out, todo = {}, []
     for t, n in names.items():
         hit = cache.get(norm_label(n))
         if hit:
             out[t] = (hit[0], float(hit[1]))
         else:
-            todo[t] = n
-    if todo:
-        icons = sorted(tags)
-        iv = embed([f"{i.replace('-', ' ')}: {', '.join(tags[i])}" for i in icons])
-        tv = embed(list(todo.values()))
-        sims = tv @ iv.T
-        for row, t in enumerate(todo):
-            j = int(np.argmax(sims[row]))
-            s = float(sims[row, j])
-            out[t] = (icons[j], s) if s >= threshold else (GENERIC_ICON, s)
-            cache[norm_label(todo[t])] = [out[t][0], round(s, 4)]
+            todo.append(t)
+    if not todo:
+        return out
+    terms = [(i.replace("-", " "), i, 0.0) for i in sorted(tags)]
+    terms += [(g, i, 0.03) for i in sorted(tags) for g in tags[i]]
+    words = list(dict.fromkeys(w for w, _, _ in terms))
+    pos = {w: k for k, w in enumerate(words)}
+    col = np.array([pos[w] for w, _, _ in terms])
+    penalty = np.array([p for _, _, p in terms])
+    sims = (embed([objects.get(t) or names[t] for t in todo]) @ embed(words).T)[:, col] - penalty
+    used = {i for i, _ in out.values()}
+    for row in np.argsort(-sims.max(axis=1), kind="stable"):
+        t = todo[row]
+        best = next((k for k in np.argsort(-sims[row], kind="stable")[:400] if terms[k][1] not in used), None)
+        s = float(sims[row, best]) if best is not None else 0.0
+        icon = terms[best][1] if best is not None and s >= threshold else GENERIC_ICON
+        used.add(icon)
+        out[t] = (icon, s)
+        cache[norm_label(names[t])] = [icon, round(s, 4)]
     return out
 
 
@@ -458,15 +477,91 @@ def agency_asks(outcomes_dir: Path) -> tuple[pd.DataFrame, dict[str, str]]:
     return asks, titles
 
 
-def nearest_asks(ivecs: np.ndarray, avecs: np.ndarray, threshold: float) -> tuple[np.ndarray, np.ndarray]:
-    if not len(avecs) or not len(ivecs):
-        return np.full(len(ivecs), -1), np.zeros(len(ivecs))
-    best, score = np.zeros(len(ivecs), dtype=int), np.zeros(len(ivecs))
-    for s in range(0, len(ivecs), 4096):
-        sims = ivecs[s : s + 4096] @ avecs.T
-        best[s : s + 4096] = sims.argmax(axis=1)
-        score[s : s + 4096] = sims.max(axis=1)
-    return np.where(score >= threshold, best, -1), score
+def nearest_asks(ivecs: np.ndarray, avecs: np.ndarray, n: int = 3) -> tuple[np.ndarray, np.ndarray]:
+    """Each issue's `n` nearest asks and their cosines, nearest first."""
+    n = min(n, len(avecs))
+    idx, score = np.zeros((len(ivecs), n), dtype=int), np.zeros((len(ivecs), n))
+    for s in range(0, len(ivecs), 2048) if n else []:
+        sims = ivecs[s : s + 2048] @ avecs.T
+        top = np.argsort(-sims, axis=1)[:, :n]
+        idx[s : s + 2048], score[s : s + 2048] = top, np.take_along_axis(sims, top, axis=1)
+    return idx, score
+
+
+def ask_prompt(batch: list[tuple[str, str, list[str]]]) -> str:
+    blocks = "\n\n".join(
+        f"ISSUE {i}: {label}\n" + "\n".join(f"  {k}. {a}" for k, a in enumerate(cands, 1))
+        for i, label, cands in batch
+    )
+    return (
+        "Each ISSUE is a point public commenters raised on EPA's lead and copper rule. Under it are "
+        "asks that EPA answered in its response document. Decide which ask, if any, is the same point: "
+        "EPA's answer to that ask must also answer the issue.\n"
+        "- same: the ask requests what the issue requests, on the same provision.\n"
+        "- opposite: the ask requests the reverse of what the issue requests, on the same provision.\n"
+        "- none: every ask is about something else, or is broader or narrower in a way that changes "
+        "the answer. A shared topic is not enough. When unsure, answer none.\n\n"
+        f"{blocks}\n\nReply with JSON only, one entry per issue: "
+        "{\"answers\": {\"<issue id>\": [<ask number or 0>, \"same\" | \"opposite\" | \"none\"]}}"
+    )
+
+
+def check_asks(
+    iss: pd.DataFrame, asks: pd.DataFrame, idx: np.ndarray, score: np.ndarray, cache: dict,
+    ask: Callable[[str], tuple[dict, float]] | None, max_usd: float, threshold: float = ASK_THRESHOLD,
+    max_issues: int = ASK_MAX_ISSUES, batch: int = 40, save: Callable[[], None] = lambda: None,
+) -> tuple[list[str | None], list[str | None], list[float], float]:  # fmt: skip
+    """The agency's ask on the same point as each issue.
+
+    Similar wording is not the same request: "extend the two-foot limit" sits next to "keep the
+    two-foot limit". So a model reads each issue beside its nearest asks and says same, opposite or
+    none. It reads the most-backed issues of every section first, up to max_issues and max_usd.
+    An issue it did not read keeps its nearest ask above the threshold, marked "unchecked"."""
+    labels, ask_ids = asks["label"].tolist(), asks["ask_id"].tolist()
+    ids: list[str | None] = [None] * len(iss)
+    how: list[str | None] = [None] * len(iss)
+    best = [0.0] * len(iss)
+    rank = iss.groupby("section_ref")["independent"].rank(method="first", ascending=False).to_numpy()
+    order = np.lexsort((-iss["independent"].to_numpy(), np.ceil(rank / 10)))
+    keys, todo = {}, []
+    for n, i in enumerate(order):
+        cands = [int(a) for a, s in zip(idx[i], score[i], strict=True) if s >= ASK_CANDIDATE]
+        best[i] = float(score[i][0]) if len(score[i]) else 0.0
+        if not cands:
+            continue
+        text = iss["label"].iloc[i]
+        keys[i] = (hashlib.sha1("\n".join([text, *(labels[c] for c in cands)]).encode()).hexdigest()[:16], cands)
+        if keys[i][0] not in cache and n < max_issues:
+            todo.append(i)
+    usd = 0.0
+    for s in range(0, len(todo) if ask else 0, batch):
+        if usd >= max_usd:
+            print(f"ask checks stopped at the ${max_usd:.2f} cap, {len(todo) - s} issues left", file=sys.stderr)
+            break
+        part = todo[s : s + batch]
+        try:
+            reply, cost = ask(ask_prompt([(str(n), iss["label"].iloc[i], [labels[c] for c in keys[i][1]])
+                                          for n, i in enumerate(part, 1)]))  # fmt: skip
+        except Exception as e:  # noqa: BLE001
+            print(f"ask check failed for {len(part)} issues ({str(e)[:200]})", file=sys.stderr)
+            continue
+        usd += cost
+        for n, i in enumerate(part, 1):
+            v = reply.get("answers", {}).get(str(n))
+            if isinstance(v, list) and len(v) == 2:
+                k, m = v
+                ok = m in ("same", "opposite") and isinstance(k, int) and 1 <= k <= len(keys[i][1])
+                cache[keys[i][0]] = [ask_ids[keys[i][1][k - 1]], m] if ok else [None, "none"]
+        save()
+    for i, (key, cands) in keys.items():
+        if key in cache:
+            a, m = cache[key]
+            if a:
+                ids[i], how[i] = a, m
+                best[i] = float(score[i][[ask_ids[int(x)] for x in idx[i]].index(a)])
+        elif score[i][0] >= threshold:
+            ids[i], how[i] = ask_ids[cands[0]], "unchecked"
+    return ids, how, best, usd
 
 
 # ------------------------------------------------------------------ the build
@@ -478,8 +573,8 @@ def section_label(ref: str) -> tuple[str, str]:
 
 def build(
     docket: str, graph_dir: Path, data: Path, out: Path, cache_dir: Path, embed: Embed,
-    namer: Callable[[str], tuple[dict, float]] | None = None, max_usd: float = NAME_MAX_USD,
-    lucide: Path | None = None, ask_threshold: float = ASK_THRESHOLD,
+    ask: Callable[[str], tuple[dict, float]] | None = None, max_usd: float = MAX_USD,
+    lucide: Path | None = None, max_issues: int = ASK_MAX_ISSUES,
 ) -> dict:  # fmt: skip
     derived = data / "derived"
     claims = pd.read_parquet(graph_dir / "claims.parquet")
@@ -525,17 +620,20 @@ def build(
             continue
         centres[t] = unit(ivecs[m].mean(axis=0))
         samples[t] = theme_samples(iss[m].reset_index(drop=True), ivecs[m], centres[t])
-    names, name_usd, name_how = name_themes(samples, names_cache, namer, max_usd)
+    names, objects, name_usd, name_how = name_themes(samples, names_cache, ask)
     lucide = lucide if lucide is not None else lucide_dir(cache_dir)
     tags = json.loads((lucide / "tags.json").read_text()) if lucide else {}
-    icons = match_icons(names, tags, vc, icons_cache) if tags else {t: (GENERIC_ICON, 0.0) for t in names}
+    icons = match_icons(names, objects, tags, vc, icons_cache) if tags else {t: (GENERIC_ICON, 0.0) for t in names}
 
     # the agency's nearest ask on this rule, for issues close enough to one
     asks, sec_titles = agency_asks(derived / "outcomes" / docket)
     avecs = vc(asks["label"].tolist()) if len(asks) else np.zeros((0, cvecs.shape[1]), dtype=np.float32)
-    best, score = nearest_asks(ivecs, avecs, ask_threshold)
-    iss["ask_id"] = [asks["ask_id"].iloc[b] if b >= 0 else None for b in best]
-    iss["ask_score"] = np.round(score, 4)
+    checks_p = cache_dir / "ask_checks.json"
+    checks = json.loads(checks_p.read_text()) if checks_p.exists() else {}
+    save_checks = lambda: checks_p.write_text(json.dumps(checks, indent=0))
+    idx, score = nearest_asks(ivecs, avecs)
+    iss["ask_id"], iss["ask_match"], iss["ask_score"], ask_usd = check_asks(
+        iss, asks, idx, score, checks, ask, max_usd - name_usd, max_issues=max_issues, save=save_checks)
     vc.save()
 
     # letters, organizations, sections, themes
@@ -607,11 +705,12 @@ def build(
         "counts": {"letters": len(lt), "claims": len(claims), "issues": len(iss),
                    "issues_multi_claim": int((iss["n_claims"] > 1).sum()), "themes": len(themes),
                    "sections": len(sections), "organizations": len(orgs),
-                   "issues_with_ask": int(iss["ask_id"].notna().sum())},
+                   "issues_with_ask": int(iss["ask_id"].notna().sum()),
+                   "ask_match": {str(k): int(v) for k, v in iss["ask_match"].value_counts().items()}},
         "themes": {"k": k, "rule": "round(sqrt(issues)/4) clipped to 8..30", "names": name_how,
                    "name_usd": round(name_usd, 4), "icon_set": f"lucide-static {LUCIDE_VERSION} (ISC)",
                    "icon_threshold": ICON_THRESHOLD, "generic_icon": GENERIC_ICON},
-        "ask_threshold": ask_threshold,
+        "asks": {"unchecked_threshold": ASK_THRESHOLD, "candidate_threshold": ASK_CANDIDATE, "checks_usd": round(ask_usd, 4)},
     }  # fmt: skip
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2))
     return manifest
@@ -624,16 +723,17 @@ def main() -> None:
     ap.add_argument("--graph", type=Path, help="argument-graph output (default <data>/derived/graph/<docket>)")
     ap.add_argument("--out", type=Path, help="bundle folder (default <data>/derived/analysis/<docket>)")
     ap.add_argument("--cache", type=Path, help="embedding, name and icon cache (default <out>/../.cache)")
-    ap.add_argument("--no-names", action="store_true", help="name themes by their top words, no model call")
+    ap.add_argument("--no-model", action="store_true", help="no model calls: top words as names, asks unchecked")
     ap.add_argument("--model", default=NAME_MODEL)
-    ap.add_argument("--max-usd", type=float, default=NAME_MAX_USD)
+    ap.add_argument("--max-issues", type=int, default=ASK_MAX_ISSUES, help="issues compared with EPA's asks")
+    ap.add_argument("--max-usd", type=float, default=MAX_USD)
     a = ap.parse_args()
     data = a.data.expanduser()
     graph = (a.graph or data / "derived" / "graph" / a.docket).expanduser()
     out = (a.out or data / "derived" / "analysis" / a.docket).expanduser()
     cache = (a.cache or out.parent / ".cache").expanduser()
-    namer = None if a.no_names else (lambda p: claude_names(p, a.model))
-    m = build(a.docket, graph, data, out, cache, fastembed_embedder(), namer, a.max_usd)
+    ask = None if a.no_model else (lambda p: claude_json(p, a.model))
+    m = build(a.docket, graph, data, out, cache, fastembed_embedder(), ask, a.max_usd, max_issues=a.max_issues)
     print(json.dumps(m, indent=2))
 
 

@@ -100,7 +100,7 @@ def lucide(data: Path) -> Path:
     return d
 
 
-def build_bundle(data: Path, out: Path, outcomes: Path | None = None, namer=None, **kw) -> dict:
+def build_bundle(data: Path, out: Path, outcomes: Path | None = None, ask=None, **kw) -> dict:
     import shutil
 
     import analysis_build
@@ -108,5 +108,5 @@ def build_bundle(data: Path, out: Path, outcomes: Path | None = None, namer=None
     graph = write(data)
     if outcomes:
         shutil.copy(outcomes / "graph.json", data / "derived" / "outcomes" / DOCKET / "graph.json")
-    return analysis_build.build(DOCKET, graph, data, out, data / "cache", embed, namer,
+    return analysis_build.build(DOCKET, graph, data, out, data / "cache", embed, ask,
                                 lucide=lucide(data), **kw)  # fmt: skip

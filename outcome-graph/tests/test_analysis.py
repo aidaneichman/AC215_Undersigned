@@ -101,25 +101,50 @@ def test_kmeans_separates_and_repeats():
 def test_names_are_cached_distinct_and_survive_a_failed_call():
     samples = {0: ["fund private lines"], 1: ["translate notices"]}
     cache: dict = {}
-    names, usd, how = ab.name_themes(samples, cache, lambda p: ({"0": "Cost", "1": "Cost"}, 0.1), 1.0)
+    reply = ({"names": {"0": ["Cost", "Coins"], "1": ["Cost", "globe"]}}, 0.1)
+    names, objects, usd, how = ab.name_themes(samples, cache, lambda p: reply)
     assert (names, usd, how) == ({0: "Cost", 1: "Cost (2)"}, 0.1, "model")
+    assert objects == {0: "coins", 1: "globe"}
 
     def boom(prompt):
         raise RuntimeError("offline")
 
-    assert ab.name_themes(samples, cache, boom, 1.0)[2] == "cache"
-    words, usd, how = ab.name_themes(samples, {}, boom, 1.0)
+    assert ab.name_themes(samples, cache, boom)[3] == "cache"
+    words, _, usd, how = ab.name_themes(samples, {}, boom)
     assert (words[1], usd, how) == ("Translate notices", 0.0, "words")
 
 
 def test_icons_read_the_cache_first_and_fall_back_below_the_threshold():
     tags = {"languages": ["translate"], "rocket": ["space"]}
     cache = {"old theme": ["pin", 0.9]}
-    got = ab.match_icons({0: "Old  theme!", 1: "Languages translate", 2: "Lead"}, tags, fakegraph.embed, cache)
+    names = {0: "Old  theme!", 1: "Notices", 2: "Lead"}
+    got = ab.match_icons(names, {1: "translate", 2: "pipe"}, tags, fakegraph.embed, cache)
     assert got[0] == ("pin", 0.9)
     assert got[1][0] == "languages"
     assert got[2][0] == ab.GENERIC_ICON
     assert cache["lead"][0] == ab.GENERIC_ICON
+
+
+def test_asks_are_matched_by_meaning_not_wording():
+    iss = pd.DataFrame({"label": ["a b c", "a b d", "x y z"], "section_ref": ["s"] * 3, "independent": [3, 2, 1]})
+    asks = pd.DataFrame({"ask_id": ["p", "q"], "label": ["a b c d", "x y z"]})
+    idx, score = ab.nearest_asks(fakegraph.embed(iss["label"].tolist()), fakegraph.embed(asks["label"].tolist()))
+    cache: dict = {}
+    reply = lambda p: ({"answers": {"1": [1, "opposite"], "2": [0, "none"]}}, 0.2)
+    ids, how, _, usd = ab.check_asks(iss, asks, idx, score, cache, reply, 1.0, max_issues=2)
+    # the first is the reverse request, the second is dropped, the third was never read
+    assert (ids, how, usd) == (["p", None, "q"], ["opposite", None, "unchecked"], 0.2)
+    again = ab.check_asks(iss, asks, idx, score, cache, None, 1.0, max_issues=2)
+    assert again[0] == ids and again[3] == 0.0
+
+
+def test_the_spend_cap_stops_the_ask_checks():
+    iss = pd.DataFrame({"label": ["a b", "a c"], "section_ref": ["s"] * 2, "independent": [1, 1]})
+    asks = pd.DataFrame({"ask_id": ["p"], "label": ["a b c"]})
+    idx, score = ab.nearest_asks(fakegraph.embed(["a b", "a c"]), fakegraph.embed(["a b c"]))
+    calls = []
+    ab.check_asks(iss, asks, idx, score, {}, lambda p: (calls.append(1), ({"answers": {}}, 5.0))[1], 1.0, batch=1)
+    assert len(calls) == 1
 
 
 def test_theme_grid_has_svgs_and_no_licence_comment(bundle):
@@ -228,7 +253,16 @@ def test_fold_keeps_the_most_backed_and_counts_the_rest():
 # ------------------------------------------------------------------ public version
 def test_public_view_has_no_staff_or_personal_data(bundle):
     p = analysis.public_view(D)
-    assert p["counts"]["issues_answered"] >= 1
-    text = json.dumps(p, default=str)
+    items = analysis.public_issues(D, section=fakegraph.S84)
+    assert p["counts"]["letters"] == 9 and items["total"] == 2
+    text = json.dumps([p, items], default=str)
     for private in ("letter_id", "quote", "assignee", "moves", "Jane", "Ann Lee"):
         assert private not in text
+
+
+def test_public_answers_need_a_checked_match(bundle):
+    # no model ran for this bundle, so the nearest ask is unchecked and stays off the public page
+    assert analysis.issue(D, "I1")["ask"]["match"] == "unchecked"
+    assert all(i["answer"] is None for i in analysis.public_issues(D)["items"])
+    x = {**analysis.issues(D)["items"][0], "ask": {"label": "x", "match": "same"}}
+    assert analysis._public_issue(x)["answer"]["label"] == "x"

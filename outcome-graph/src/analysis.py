@@ -19,6 +19,7 @@ lists, so the pages, the response workspace and the Copilot can share it:
     unplaced_letters(docket, moves)   the letters the meter counts, for staff to place by hand
     resolve_issue(docket, id)         the current id for an issue id saved before a rebuild
     letter(docket, letter_id)         one letter's claims and issues
+    public_issues(docket, ...)        the issues a signed-out visitor sees, with checked answers only
     public_view(docket)               H3: what was raised and how the agency answered, no staff data
 
 `moves` is {letter_id: issue_id or None}, the staff's manual placements (analysis_api.py keeps
@@ -228,12 +229,14 @@ def _section_short(b: Bundle, ref: str) -> dict:
     return {"section_ref": ref, "label": r["label"], "title": r["title"]}
 
 
-def _ask(b: Bundle, ask_id) -> dict | None:
+def _ask(b: Bundle, ask_id, match=None) -> dict | None:
+    """The agency's nearest ask. `match` says how far to trust it: "same" or "opposite" when a model
+    compared the two requests, "unchecked" when only their wording is close."""
     if not isinstance(ask_id, str):
         return None
     a = b.ask_by_id.get(ask_id)
     return a and {"ask_id": ask_id, "label": a["label"], "verdict": a["verdict"], "code": a["code"],
-                  "changed": bool(a["changed"])}  # fmt: skip
+                  "changed": bool(a["changed"]), "match": match if isinstance(match, str) else "unchecked"}  # fmt: skip
 
 
 def _issue_row(b: Bundle, r) -> dict:
@@ -245,7 +248,7 @@ def _issue_row(b: Bundle, r) -> dict:
         "n_claims": int(r["n_claims"]), "n_letters": int(r["n_letters"]),
         "n_letters_incl_copies": int(r["n_letters_incl_copies"]), "n_campaigns": int(r["n_campaigns"]),
         "significant": bool(r["significant"]), "evidence": list(r["evidence"]) if r["evidence"] is not None else [],
-        "ask": _ask(b, r.get("ask_id")),
+        "ask": _ask(b, r.get("ask_id"), r.get("ask_match")),
     }  # fmt: skip
 
 
@@ -570,9 +573,9 @@ def item_neighbourhood(docket: str, kind: str, item_id: str, cap: int = 10) -> d
             side = g["side"].mode().iloc[0]
             spokes.append(_node("campaign", cid, f"Campaign of {int(sizes.get(cid, 1))} letters", 1,
                                 side=side, copies=int(sizes.get(cid, 1))))  # fmt: skip
-        ask = _ask(b, r.get("ask_id"))
+        ask = _ask(b, r.get("ask_id"), r.get("ask_match"))
         if ask:
-            spokes.append(_node("ask", ask["ask_id"], ask["label"], 0, verdict=ask["verdict"],
+            spokes.append(_node("ask", ask["ask_id"], ask["label"], 0, verdict=ask["verdict"], match=ask["match"],
                                 score=float(r.get("ask_score") or 0)))  # fmt: skip
         fixed = [n for n in spokes if n["kind"] in ("section", "ask")]
         rest, more = _fold([n for n in spokes if n["kind"] not in ("section", "ask")], cap - len(fixed))
@@ -603,22 +606,33 @@ def item_neighbourhood(docket: str, kind: str, item_id: str, cap: int = 10) -> d
 
 
 # ------------------------------------------------------------------ public version (H3)
-def public_view(docket: str, per_section: int = 8) -> dict:
-    """What commenters raised, section by section, and the agency's answer where Oversight has
-    the response document for this rule. Only published facts: no staff moves, notes, status or
-    assignees, and no individual's name."""
+PUBLIC_ISSUE = ("issue_id", "label", "section", "backers", "opponents", "independent", "n_letters_incl_copies", "n_campaigns")
+
+
+def _public_issue(x: dict) -> dict:
+    """One issue as the public sees it. The agency's answer appears only when a check found the same
+    or the opposite request, never on similar wording alone."""
+    a = x["ask"]
+    return {**{k: x[k] for k in PUBLIC_ISSUE}, "answer": a if a and a["match"] in ("same", "opposite") else None}
+
+
+def public_issues(docket: str, *, section: str | None = None, theme: str | None = None, q: str | None = None,
+                  limit: int = 20, offset: int = 0) -> dict:  # fmt: skip
+    x = issues(docket, section=section, theme=theme, q=q, sort="independent", limit=limit, offset=offset)
+    return {**x, "items": [_public_issue(i) for i in x["items"]]}
+
+
+def public_view(docket: str) -> dict:
+    """What commenters raised, by section and theme, and how often the agency's answer is known. Only
+    published facts: no staff moves, notes, status or assignees, and no individual's name."""
     b = load(docket)
-    out = []
-    for s in sections(docket):
-        top = b.issues[b.issues["section_ref"] == s["section_ref"]].sort_values(["independent", "issue_id"], ascending=[False, True])
-        items = []
-        for r in top.head(per_section).to_dict("records"):
-            x = _issue_row(b, r)
-            items.append({k: x[k] for k in ("issue_id", "label", "backers", "opponents", "independent", "n_letters_incl_copies", "ask")})
-        out.append({**{k: s[k] for k in ("section_ref", "label", "title", "n_issues", "independent", "n_letters")},
-                    "issues": items, "more": max(0, len(top) - per_section)})  # fmt: skip
-    answered = int(b.issues["ask_id"].notna().sum())
-    return {"docket": docket, "built_at": b.manifest.get("built_at"), "has_response": bool(len(b.asks)),
-            "counts": {**b.manifest.get("counts", {}), "issues_answered": answered},
-            "themes": [{k: t[k] for k in ("theme_id", "name", "svg", "n_issues", "independent")} for t in themes(docket)],
-            "sections": out}  # fmt: skip
+    known = b.issues["ask_match"].isin(["same", "opposite"])
+    cov = coverage(docket)
+    return {
+        "docket": docket, "built_at": b.manifest.get("built_at"), "has_response": bool(len(b.asks)),
+        "counts": {"letters": cov["letters"], "in_issue": cov["in_issue"], "issues": len(b.issues),
+                   "issues_answered": int(known.sum()), "organizations": len(b.organizations)},
+        "sections": [{k: s[k] for k in ("section_ref", "label", "title", "n_issues", "independent", "n_letters")} for s in sections(docket)],
+        "themes": [{k: t[k] for k in ("theme_id", "name", "svg", "n_issues", "independent")} for t in themes(docket)],
+        "types": [{k: t[k] for k in ("type", "label", "n_letters", "n_issues")} for t in commenter_types(docket) if t["n_letters"]],
+    }  # fmt: skip
