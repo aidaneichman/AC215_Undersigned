@@ -330,3 +330,157 @@ def test_a_merged_issue_shows_the_only_draft_there_is(team, monkeypatch):
     assert (r["response"]["body"], r["response"]["version"]) == ("On notices", 0)
     r = put(team, f"/issue/{YEARS}/response", body="On notices, longer", version=0)
     assert r["response"]["version"] == 1 and r["others"] == []
+
+
+# ------------------------------------------------------------------ rename, merge and split
+def edit(c, who=ANA, ok=200, **body):
+    r = c.post(URL + "/edits", json=body, headers=who)
+    assert r.status_code == ok, r.text
+    return r.json()
+
+
+def undo(c, eid, who=ANA, ok=200):
+    r = c.delete(f"{URL}/edits/{eid}", headers=who)
+    assert r.status_code == ok, r.text
+    return r.json()
+
+
+def by_id(c, who=ANA):
+    return {i["issue_id"]: i for i in get(c, "/queue", who)["items"]}
+
+
+def test_merge_issues_everywhere_and_undo(team):
+    before = get(team, "/queue")
+    put(team, f"/issue/{YEARS}/response", body="On years", version=0)
+    put(team, f"/issue/{LINES}/response", who=BEN, body="On lines", version=0)
+    e = edit(team, kind="merge_issues", issue=YEARS, issues=[LINES, YEARS], label="Time and money")
+    assert e["issue"] == YEARS and e["summary"] == "Merged “Fund replacement of private lines” into “Time and money”"
+    q = by_id(team)
+    assert set(q) == {YEARS, NOTICES}
+    m = q[YEARS]
+    # L1 and L2 and the campaign for it, L3 against; six letters counting the campaign's copies
+    assert (m["label"], m["backers"], m["opponents"], m["independent"], m["n_letters_incl_copies"]) == ("Time and money", 3, 1, 4, 6)
+    assert section(get(team), S84)["n_issues"] == 1
+    r = one(team, LINES)  # an old link opens the merged issue, with both drafts
+    assert r["issue"]["issue_id"] == YEARS and r["issue"]["n_claims"] == 6 and r["letters"]["letters"] == 6
+    assert r["response"]["body"] == "On years" and [o["body"] for o in r["others"]] == ["On lines"]
+    assert ids(get(team, "/queue?kind=section&id=141.84")) == [YEARS]
+    out = undo(team, e["id"])
+    assert out["edits"][0]["undone_by"] == "Ana"
+    after = get(team, "/queue")
+    assert [(i["issue_id"], i["backers"]) for i in after["items"]] == [(i["issue_id"], i["backers"]) for i in before["items"]]
+    assert one(team, LINES)["response"]["body"] == "On lines"
+
+
+def test_split_an_issue(team):
+    put(team, "/issues", issue_ids=[YEARS], assignee="dev:ben", status="in review")
+    e = edit(team, kind="split_issue", issue=YEARS, claims=["C3"], label="Keep ten years")
+    q = by_id(team)
+    assert e["issue"] == "I3" and set(q) == {YEARS, "I3", LINES, NOTICES}
+    assert (q["I3"]["label"], q["I3"]["backers"], q["I3"]["opponents"]) == ("Keep ten years", 1, 0)  # its own side now
+    assert q["I3"]["ask"] is None and q["I3"]["status"] == "unassigned"
+    assert (q[YEARS]["backers"], q[YEARS]["opponents"], q[YEARS]["status"]) == (2, 0, "in review")
+    edit(team, ok=400, kind="split_issue", issue=YEARS, claims=["C1"], label="x")  # the claim it is named by stays
+
+
+def test_edit_requests_are_checked(team):
+    edit(team, ok=400, kind="rename_issue", issue=YEARS, label="  ")
+    edit(team, ok=404, kind="rename_issue", issue="I999", label="x")
+    edit(team, ok=400, kind="delete_issue", issue=YEARS, label="x")
+    edit(team, ok=400, kind="merge_issues", issue=YEARS, issues=[YEARS])
+    edit(team, ok=400, kind="split_issue", issue=YEARS, claims=["C1", "C2", "C3"], label="x")
+    edit(team, ok=400, kind="split_issue", issue=YEARS, claims=["C4"], label="x")
+    edit(team, ok=404, kind="rename_theme", theme="T99", label="x")
+    edit(team, ok=409, kind="rename_theme", theme="T01", label="x", built_at="2020-01-01")
+    assert get(team, "/edits")["edits"] == []
+
+
+def test_themes(team):
+    t = get(team, "/themes")
+    theme_of = lambda i: by_id(team)[i]["theme_id"]
+    a, c = theme_of(YEARS), theme_of(NOTICES)
+    assert a != c and len(t["themes"]) == 3
+    edit(team, kind="rename_theme", theme=a, label="Deadlines", built_at=t["built_at"])
+    name = lambda tid: next(x for x in get(team, "/themes")["themes"] if x["theme_id"] == tid)
+    assert name(a)["name"] == "Deadlines"
+    e = edit(team, kind="merge_themes", theme=a, themes=[c, a], label="")
+    assert len(get(team, "/themes")["themes"]) == 2
+    assert (name(a)["name"], name(a)["n_issues"], name(a)["independent"]) == ("Deadlines", 2, 4)
+    assert set(ids(get(team, f"/queue?kind=theme&id={a}"))) == {YEARS, NOTICES}
+    edit(team, ok=400, kind="split_theme", issues=[YEARS, NOTICES], label="x")  # the whole theme
+    edit(team, kind="split_theme", issues=[NOTICES], label="Languages")
+    new = theme_of(NOTICES)
+    assert name(new)["name"] == "Languages" and name(a)["n_issues"] == 1
+    assert one(team, NOTICES)["issue"]["theme"]["name"] == "Languages"
+    undo(team, e["id"])  # an earlier edit can be undone under a later one
+    assert name(new)["name"] == "Languages" and name(a)["n_issues"] == 1
+
+
+def test_edits_belong_to_one_team(team):
+    e = edit(team, kind="rename_issue", issue=YEARS, label="Ours")
+    assert by_id(team, BEN)[YEARS]["label"] == "Ours"
+    assert by_id(team, CY)[YEARS]["label"] != "Ours" and get(team, "/edits", who=CY)["edits"] == []
+    undo(team, e["id"], who=CY, ok=404)
+    undo(team, e["id"], who=BEN)
+    assert by_id(team)[YEARS]["label"] != "Ours"
+    assert A.EDITS.get() is None  # nothing leaks out of a request
+
+
+# ---- the log after a rebuild, on the bundle itself
+def rebuilt(b, groups: dict[str, str], themes: dict[str, str] | None = None):
+    """The same claims, with claims moved to other issues and themes renumbered, as a rebuild would."""
+    from dataclasses import replace
+
+    claims = b.claims.assign(issue_id=[groups.get(c, i) for c, i in zip(b.claims["claim_id"], b.claims["issue_id"], strict=True)])
+    issues = b.issues[b.issues["issue_id"].isin(set(claims["issue_id"]))].copy()
+    tables = {"claims": claims, "issues": issues}
+    if themes:
+        issues["theme_id"] = issues["theme_id"].map(themes)
+        tables["themes"] = b.themes.assign(theme_id=b.themes["theme_id"].map(themes))
+    return replace(b, **tables)
+
+
+def test_edits_survive_renumbered_themes():
+    import issue_edits as E
+
+    b = A.built(D)
+    t = b.issues.set_index("issue_id")["theme_id"]
+    log = [{"id": "e1", "kind": "rename_theme", "members": [YEARS], "label": "Deadlines"},
+           {"id": "e2", "kind": "merge_themes", "members": [YEARS], "others": [[LINES]], "label": None}]  # fmt: skip
+    swap = dict(zip(sorted(t), sorted(t, reverse=True), strict=True))
+    out, skipped = E.apply(rebuilt(b, {}, swap), log)
+    assert skipped == {} and len(out.themes) == 2
+    now = out.issues.set_index("issue_id")["theme_id"]
+    assert now[YEARS] == now[LINES] == swap[t[YEARS]]
+    assert out.themes.set_index("theme_id").loc[now[YEARS], "name"] == "Deadlines"
+
+
+def test_edits_that_no_longer_fit_are_skipped_and_say_why():
+    import issue_edits as E
+
+    b = A.built(D)
+    log = [{"id": "e1", "kind": "rename_issue", "issue": LINES, "label": "Pay for it"},
+           {"id": "e2", "kind": "split_issue", "issue": YEARS, "claims": ["C3"], "label": "Keep ten years"},
+           {"id": "e3", "kind": "merge_issues", "issue": NOTICES, "issues": ["I77"], "label": None}]  # fmt: skip
+    _, skipped = E.apply(b, log)
+    assert skipped == {"e3": E.GONE}
+    # the rebuild puts the private-line claims in issue 1 and takes C3 out of it
+    moved = rebuilt(b, {"C4": YEARS, "C5": YEARS, "C7": YEARS, "C3": NOTICES})
+    out, skipped = E.apply(moved, log)
+    assert skipped == {"e1": E.MOVED, "e2": E.APART, "e3": E.GONE}
+    assert "Pay for it" not in set(out.issues["label"])
+
+
+def test_recounting_matches_the_builder():
+    """Every issue and theme counted again from its claims gives the numbers the builder wrote."""
+    import issue_edits as E
+
+    b = A.built(D)
+    r = E.Replay(b)
+    r.dirty = set(r.members)
+    out = E._rebuild(r)
+    cols = ["n_claims", "n_letters", "n_letters_incl_copies", "n_campaigns", "backers", "opponents", "independent", "stances"]
+    key = lambda d: d.sort_values("issue_id").set_index("issue_id")[cols].to_dict()
+    assert key(out.issues) == key(b.issues)
+    tcols = ["theme_id", "name", "n_issues", "n_claims", "independent", "n_letters"]
+    assert out.themes[tcols].to_dict("records") == b.themes[tcols].to_dict("records")

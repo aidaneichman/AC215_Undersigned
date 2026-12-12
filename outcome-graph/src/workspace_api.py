@@ -11,6 +11,7 @@ Rows are platform_items (platform_api.py), one per saved thing, under these kind
     ws_section   <team>:<docket>:<section>    who has a section
     ws_issue     <team>:<docket>:<issue id>   one issue's own assignee and status
     ws_response  <team>:<docket>:<issue id>   the response written for an issue
+    ws_edit      <random>                     one rename, merge or split (issue_edits.py)
 
 Issue ids are resolved through analysis.resolve_issue when read, never rewritten. When a rebuild or a
 merge puts two saved issues into one, both rows stay: the merged issue shows the row saved under its
@@ -19,6 +20,7 @@ own id (or the latest one) and takes the least advanced status, until someone up
 
 from __future__ import annotations
 
+import secrets
 from collections import Counter, defaultdict
 from datetime import date
 from functools import lru_cache
@@ -27,6 +29,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
@@ -34,13 +37,14 @@ import analysis as A
 import config
 import db
 import hub
+import issue_edits
 import platform_api as P
 import teams
 from store import available
 
 
 def member(request: Request) -> tuple[dict, dict]:
-    """The caller and their team. 401 signed out, 403 without a team. Runs before every route."""
+    """The caller and their team. 401 signed out, 403 without a team."""
     if not hasattr(request.state, "member"):
         u = teams.who(request)
         team = P._team(u)
@@ -50,7 +54,39 @@ def member(request: Request) -> tuple[dict, dict]:
     return request.state.member
 
 
-router = APIRouter(prefix="/api/workspace", dependencies=[Depends(member)])
+def _edit_log(team: dict) -> dict[str, list[dict]]:
+    """The team's edits that count, oldest first, per rule."""
+    out: dict[str, list[dict]] = defaultdict(list)
+    for e in P._all("ws_edit", team=team["id"]):
+        if not e.get("undone_by"):
+            out[e["docket"]].append(e)
+    return out
+
+
+def _use_edits(log: dict[str, list[dict]]) -> None:
+    """From here on, this request's analysis.load() shows these edits."""
+    A.EDITS.set(lambda b: issue_edits.view(b, log.get(b.docket, []))[0])
+
+
+async def staff(request: Request) -> None:
+    """Runs before every workspace route. It is async so that the edits it sets reach the route: a
+    plain function would set them in a worker thread of its own."""
+    _, team = await run_in_threadpool(member, request)
+    _use_edits(await run_in_threadpool(_edit_log, team))
+
+
+async def show_edits(request: Request) -> None:
+    """For routers that have their own checks, like the analysis pages: a team sees its own edits, and
+    everybody else, and the public pages, see the analysis as it was built."""
+    if not request.url.path.startswith("/api/analysis/"):
+        return
+    try:
+        await staff(request)
+    except HTTPException:
+        return
+
+
+router = APIRouter(prefix="/api/workspace", dependencies=[Depends(staff)])
 STATUS = ["unassigned", "drafting", "in review", "final"]
 MAX_BULK = 200
 
@@ -544,6 +580,113 @@ def save_response(key: str, issue_id: str, body: ResponseIn, request: Request) -
         work.save(iid, sec, u, status="drafting")
         work = Work(team, docket)
     return {**_responses(team, docket, iid), "work": work.of(iid, sec)}
+
+
+# ------------------------------------------------------------------ rename, merge and split (F4)
+class EditIn(BaseModel):
+    kind: str
+    issue: str | None = None
+    issues: list[str] = []
+    claims: list[str] = []
+    theme: str | None = None
+    themes: list[str] = []
+    label: str = ""
+    built_at: str | None = None  # the analysis the writer was looking at; theme ids change with it
+
+
+def _edit_data(docket: str, e: EditIn) -> tuple[dict, str]:
+    """What to save for an edit, checked, and a line that says what it did."""
+    b = A.load(docket)
+    label = " ".join(e.label.split())[:300]
+    need = lambda ok, msg: None if ok else _bad(msg)
+    need(e.kind in issue_edits.KINDS, "Unknown edit.")
+    need(label or e.kind.startswith("merge"), "Give it a name.")
+    name = lambda i: b.issue_by_id.loc[i, "label"]
+    if e.kind.endswith("theme") or e.kind.endswith("themes"):
+        if e.built_at and e.built_at != b.manifest.get("built_at"):
+            raise HTTPException(409, "The analysis was rebuilt since you opened this page. Reload it and try again.")
+        themes = dict(zip(b.themes["theme_id"], b.themes["name"], strict=True))
+        members = lambda t: b.issues.loc[b.issues["theme_id"] == t, "issue_id"].tolist()
+        if e.kind == "split_theme":
+            ids = list(dict.fromkeys(_issue_or_404(docket, i) for i in e.issues))
+            need(ids, "Pick the issues that make the new theme.")
+            src = {b.issue_by_id.loc[i, "theme_id"] for i in ids}
+            need(len(src) > 1 or len(ids) < len(members(next(iter(src)))), "That is the whole theme. Rename it instead.")
+            return {"issues": ids, "label": label}, f"Split {len(ids)} issue{'s' * (len(ids) > 1)} from \u201c{themes[next(iter(src))]}\u201d into \u201c{label}\u201d"
+        if e.theme not in themes:
+            raise HTTPException(404, "No such theme on this rule.")
+        if e.kind == "rename_theme":
+            return {"members": members(e.theme), "label": label}, f"Renamed the theme \u201c{themes[e.theme]}\u201d to \u201c{label}\u201d"
+        others = [t for t in dict.fromkeys(e.themes) if t != e.theme]
+        need(others and all(t in themes for t in others), "Pick at least two themes to merge.")
+        return ({"members": members(e.theme), "others": [members(t) for t in others], "label": label or None},
+                f"Merged {', '.join(f'\u201c{themes[t]}\u201d' for t in others)} into \u201c{label or themes[e.theme]}\u201d")  # fmt: skip
+    iid = _issue_or_404(docket, e.issue or "")
+    if e.kind == "rename_issue":
+        return {"issue": iid, "label": label}, f"Renamed \u201c{name(iid)}\u201d to \u201c{label}\u201d"
+    if e.kind == "merge_issues":
+        others = [i for i in dict.fromkeys(_issue_or_404(docket, i) for i in e.issues) if i != iid]
+        need(0 < len(others) <= MAX_BULK, f"Pick 2 to {MAX_BULK} issues to merge.")
+        return ({"issue": iid, "issues": others, "label": label or None},
+                f"Merged {f'\u201c{name(others[0])}\u201d' if len(others) == 1 else f'{len(others)} issues'} into \u201c{label or name(iid)}\u201d")  # fmt: skip
+    own = {c["claim_id"] for c in A.claims_for_issue(docket, iid)}
+    move = sorted(own & set(e.claims))
+    need(move, "Pick the claims that make the new issue.")
+    need(len(move) < len(own), "That is every claim in the issue. Rename it instead.")
+    need("C" + iid.removeprefix("I") not in move, "The claim an issue is named by stays in it. Pick the other claims instead.")
+    return {"issue": iid, "claims": move, "label": label}, f"Split {len(move)} claim{'s' * (len(move) > 1)} from \u201c{name(iid)}\u201d into \u201c{label}\u201d"
+
+
+def _bad(msg: str):
+    raise HTTPException(400, msg)
+
+
+@router.get("/{key}/themes")
+def themes(key: str, request: Request) -> dict:
+    docket = _docket(key)
+    return {"built_at": A.built(docket).manifest.get("built_at"), "themes": A.themes(docket)}
+
+
+@router.get("/{key}/edits")
+def edits(key: str, request: Request) -> dict:
+    """The team's edit log, newest first. `skipped` says why an edit does not fit since a rebuild."""
+    _, team = member(request)
+    docket = _docket(key)
+    skipped = issue_edits.view(A.built(docket), _edit_log(team).get(docket, []))[1]
+    return {"edits": [{"id": e["id"], "kind": e["kind"], "summary": e["summary"], "by": e["by"], "at": e["created_at"],
+                       "undone_by": e.get("undone_by"), "skipped": skipped.get(e["id"])}
+                      for e in reversed(_saved("ws_edit", team, docket))]}  # fmt: skip
+
+
+@router.post("/{key}/edits")
+def add_edit(key: str, body: EditIn, request: Request) -> dict:
+    u, team = member(request)
+    docket = _docket(key)
+    data, summary = _edit_data(docket, body)
+    eid = secrets.token_hex(6)
+    row = {"docket": docket, "kind": body.kind, "summary": summary, "by": u["name"], **data}
+    why = issue_edits.view(A.built(docket), [*_edit_log(team).get(docket, []), {**row, "id": eid}])[1].get(eid)
+    if why:
+        raise HTTPException(400, why)
+    P._put("ws_edit", eid, row, team=team["id"])
+    _use_edits(_edit_log(team))
+    teams._post(team["id"], u, "note", {"label": f"{summary[0].lower()}{summary[1:]}"[:200], "href": f"{_href(docket)}?view=edits"})
+    at = "I" + data["claims"][0].removeprefix("C") if data.get("claims") else data.get("issue")  # a split opens the new issue
+    return {"id": eid, "summary": summary, "issue": at and A.resolve_issue(docket, at)}
+
+
+@router.delete("/{key}/edits/{eid}")
+def undo_edit(key: str, eid: str, request: Request) -> dict:
+    """Take an edit out of the log's effect. The row stays, with who undid it."""
+    u, team = member(request)
+    e = P._get("ws_edit", eid)
+    if not e or e["team_id"] != team["id"] or e["docket"] != _docket(key):
+        raise HTTPException(404, "No such edit.")
+    if not e.get("undone_by"):
+        keep = {k: v for k, v in e.items() if k not in ("id", "owner", "team_id", "created_at", "updated_at")}
+        P._put("ws_edit", eid, {**keep, "undone_by": u["name"]}, team=team["id"])
+        _use_edits(_edit_log(team))
+    return edits(key, request)
 
 
 # ------------------------------------------------------------------ pages (they ask for the data themselves)
