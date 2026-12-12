@@ -29,7 +29,7 @@ function sub(n) {
 function card(key, n, x, y, w) {
   const at = `left:${x}px;top:${y}px;--w:${w}px`;
   const ref = `data-n="${esc(`${n.kind}:${n.id}`)}"`;
-  if (n.kind === "issue") return `<a class="an-node issue" ${ref} style="${at}" href="${esc(itemHref(key, "issue", n.id))}" title="${esc(n.label)}"><span class="l">${esc(n.label)}</span><span class="c"><b>${fmt(n.weight)}</b>${n.side === "against" ? `<span class="ag">against</span>` : n.weight === 1 ? "backer" : "backers"}</span></a>`;
+  if (n.kind === "issue") return `<a class="an-node issue" ${ref} style="${at}" href="${esc(itemHref(key, "issue", n.id))}" title="${esc(n.label)}"><span class="l">${n.side === "against" ? `<span class="ag">Argues against:</span> ` : ""}${esc(n.label)}</span><span class="c"><b>${fmt(n.weight)}</b>${n.weight === 1 ? "backer" : "backers"}</span></a>`;
   const link = ["section", "organization", "type"].includes(n.kind);
   const tag = link ? "a" : "div";
   return `<${tag} class="an-node" ${ref} style="${at}" ${link ? `href="${esc(itemHref(key, n.kind, n.id))}"` : ""} title="${esc(n.label)}"><span class="l one">${n.kind === "ask" ? "EPA ask: " : ""}${esc(n.label)}</span><span class="c">${sub(n)}</span></${tag}>`;
@@ -63,7 +63,7 @@ export function drawGraph(el, key, g, { onMore } = {}) {
   // the centre sits midway between the two columns' inner edges
   const cx = (18 + wL + (W - 18 - wR)) / 2;
   const L = place(left.length, -1), R = place(right.length + (g.more ? 1 : 0), 1);
-  const max = Math.max(1, ...left.concat(right).map((n) => n.weight || 0));
+  const max = Math.max(20, ...left.concat(right).map((n) => n.weight || 0));
   const line = (n, [x, y, w], side) => {
     const x0 = cx + side * wC / 2, x1 = x - side * w / 2, mx = (x0 + x1) / 2;
     return `<path data-n="${esc(`${n.kind}:${n.id}`)}" class="${n.side === "against" ? "against" : ""}" stroke-width="${(1 + 4 * Math.sqrt((n.weight || 0) / max)).toFixed(1)}" d="M${x0} ${cy} C${mx} ${cy} ${mx} ${y} ${x1} ${y}"/>`;

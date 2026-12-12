@@ -18,6 +18,7 @@ main.className = "sf-page";
 let O = null;
 const qs = () => new URLSearchParams(location.search);
 const plural = (n, one, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`;
+const sender = (x) => x.organization || x.org || { individual: "An individual", unknown: "Anonymous" }[x.commenter_type] || x.type_label || x.commenter_type;
 const regs = (id) => `https://www.regulations.gov/comment/${encodeURIComponent(id)}`;
 
 const head = (title, kind = "") => `<div class="an-head"><div>
@@ -31,7 +32,7 @@ const row = (href, title, sub, nums, cls = "") => `<a class="an-row" style="--n:
 const header = (first, cols) => `<div class="an-row hd" style="--n:${cols.length}"><span>${first}</span>${cols.map((c) => `<span class="n">${c}</span>`).join("")}</div>`;
 const list = (hd, rows, none) => `<div class="an-list">${rows.length ? hd + rows.join("") : `<div class="an-empty">${esc(none)}</div>`}</div>`;
 const issueRow = (i) => row(itemHref(KEY, "issue", i.issue_id), i.label, `${esc(i.section)}${i.n_campaigns ? `, ${plural(i.n_campaigns, "campaign")}` : ""}${i.significant ? ", brings data, law or an alternative" : ""}`,
-  [[i.backers, "backers"], [i.opponents, "against"], [i.n_letters_incl_copies, "letters with copies"]], "lb");
+  [[i.backers, i.backers === 1 ? "backer" : "backers"], [i.opponents, "against"], [i.n_letters_incl_copies, "letters with copies"]], "lb");
 const ISSUE_HEAD = header("Issue", ["Backers", "Against", "With copies"]);
 
 /** A ranked, searchable issue list for `filter`, used by the Issues view and under every graph. */
@@ -96,6 +97,7 @@ function landing() {
     <div class="an-bar"><nav class="an-seg" aria-label="Views">${VIEWS.map(([k, l]) => `<a href="${BASE}?view=${k}" data-v="${k}" class="${k === view ? "on" : ""}" ${k === view ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>
       ${find ? `<div class="an-tools"><input class="sf-input" type="search" placeholder="${find}" aria-label="${find}" value="${esc(qs().get("q") || "")}"></div>` : ""}</div>
     <div id="view"></div>`;
+  $(".an-seg .on").scrollIntoView({ block: "nearest", inline: "center" });
   let seq = 0;
   const draw = async (q) => {
     const el = document.createElement("div"), mine = ++seq;
@@ -116,11 +118,11 @@ async function item() {
   const c = r.graph.center, x = r.issue;
   document.title = `${c.label.slice(0, 70)} · Undersigned`;
   main.innerHTML = `${head(c.kind === "section" ? `${c.label} ${c.title || ""}` : c.label, KIND[c.kind])}<div id="graph"></div><div id="under" class="sf-sec"></div>`;
-  const under = $("#under"), showList = () => under.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  const under = $("#under"), showList = () => ($("#behind") || under).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   const draw = () => drawGraph($("#graph"), KEY, r.graph, { onMore: showList });
   draw();
   if (!phone) new ResizeObserver(() => { if ($("#graph").clientWidth !== draw.w) { draw.w = $("#graph").clientWidth; draw(); } }).observe($("#graph"));
-  if (x) return issueBody(under, x);
+  if (x) return issueBody(under, x, r.graph);
   return issueList(under, { [{ section: "section", theme: "theme", organization: "org", type: "type" }[c.kind]]: c.id });
 }
 
@@ -131,9 +133,18 @@ const ANSWER = {
 };
 const verdict = (a) => `<span class="an-ans" style="--c:${VERDICT[a.verdict]?.c || "var(--sf-ink3)"}">${esc(VERDICT[a.verdict]?.l || a.verdict)}</span>`;
 
-async function issueBody(el, x) {
+/** Every organization, group and campaign behind an issue, the ones the graph folded included. */
+function behind(g) {
+  const all = g.spokes.concat(g.more?.items || []).filter((n) => !["section", "ask"].includes(n.kind));
+  const what = (n) => (n.kind === "campaign" ? "One campaign" : n.kind === "organization" ? n.type_label : n.weight === 1 ? "One letter" : `${fmt(n.weight)} letters, each its own`);
+  return all.map((n) => { const cells = `<span><span class="t lb">${esc(n.label)}</span><div class="s">${esc(what(n))}</div></span><span class="n">${n.side === "against" ? "against" : "backs it"}</span>`;
+    return n.kind === "campaign" ? `<div class="an-row" style="--n:1">${cells}</div>` : `<a class="an-row" style="--n:1" href="${esc(itemHref(KEY, n.kind, n.id))}">${cells}</a>`; }).join("");
+}
+
+async function issueBody(el, x, g) {
   el.innerHTML = `<div class="an-cols"><section><h2 class="sf-h2">In commenters' words</h2>
-      <div class="an-list">${x.quotes.map((q) => `<blockquote class="an-quote"><p>${esc(q.quote)}</p><footer>${esc(q.org || { individual: "An individual", unknown: "Anonymous" }[q.commenter_type] || q.commenter_type)}${q.side === "against" ? ", arguing against" : ""} · <a href="${regs(q.letter_id)}" target="_blank" rel="noopener">${esc(q.letter_id)}</a></footer></blockquote>`).join("")}</div></section>
+      <div class="an-list">${x.quotes.map((q) => `<blockquote class="an-quote"><p>${esc(q.quote)}</p><footer>${esc(sender(q))}${q.side === "against" ? ", arguing against" : ""} · <a href="${regs(q.letter_id)}" target="_blank" rel="noopener">${esc(q.letter_id)}</a></footer></blockquote>`).join("")}</div>
+      <h2 class="sf-h2" id="behind" style="margin-top:24px">Who is behind it</h2><div class="an-list">${behind(g)}</div></section>
     <aside class="an-side"><div class="sf-card sf-pad"><h2 class="sf-h2">Backing</h2><p>${backers(x.backers)}, ${fmt(x.opponents)} against. ${plural(x.n_letters_incl_copies, "letter")} counting every campaign copy.</p>
         ${x.theme ? `<p>Theme: <a href="${esc(itemHref(KEY, "theme", x.theme.theme_id))}" style="color:var(--sf-em)">${esc(x.theme.name)}</a></p>` : ""}</div>
       <div class="sf-card sf-pad"><h2 class="sf-h2">EPA's answer on this rule</h2>${x.ask ? `<p>${verdict(x.ask)}</p><p><a href="/ask/${esc(O.rule.key)}-${esc(x.ask.ask_id.replace(/^ask:/, "").replace(":", "-"))}" style="color:inherit">${esc(x.ask.label)}</a></p>${x.ask.quote ? `<blockquote class="an-said">${esc(x.ask.quote)}</blockquote>` : ""}<p class="sf-muted">${ANSWER[x.ask.match]}</p>` : "<p>No EPA ask is close enough to this issue to show.</p>"}</div>
@@ -141,7 +152,7 @@ async function issueBody(el, x) {
   const r = await api(`${API}/issue-letters/${encodeURIComponent(x.issue_id)}`);
   if (r._err) return;
   $("#lh").innerHTML = `Letters <span class="sf-muted">${fmt(r.letters)}</span>`;
-  $("#letters").innerHTML = r.items.map((l) => `<div><a href="${regs(l.letter_id)}" target="_blank" rel="noopener">${esc(l.letter_id)}</a><span>${esc(l.organization || l.type_label)}${l.campaign_id ? `, campaign of ${fmt(l.campaign_size)}` : ""}${l.how === "manual" ? ", placed by your team" : ""}</span></div>`).join("");
+  $("#letters").innerHTML = r.items.map((l) => `<div><a href="${regs(l.letter_id)}" target="_blank" rel="noopener">${esc(l.letter_id)}</a><span>${esc(sender(l))}${l.campaign_id ? `, campaign of ${fmt(l.campaign_size)}` : ""}${l.how === "manual" ? ", placed by your team" : ""}</span></div>`).join("");
 }
 
 // ------------------------------------------------------------------ placing letters by hand
@@ -152,7 +163,7 @@ async function unplaced() {
     <p class="an-lede">${plural(r.total, "letter")} make no specific claim we could find, or were never read. Read one and place it in an issue, or leave it here. Placing a campaign copy places its whole campaign.</p>
     ${r.placed.length ? `<section class="sf-sec"><h2 class="sf-h2" style="margin-bottom:10px">Placed by your team</h2><div class="an-list" id="placed">${r.placed.map((p) => `<div class="an-row" style="--n:1"><span><a class="t lb" style="color:inherit" href="${esc(itemHref(KEY, "issue", p.issue_id))}">${esc(p.label)}</a><div class="s">${esc(p.letter_id)}, placed by ${esc(p.by)}</div></span><button type="button" class="sf-btn sm" data-undo="${esc(p.letter_id)}">Take back</button></div>`).join("")}</div></section>` : ""}
     <section class="sf-sec"><h2 class="sf-h2" style="margin-bottom:10px">Not placed</h2><div class="an-list" id="unplaced">${r.items.map((l) => `<article class="an-letter" data-l="${esc(l.letter_id)}">
-      <b>${esc(l.organization || l.type_label)}</b> <span class="sf-muted">· <a href="${regs(l.letter_id)}" target="_blank" rel="noopener" style="color:var(--sf-em);text-decoration:none">${esc(l.letter_id)}</a>${l.campaign_id ? ` · campaign of ${fmt(l.campaign_size)}` : ""}${l.status === "unread" ? " · not read" : ""}</span>
+      <b>${esc(sender(l))}</b> <span class="sf-muted">· <a href="${regs(l.letter_id)}" target="_blank" rel="noopener" style="color:var(--sf-em);text-decoration:none">${esc(l.letter_id)}</a>${l.campaign_id ? ` · campaign of ${fmt(l.campaign_size)}` : ""}${l.status === "unread" ? " · not read" : ""}</span>
       <p class="tx">${esc(l.text.trim() || "No text. The letter may be an attachment we could not read.")}</p>
       <div class="an-place"><input class="sf-input" type="search" placeholder="Find the issue it raises" aria-label="Find the issue ${esc(l.letter_id)} raises" autocomplete="off"><div class="an-hits" hidden></div></div></article>`).join("") || `<div class="an-empty">Every letter belongs to an issue.</div>`}</div>
       ${r.total > r.items.length ? `<p class="an-hint" style="margin-top:10px">Showing the first ${fmt(r.items.length)} of ${fmt(r.total)}. Place some to see the rest.</p>` : ""}</section>`;

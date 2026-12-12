@@ -122,3 +122,13 @@ def test_moves_are_added_to_postgres_never_updated(client, signed_in, monkeypatc
     mine = [s for s in signed_in.sql if "analysis_moves" in s]
     assert mine[0].startswith("INSERT INTO analysis_moves")
     assert not any(s.startswith(("UPDATE", "DELETE")) for s in mine)
+
+
+def test_letter_text_drops_headers_signatures_and_contacts():
+    f = analysis_api.without_contacts
+    got = f("From: Ida Cole <ida@x.org> Sent: Monday To: LCRI Subject: Pipes Please fix our pipes. "
+            "Call 202-555-0101. Thanks Ida Cole 12 Elm Street Caution: This email originated from outside links.")  # fmt: skip
+    assert got == "Pipes Please fix our pipes. Call [phone]."
+    assert f("Who is responsible? Thank you! Ida Cole, P.E. COLE INC 12 Elm Street Reno, NV") == "Who is responsible?"
+    assert f("Thank you") == "Thank you"
+    assert f("") == ""

@@ -87,6 +87,8 @@ ORG_LIKE_NAME = [
 ]  # fmt: skip
 PERSON = re.compile(
     r"surname|illegible|,?\s(md|m\.d\.|phd|ph\.d\.|rn|esq|jr|sr)\b\.?|^[a-z'\-]+ (and|&) [a-z'\-]+ [a-z'\-]+$", re.IGNORECASE)
+# a surname the classifier reads as a chamber of commerce
+CHAMBERS = re.compile(r"^[a-z'\-]+( [a-z]\.?)? chambers$", re.IGNORECASE)
 ORG_WORD = re.compile(r"\b(of|the|for|on|to|in)\b|\d", re.IGNORECASE)
 
 
@@ -95,6 +97,8 @@ def commenter_type(org: str) -> str:
     from organizations in names the sender typed."""
     if org and TRIBE.search(org):
         return "tribe"
+    if org and CHAMBERS.search(org):
+        return "individual"
     kind = stakeholder(org)
     if kind == "individual":
         return next((k for rx, k in ORG_LIKE_NAME if rx.search(org)), kind)
@@ -333,7 +337,7 @@ def commenter_types(docket: str) -> list[dict]:
 
 
 def _issue_ids_for(b: Bundle, kind: str, item_id: str) -> pd.DataFrame:
-    """Issues touching an item, with how many independent units of that item back them."""
+    """Issues touching an item, with the number each is ranked by."""
     c = b.claims
     if kind == "section":
         sub = b.issues[b.issues["section_ref"] == item_id]
@@ -350,7 +354,10 @@ def _issue_ids_for(b: Bundle, kind: str, item_id: str) -> pd.DataFrame:
         w = m.groupby("issue_id")["unit"].nunique().rename("weight")
         side = m.groupby("issue_id")["side"].agg(lambda s: "against" if (s == "against").sum() > (s == "for").sum() else "for")
         sub = b.issue_by_id.loc[w.index].reset_index(drop=True)
-        return sub.assign(weight=w.to_numpy(), side=side.loc[w.index].to_numpy())
+        # a type ranks issues by how many of its own commenters raise them; one organization is always
+        # one backer, so its issues rank by everyone who backs them
+        weight = w.to_numpy() if kind == "type" else sub["independent"].to_numpy()
+        return sub.assign(weight=weight, side=side.loc[w.index].to_numpy())
     raise KeyError(kind)
 
 
@@ -375,7 +382,8 @@ def issues(
     keys = {"backers": ["backers", "independent"], "independent": ["independent", "backers"],
             "opponents": ["opponents", "independent"], "copies": ["n_letters_incl_copies", "independent"],
             "claims": ["n_claims", "independent"]}.get(sort, ["backers", "independent"])  # fmt: skip
-    df = df.sort_values(keys + ["issue_id"], ascending=[False, False, True])
+    keys += [k for k in ["n_letters_incl_copies"] if k not in keys]
+    df = df.sort_values([*keys, "issue_id"], ascending=[False] * len(keys) + [True])
     return {"total": len(df), "offset": offset,
             "items": [_issue_row(b, r) for r in df.iloc[offset : offset + limit].to_dict("records")]}
 
@@ -608,7 +616,8 @@ def item_neighbourhood(docket: str, kind: str, item_id: str, cap: int = 10) -> d
         rest, more = _fold([n for n in spokes if n["kind"] not in ("section", "ask")], cap - len(fixed))
         return {"center": center, "spokes": fixed + rest, "more": more, "links": []}
 
-    sub = _issue_ids_for(b, kind, item_id).sort_values(["weight", "issue_id"], ascending=[False, True])
+    sub = _issue_ids_for(b, kind, item_id).sort_values(
+        ["weight", "independent", "n_letters_incl_copies", "issue_id"], ascending=[False, False, False, True])
     n_shown = len(sub) if len(sub) <= cap else cap - 1
     nodes = [
         _node("issue", r["issue_id"], r["label"], r["weight"], backers=int(r["backers"]),
