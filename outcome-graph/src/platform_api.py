@@ -37,6 +37,7 @@ import config
 import db
 import federal_register
 import hub
+import privacy
 import teams
 from store import ROOT, available
 
@@ -497,6 +498,17 @@ def rule_campaigns(key: str) -> dict:
     return {"docket": r["docket"], "title": r["title"], **_campaigns(r["docket"])}
 
 
+_INTRODUCTION = re.compile(r"\b((?i:my name is|i am|i'm|this is))((?: [A-Z][\w'.-]*){2,3})")
+OPENING_WORDS = 60
+
+
+def _opening(text: str) -> str:
+    """The first words of a form letter, which is what identifies the campaign. Stops well before a
+    signature, and blanks contact details and an introduction by name."""
+    text = " ".join(privacy.mask_text(text, sign_off=True).split()[:OPENING_WORDS])
+    return _INTRODUCTION.sub(lambda m: m.group(1) + " " + privacy.BLANK * 5, text)
+
+
 @router.get("/api/rule/{key}/campaigns/{cid}")
 def rule_campaign(key: str, cid: str) -> dict:
     r = _built_with(key, "campaigns")
@@ -508,7 +520,8 @@ def rule_campaign(key: str, cid: str) -> dict:
     text = str(reps[reps.representative_letter_id == row["rep"]].text.iloc[0])
     assign = pd.read_parquet(base / "assignments.parquet")
     members = assign[assign.campaign_id == cid].sort_values("similarity", ascending=False)
-    return {**row, "text": text[:6000], "truncated": len(text) > 6000,
+    start = _opening(text)
+    return {**row, "text": start, "truncated": len(start) < len(" ".join(text.split())),
             "letters": [{"id": m.letter_id, "similarity": None if pd.isna(m.similarity) else round(float(m.similarity), 2),
                          "url": f"https://www.regulations.gov/comment/{m.letter_id}"} for m in members.itertuples()]}  # fmt: skip
 

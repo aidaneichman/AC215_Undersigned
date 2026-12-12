@@ -37,7 +37,7 @@ def bundle(tmp_path_factory):
     ("Comment submitted by Bill and Ida Cole", "Bill and Ida Cole", "individual"),
     ("Comment submitted by Laura (no surname provided)", "Laura (no surname provided)", "individual"),
     ("Comment submitted by Clarksburg Water Board", "Clarksburg Water Board", "utility"),
-    ("Comment submitted by Ecology Center", "Ecology Center", "other"),
+    ("Comment submitted by Ecology Center", "Ecology Center", "advocacy"),
     ("Comment submitted by Heal the Bay", "Heal the Bay", "other"),
     ("Anonymous public comment", "", "unknown"),
     ("Mass Comment Campaign sponsoring organization unknown. (web)", "", "unknown"),

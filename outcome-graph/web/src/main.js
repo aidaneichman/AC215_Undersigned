@@ -110,7 +110,7 @@ async function pickRule() {
   const m = RULE.meta;
   if (m.title) {
     $("#brand h1").textContent = m.title;
-    $("#brand .sub").innerHTML = `EPA · proposed ${esc(m.proposed)} → final ${esc(m.final)} · <span id="stat-line"></span>`;
+    $("#brand .sub").innerHTML = `EPA · proposed ${esc(m.proposed)} → final ${esc(m.final)}<span id="stat-line"></span>`;
     document.title = `${m.short} outcomes · Undersigned`;
   }
   // The rule's tabs. This page is Outcomes; Changes is the rewrite page; the rest live under /rule/<short>/<tab>.
@@ -214,9 +214,7 @@ async function load() {
   if (import.meta.env.DEV && location.search.includes("coachfixture")) {  // local layout check only
     fetch("/coach-fixture.json").then((r) => r.json()).then((r) => { tab("coach"); $("#coach-draft").value = r.draft; st.coachSync?.(); renderCoach(r); });
   }
-  $("#stat-line").textContent = data.stats.comments
-    ? `${fmt(data.stats.comments)} comments EPA answered · ${fmt(data.stats.orgs)} commenters`
-    : `${fmt(data.stats.asks)} asks · EPA summarized comments without naming commenters`;
+  $("#stat-line").textContent = data.stats.comments ? "" : " · EPA summarized comments without naming commenters";
   const cam = renderer.getCamera();
   cam.setState({ x: 0.5, y: 0.5, ratio: 1.16, angle: 0 });
   cam.animate({ x: 0.5, y: 0.5, ratio: 1.08 }, { duration: 2600, easing: "quadraticOut" });
@@ -1107,8 +1105,7 @@ function buildLegend() {
           <div class="dd-note">Number = commenters in the group</div>
         </div></span></span>` : ""}
       <span id="f-count"></span>
-    </div>
-    <div class="lg-help">Each dot is one thing commenters asked EPA for. Color is EPA's answer. A ringed dot changed the final rule. <span class="lg-shapes"><i class="shp sq"></i>commenters and <i class="shp dm"></i>rule sections appear when you pick a dot.</span> One column per topic. ${tapWord} a dot to read EPA's answer.</div>`;
+    </div>`;
   document.querySelectorAll("#legend .key[data-v]").forEach((el) => el.addEventListener("click", () =>
     setFilter({ verdict: st.filter.verdict === el.dataset.v ? "" : el.dataset.v })));
   $("#f-all").addEventListener("click", () => setFilter({ verdict: "" }));  // clears the answer only; "anyone" clears the group
@@ -1373,8 +1370,8 @@ function intro() {
   const s = st.data.stats;
   $("#chat").innerHTML = `<div class="intro">
     <h2>Ask the record</h2>
-    <p>Every comment EPA answered on the ${esc(RULE.meta?.title || "rule")}, what commenters asked for, EPA's verdict in its own words, and what changed in the final text. ${fmt(s.asks)} asks${s.excerpts_tied_to_ask ? `, ${fmt(s.excerpts_tied_to_ask)} comment excerpts tied to the ask they argue` : ""}.</p>
-    <div class="suggest">${(SUGGEST[RULE.meta?.short] || SUGGEST.LCRI).map((q) => `<button>${esc(q)}</button>`).join("")}</div></div>`;
+    <p>Ask anything about this rule's comments and EPA's answers.</p>
+    <div class="suggest">${(SUGGEST[RULE.meta?.short] || SUGGEST.LCRI).slice(0, 3).map((q) => `<button>${esc(q)}</button>`).join("")}</div></div>`;
   $("#chat").querySelectorAll(".suggest button").forEach((b) => b.addEventListener("click", () => {
     const v = viewFor(b.textContent);
     if (v && (st.offline || st.left?.ask === 0)) { v(); return; }  // no model: open the answer from the record

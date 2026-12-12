@@ -24,7 +24,7 @@ const verdict = (v) => `<span class="ws-verdict" style="--c:${VERDICT[v]?.c || "
 const MATCH = { same: "A model read both and found the same request.", opposite: "A model read both and found the opposite request.", unchecked: "Matched by wording only. It may ask for something else." };
 
 const EVIDENCE = {
-  quotes: ["Quotes", () => D.quotes.length, () => `${D.quotes.length ? `<p class="ws-hint">${D.quotes[0].checked ? `${D.quotes.length < D.claims ? `${fmt(D.quotes.length)} of ${plural(D.claims, "claim")}, chosen to show each kind of commenter.` : ""} Each quote was checked word for word against its letter.` : "The letters are not on this server, so these quotes were not checked again here."}</p>` : ""}
+  quotes: ["Quotes", () => D.quotes.length, () => `${D.quotes.length ? `<p class="ws-hint">${D.quotes[0].checked ? `${D.quotes.length < D.claims ? `${fmt(D.quotes.length)} of ${fmt(D.claims)} quotes, each` : "Each quote was"} checked against its letter.` : "The letters are not on this server, so these quotes were not checked again here."}</p>` : ""}
       <div class="ws-list">${D.quotes.map((c) => quote(c)).join("") || `<p class="ws-empty">No quote for this issue matches its letter word for word.</p>`}</div>
       ${D.quotes_failed ? `<p class="ws-hint after">${plural(D.quotes_failed, "quote")} left out because the words are not in the letter.</p>` : ""}`],
   letters: ["Comment IDs", () => D.letters.letters, () => `<div class="ws-ids-h"><p class="ws-hint">${plural(D.letters.letters, "comment")} from ${plural(D.letters.independent, "independent commenter")}. Campaign copies are listed with their campaign.</p><button type="button" class="sf-btn sm" id="copy-ids">Copy all IDs</button></div>

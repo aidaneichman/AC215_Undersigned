@@ -135,3 +135,9 @@ a.ot-r:hover { background: var(--hover); color: var(--ink); }
   .op-grid { display: block; }
 }
 .or-o .tedit { font-size: 11.5px; }
+
+/* phone: the buttons go under the title, not on top of it */
+@media (max-width: 640px) {
+  .op-head { flex-direction: column; gap: 12px; }
+  .op-head > * { width: 100%; min-width: 0; }
+}

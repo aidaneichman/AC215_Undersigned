@@ -49,7 +49,7 @@ async function stream(url, json, on, signal) {
 export async function mountCopilot(panel, ws) {
   const base = `/api/workspace/${encodeURIComponent(ws.key)}/issue/${encodeURIComponent(ws.issueId)}`;
   // what the panel knows: the server's reply, what is being written now, and the last checks
-  const S = { tab: "evidence", d: null, cases: {}, busy: null, pick: ws.data.response.option || "decline", live: "", error: {}, inserted: false, note: "", rows: null, stale: true, started: 0 };
+  const S = { tab: "options", d: null, cases: {}, busy: null, pick: ws.data.response.option || "decline", live: "", error: {}, inserted: false, note: "", rows: null, stale: true, started: 0 };
   panel.innerHTML = `<div class="ws-panel-h"><h2 class="sf-h2">Copilot</h2><span class="cp-left sf-muted"></span></div>
     <nav class="ws-tabs cp-tabs" role="tablist" aria-label="Copilot">${TABS.map(([k, l]) => `<button type="button" role="tab" data-cp="${k}">${l}<i></i></button>`).join("")}</nav>
     <div class="cp-body" role="tabpanel"><p class="sf-muted">Looking for evidence.</p></div>`;
@@ -78,26 +78,23 @@ export async function mountCopilot(panel, ws) {
 
   const VIEW = {
     evidence() {
-      const n = d.comments.length, more = n > 3;
-      const against = d.comments.filter((c) => c.side === "against").length;
-      return `<h3>Comments that raise it <span>${fmt(d.letters)}</span></h3>
-        <p class="ws-hint">${plural(n, "comment")} picked to show the range${against ? `, ${fmt(against)} of them against` : ""}. All ${fmt(d.letters)} IDs are under Comment IDs on this page.</p>
-        ${d.comments.map((c, i) => `<div class="cp-item" id="cp-${c.id}" ${more && i > 2 ? "data-more hidden" : ""}><p class="q">“${esc(c.quote)}”</p><small>${esc(c.who)}${c.copies > 1 ? `, campaign of ${fmt(c.copies)}` : ""}${c.side === "against" ? ", against" : ""} · <a href="${regs(c.letter_id)}" target="_blank" rel="noopener">${esc(c.letter_id)}</a>${c.checked === null ? ". Not checked: no letters on this server" : ""}</small></div>`).join("")}
-        ${more ? `<button type="button" class="linkish" data-all>Show ${fmt(n - 3)} more</button>` : ""}
-        <h3>Rule sections a response would cite</h3>
+      const n = d.comments.length;
+      return `<h3>Rule sections a response would cite</h3>
         ${d.sections.map((s) => `<div class="cp-item"><b>§ ${esc(s.section)}</b> ${esc(s.title)}<small>${esc(s.why.join(", ").replace(/^./, (x) => x.toUpperCase()))}.</small>
           ${s.paras.map((p) => `<details id="cp-${p.id}"><summary>${esc(p.cite)} <span>${esc({ unchanged: "same in the final rule", modified: "changed in the final rule", added: "added in the final rule", removed: "proposed, then dropped" }[p.op])}</span></summary><p class="rule">${diff(p.text)}</p></details>`).join("")}</div>`).join("") || `<p class="ws-hint">No section of this rule is close to the issue.</p>`}
         ${d.notes.length ? `<h3>What the agency wrote when it proposed the rule</h3>${d.notes.map((p) => `<details class="cp-item" id="cp-${p.id}"><summary>${esc(p.text.slice(0, 120))}... <span>${esc(p.cite)}</span></summary><p class="rule">${esc(p.text)}</p><small><a href="${esc(p.url)}" target="_blank" rel="noopener">Open the proposal</a></small></details>`).join("")}` : ""}
         <h3>Similar asks on other rules</h3>
         ${d.past.length ? `<p class="ws-hint">Matched by wording, so one can be about something else or ask for the opposite. Open it before you rely on it.</p>${d.past.map((p) => `<div class="cp-item" id="cp-${p.id}"><small>${esc(p.rule)}${p.final ? `, ${esc(p.final)}` : ""}. Verdict on that ask: ${verdict(p.verdict)}</small><a href="${esc(p.href)}" target="_blank">${esc(p.ask)}</a></div>`).join("")}`
-          : `<p class="ws-hint">No ask on another built rule is close to this issue.</p>`}`;
+          : `<p class="ws-hint">No ask on another built rule is close to this issue.</p>`}
+        ${n ? `<details class="sf-fold" style="margin-top:14px"><summary>The ${plural(n, "comment")} the Copilot reads</summary>
+          ${d.comments.map((c) => `<div class="cp-item" id="cp-${c.id}"><p class="q">“${esc(c.quote)}”</p><small>${esc(c.who)}${c.copies > 1 ? `, campaign of ${fmt(c.copies)}` : ""}${c.side === "against" ? ", against" : ""} · <a href="${regs(c.letter_id)}" target="_blank" rel="noopener">${esc(c.letter_id)}</a>${c.checked === null ? ". Not checked: no letters on this server" : ""}</small></div>`).join("")}</details>` : ""}`;
     },
 
     options() {
       const w = d.written.options, busy = S.busy === "options", n = Object.keys(S.cases).length;
       const refs = w && !busy ? w.refs : index(), old = !busy && w?.old;
       const counts = (o) => [o.comments.length && `${plural(o.comments.length, "comment")}`, o.rule.length && `${plural(o.rule.length, "rule paragraph")}`, o.past.length && `${plural(o.past.length, "similar past ask")} decided this way`].filter(Boolean).join(", ");
-      return `<p class="ws-hint">In the order of the decision buttons, not ranked. Staff decide.</p>
+      return `<p class="ws-hint">Not ranked. You decide.</p>
         ${busy ? `<p class="cp-busy" role="status">${n ? `Written ${n} of 4.` : `Reading ${reading(true)}.`} <button type="button" class="linkish" data-stop>Stop</button></p>` : ""}
         ${S.error.options ? `<p class="cp-msg" role="alert">${esc(S.error.options)}</p>` : ""}
         ${!busy ? (n ? `<p class="cp-was">${w ? `Written by the model for ${esc(w.by)}, ${ago(w.at)}.${old ? " The comments on this issue changed since." : ""}` : ""} <button type="button" class="linkish" data-write>Write again</button></p>` : `<button type="button" class="sf-btn primary block" data-write ${d.model.on ? "" : "disabled"}>Write the case for each option</button>`) : ""}
@@ -118,7 +115,7 @@ export async function mountCopilot(panel, ws) {
           <div class="cp-draft" ${busy ? 'aria-busy="true"' : ""}>${draftHtml(text)}</div>` : ""}
         ${text && !busy ? `${S.draftRows?.[S.pick] ? summary(S.draftRows[S.pick]) : ""}
           <div class="cp-acts"><button type="button" class="sf-btn primary" data-insert>Insert into response</button><button type="button" class="sf-btn" data-copytext>Copy</button></div>
-          ${S.inserted ? `<p class="cp-done" role="status">Added below what was in the editor. Nothing was replaced.${set !== S.pick ? ` The decision is still ${set ? NAMES[set] : "Undecided"}. <button type="button" class="linkish" data-set>Set it to ${NAMES[S.pick]}</button>` : ""}</p>` : `<p class="ws-hint">It goes below what is in the editor. Nothing is replaced.</p>`}` : ""}`;
+          ${S.inserted ? `<p class="cp-done" role="status">Added below what was in the editor. Nothing was replaced.${set !== S.pick ? ` The decision is still ${set ? NAMES[set] : "Undecided"}. <button type="button" class="linkish" data-set>Set it to ${NAMES[S.pick]}</button>` : ""}</p>` : ""}` : ""}`;
     },
 
     checks() {
@@ -140,7 +137,7 @@ export async function mountCopilot(panel, ws) {
 
   // ---------------------------------------------------------------- drawing
   function head() {
-    $(".cp-left", panel).textContent = d.model.on ? `${plural(d.model.left, "model call")} left today` : "";
+    $(".cp-left", panel).textContent = d.model.on && d.model.left < 5 ? `${plural(d.model.left, "model call")} left today` : "";
     $$("[data-cp]", panel).forEach((b) => {
       const on = b.dataset.cp === S.tab;
       b.classList.toggle("on", on); b.setAttribute("aria-selected", on);
@@ -159,9 +156,7 @@ export async function mountCopilot(panel, ws) {
     show("evidence");
     const el = $(`#cp-${id}`, panel);
     if (!el) return;
-    $$("[data-more]", body).forEach((x) => { x.hidden = false; });
-    $("[data-all]", body)?.remove();
-    if (el.tagName === "DETAILS") el.open = true;
+    for (let x = el; x && x !== body; x = x.parentElement) if (x.tagName === "DETAILS") x.open = true;
     el.classList.add("here");
     el.scrollIntoView({ block: "center" });
   }

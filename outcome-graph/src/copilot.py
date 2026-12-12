@@ -205,7 +205,7 @@ def gather(docket: str, iid: str) -> Evidence:
         ev.comments.append({"id": f"C{n}", "letter_id": c["letter_id"], "side": c["side"], "who": c["who"], "type": A.TYPE_LABEL.get(c["type"], c["type"]),
                             "copies": c["copies"], "quote": c["quote"], "checked": c["checked"], "offers": c["evidence_type"]})  # fmt: skip
     filed = x["section_info"]["label"].replace("§", "").strip()
-    query = " ".join([x["label"]] * 3 + [c["ask"] for c in claims[:12]])
+    query = " ".join([x["label"]] * 3 + [c["ask"] for c in claims[:12] if isinstance(c["ask"], str)])
     ev.sections = _sections(docket, iid, filed, _nearest(docket, iid, query))
     pre = preamble.load(docket)
     if pre:

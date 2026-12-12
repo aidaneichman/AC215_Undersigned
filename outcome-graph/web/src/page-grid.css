@@ -113,3 +113,9 @@
 .glk-r:hover .glk-t { color: var(--ink-2); }
 .glk-s { text-align: right; color: var(--accent); }
 .glk-a { color: var(--ink-4); font-size: 11px; text-align: right; }
+
+/* phone: the buttons go under the title, not on top of it */
+@media (max-width: 640px) {
+  .gp-head { flex-direction: column; gap: 12px; }
+  .gp-head > * { width: 100%; min-width: 0; }
+}

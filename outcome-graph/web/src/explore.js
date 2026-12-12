@@ -25,7 +25,7 @@ function best(r) {
       <div class="sf-muted">${esc(r.agency)} · ${esc(r.proposed ? `Proposed ${r.proposed} · ` : "")}${when(r)} · <span class="sf-mono">${esc(r.docket)}</span></div>
       <div style="margin:10px 0 6px">${vbar(r.verdicts)}</div>
       <div class="sf-dim"><b style="color:var(--sf-ink)">${fmt(r.asks)}</b> asks · <b style="color:var(--sf-em)">${fmt(r.changed)}</b> changed the rule text${r.comments ? ` · ${fmt(r.comments)} comment excerpts` : ""}</div></div>
-    <div class="acts"><a class="sf-btn primary" href="${esc(r.href)}">Open rule</a><a class="sf-btn" href="/rule/${esc(r.key)}">Open the Oversight map</a></div></div>`;
+    <div class="acts"><a class="sf-btn primary" href="${esc(r.href)}">Open rule</a><a class="sf-btn" href="/rule/${esc(r.key)}">Open the outcome map</a></div></div>`;
 }
 
 function tile(r) {

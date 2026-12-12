@@ -48,7 +48,7 @@ function head() {
       ${me?.team ? `<button type="button" class="sf-btn sm" id="team-follow" ${me.team.watching ? "disabled" : ""}>${me.team.watching ? "On team watchlist" : "Add to team"}</button>` : ""}</div></div>
     <nav class="sf-tabs">${[["overview", "Overview"], ...Object.entries(WHAT).map(([k, v]) => [k, v[0]])].map(([k, l]) => {
       const has = k === "overview" || k === "team" || r.has[k];
-      return `<a href="${esc(tabHref(r, k))}" class="${k === TAB ? "on" : ""} ${has ? "" : "off"}">${TAB_ICON[k]}${k === "outcomes" ? "Outcomes · Oversight map" : l}${has ? "" : "<em>not built</em>"}</a>`;
+      return `<a href="${esc(tabHref(r, k))}" class="${k === TAB ? "on" : ""} ${has ? "" : "off"}">${TAB_ICON[k]}${k === "outcomes" ? "Outcome map" : l}${has ? "" : "<em>not built</em>"}</a>`;
     }).join("")}</nav>`;
 }
 
@@ -108,38 +108,23 @@ function overview() {
         <hr><div class="sf-h2" style="font-size:13px">Your work on this rule</div>${work}<hr>${sources}</aside></div>`;
   }
 
-  const kpis = [
-    D.sections ? [fmt(D.sections.letters), "letters read"] : [fmt(s.commenters), "commenters named"],
-    D.campaigns ? [fmt(D.campaigns.groups), `campaigns, ${fmt(D.campaigns.letters_grouped)} letters`] : [fmt(s.topics), "response topics"],
-    [fmt(s.asks), "asks the agency answered"],
-    [fmt(s.changed), "changed the rule text, as asked", true],
-  ];
-  return `<div class="sf-product">
-    <div class="sf-card sf-gallery"><a class="art" data-ring="${esc(r.key)}" aria-label="Open the Oversight map"></a>
-      <span class="sf-muted" style="font-size:12px">The agency's answer to every ask, by verdict</span><a href="/rule/${esc(r.key)}">Open the Oversight map ›</a></div>
-    <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
-      <div class="sf-kpis">${kpis.map(([n, l, em]) => `<div><b${em ? ' style="color:var(--sf-em)"' : ""}>${n}</b><span>${l}</span></div>`).join("")}</div>
-      ${legend(s.verdicts, s.changed, "Rule text changed as asked")}
-      <div class="sf-muted" id="changed-note" style="font-size:12px;margin-top:-6px"></div>
-      <div class="sf-two">
-        <section><div class="sf-sec-h"><span class="sf-h2">${r.has.sections ? "Sections most argued" : "Topics with most asks"}</span>${r.has.sections ? `<a href="/rule/${esc(r.key)}/sections">All sections ›</a>` : `<a href="/rule/${esc(r.key)}">On the map ›</a>`}</div>
-          <div class="sf-bars" id="top-sections">${r.has.sections ? `<div class="sf-skel" style="height:90px"></div>` : topicBars(s.chapters)}</div></section>
-        <section><div class="sf-sec-h"><span class="sf-h2">${r.has.campaigns ? "Campaigns" : "Topics that changed the rule"}</span>${r.has.campaigns ? `<a href="/rule/${esc(r.key)}/campaigns">All campaigns ›</a>` : ""}</div>
-          <div class="sf-list" id="top-campaigns">${r.has.campaigns ? `<div class="sf-skel" style="height:90px"></div>` : [...s.chapters].sort((a, b) => b.changed - a.changed).slice(0, 5).map((c) => `<div><span>${esc(c.label)}</span><span>${c.changed} of ${c.asks} asks</span></div>`).join("")}</div></section>
-      </div>
-      <section class="sf-card"><div class="sf-pad sf-sec-h" style="margin:0;padding-bottom:0"><span class="sf-h2">Topic areas</span><span class="sf-muted">${s.topics} response topics · ${r.comments ? `${fmt(r.comments)} comment excerpts from ${fmt(s.commenters)} named commenters` : "the agency summarized comments without naming commenters"}</span></div>
-        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Topic area</th><th class="n">Asks</th><th class="n">Adopted or partly</th><th class="n">Changed the rule</th></tr></thead><tbody>
-        ${s.chapters.slice(0, 6).map((c) => `<tr><td>${esc(c.label)}</td><td class="n">${c.asks}</td><td class="n">${c.moved}</td><td class="n">${c.changed}</td></tr>`).join("")}</tbody></table></div></section>
-      <section class="sf-card sf-pad"><div class="sf-h2" style="margin-bottom:8px">Where this rule is</div>${stages(r)}</section>
-    </div>
-    <aside class="sf-card sf-box">${badge("ready")}<div class="sf-dim" style="font-size:12.5px">${r.has.sections && r.has.campaigns
-        ? "Built from every letter and the agency's response to comments."
-        : "Built from the agency's response to comments. Sections and campaigns are not built for this rule yet."} Every quote is checked against the response document.</div>
-      <a class="sf-btn primary" href="/rule/${esc(r.key)}">Open the Oversight map</a>
-      <a class="sf-btn" href="/rules/${esc(r.key)}">See every ask</a>
-      <button type="button" class="sf-btn" id="ask-iris">Ask Iris about this rule</button>
-      <a class="sf-btn ghost" href="/api/export/${esc(r.key)}/asks.csv">Download the asks (CSV)</a>
-      <hr><div class="sf-h2" style="font-size:13px">Your work on this rule</div>${work}<hr>${sources}</aside></div>`;
+  const v = s.verdicts || {}, yes = (v.adopted || 0) + (v.partly_adopted || 0);
+  const agency = esc(r.agency === "Environmental Protection Agency" ? "EPA" : r.agency || "The agency");
+  return `<div class="sf-product calm">
+    <div class="sf-card sf-gallery"><a class="art" href="/rule/${esc(r.key)}" data-ring="${esc(r.key)}" aria-label="Open the outcome map"></a>
+      <a href="/rule/${esc(r.key)}">Open the outcome map ›</a></div>
+    <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
+      <p class="sf-lead">${D.sections ? `${agency} received <b>${fmt(D.sections.letters)}</b> letters. ` : ""}People asked for <b>${fmt(s.asks)}</b> things. ${agency} said yes to <b style="color:var(--sf-em)">${fmt(yes)}</b>, in full or in part.</p>
+      <div class="sf-acts"><a class="sf-btn primary" href="/my-comment">Find my comment</a><button type="button" class="sf-btn" data-org-door>See how my group did</button><a class="sf-btn" href="/rules/${esc(r.key)}">Browse every ask</a></div>
+      ${legend(s.verdicts)}
+      <section><div class="sf-sec-h"><span class="sf-h2">${r.has.sections ? "What people argued about most" : "Topics with most asks"}</span>${r.has.sections ? `<a href="/rule/${esc(r.key)}/sections">All sections ›</a>` : ""}</div>
+        <div class="sf-bars" id="top-sections">${r.has.sections ? `<div class="sf-skel" style="height:90px"></div>` : topicBars(s.chapters)}</div></section>
+      <details class="sf-fold"><summary>Results by topic</summary>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Topic</th><th class="n">Asks</th><th class="n">Yes, in full or part</th></tr></thead><tbody>
+        ${s.chapters.slice(0, 6).map((c) => `<tr><td>${esc(c.label)}</td><td class="n">${c.asks}</td><td class="n">${c.moved}</td></tr>`).join("")}</tbody></table></div></details>
+      <details class="sf-fold"><summary>Sources and downloads</summary>${sources}<a class="sf-btn ghost sm" style="margin-top:10px" href="/api/export/${esc(r.key)}/asks.csv">Download the asks (CSV)</a></details>
+      ${me ? `<details class="sf-fold"><summary>Your work on this rule</summary>${work}</details>` : ""}
+    </div></div>`;
 }
 
 const topicBars = (chapters) => {
@@ -152,12 +137,7 @@ async function fillOverview() {
   const r = D.rule;
   if (r.status !== "ready") return;
   $$("[data-ring]").forEach((a) => ringPreview(a, a.dataset.ring, { labels: 0 }));
-  // The map counts every ask whose text changed in some way; this page counts the ones changed as asked.
-  loadRing(r.key).then((d) => {
-    if (d && d.changed !== D.stats.changed) {
-      $("#changed-note").textContent = `${fmt(D.stats.changed)} asks changed the rule text the way commenters asked. The Oversight map shows ${fmt(d.changed)}: it also counts asks whose text changed in some other way.`;
-    }
-  });
+  $("#tab [data-org-door]")?.addEventListener("click", () => document.querySelector("[data-palette]")?.click());
   if (r.has.sections) {
     const d = await api(`/api/rule/${encodeURIComponent(KEY)}/sections`);
     const top = d._err ? [] : [...d.sections].sort((a, b) => b.passages - a.passages).slice(0, 5);
@@ -165,11 +145,6 @@ async function fillOverview() {
     $("#top-sections").innerHTML = top.map((x) => `<a href="/rule/${esc(r.key)}/sections?ref=${encodeURIComponent(x.num)}" style="display:grid;grid-template-columns:1fr 56px 34px;gap:8px;align-items:center;padding:4px 0;color:var(--sf-ink2);text-decoration:none">
       <span class="t">${esc(x.label)} ${esc(x.title)}</span><span class="track"><i style="width:${(100 * x.passages) / max}%"></i></span><span class="v">${x.passages}</span></a>`).join("")
       || `<div class="sf-muted">${esc(d._err || "No section is cited yet.")}</div>`;
-  }
-  if (r.has.campaigns) {
-    const d = await api(`/api/rule/${encodeURIComponent(KEY)}/campaigns`);
-    $("#top-campaigns").innerHTML = d._err ? `<div class="sf-muted">${esc(d._err)}</div>`
-      : d.campaigns.slice(0, 5).map((c) => `<div><a href="/rule/${esc(r.key)}/campaigns" style="color:var(--sf-ink2);text-decoration:none">${esc(c.excerpt.slice(0, 64))}${c.excerpt.length > 64 ? "…" : ""}</a><span>${c.n_letters} letters</span></div>`).join("");
   }
 }
 
@@ -258,17 +233,15 @@ async function campaigns() {
   const d = await api(`/api/rule/${encodeURIComponent(KEY)}/campaigns`);
   if (d._err) return unbuilt("campaigns");
   const s = d.summary, max = d.campaigns[0]?.n_letters || 1;
-  $("#tab").innerHTML = `<div class="stats4">
-      <div class="stat"><b>${fmt(s.letters)}</b><span>letters with text</span></div><div class="stat"><b>${fmt(s.groups)}</b><span>form-letter groups</span></div>
-      <div class="stat"><b>${fmt(s.letters_grouped)}</b><span>letters inside a group</span></div><div class="stat"><b>${fmt(s.individual)}</b><span>letters on their own</span></div></div>
+  $("#tab").innerHTML = `<p class="sf-lead" style="margin-bottom:16px"><b>${fmt(s.letters_grouped)}</b> of ${fmt(s.letters)} letters were form letters, in <b>${fmt(s.groups)}</b> groups.</p>
     <section class="panel"><header><h2>Form-letter groups</h2><span class="sub">Largest first. Select one to read the representative letter.</span></header>
-      <div class="tbl-wrap"><table class="tbl" id="camp"><thead><tr><th>Representative letter</th><th class="n">Letters</th><th>Received</th><th class="n" title="Mean text overlap of member letters with the representative">Overlap</th><th>Sections cited</th><th>Opening</th></tr></thead><tbody>
+      <div class="tbl-wrap"><table class="tbl" id="camp"><thead><tr><th>Representative letter</th><th class="n">Letters</th><th>Received</th><th>Sections cited</th><th>Opening</th></tr></thead><tbody>
       ${d.campaigns.map((c) => `<tr class="click" data-id="${esc(c.id)}"><td class="nowrap"><span class="mono" style="color:var(--ink-2)">${esc(c.rep.replace(d.docket + "-", "…-"))}</span></td>
         <td class="n"><span class="share-bar"><i style="width:${(100 * c.n_letters) / max}%"></i></span>${c.n_letters}</td>
-        <td class="nowrap dim">${c.first === c.last ? day(c.first) : `${day(c.first).replace(/, \d{4}$/, "")} to ${day(c.last)}`}</td><td class="n dim">${c.similarity == null ? "" : c.similarity.toFixed(2)}</td>
+        <td class="nowrap dim">${c.first === c.last ? day(c.first) : `${day(c.first).replace(/, \d{4}$/, "")} to ${day(c.last)}`}</td>
         <td class="dim">${c.sections.map((x) => esc(x.label)).join(", ") || "none"}</td><td class="dim" style="min-width:260px">${esc(c.excerpt.slice(0, 120))}${c.excerpt.length > 120 ? "…" : ""}</td></tr>`).join("")}
       </tbody></table></div>
-      <div class="foot">Grouped by text overlap (${esc(s.method)}, threshold ${s.threshold}, letters of ${s.min_words} words or more). Built ${day(s.built_at)}. Overlap is the mean share of a member letter's text found in the representative. <a href="/api/export/${esc(KEY)}/campaigns.csv">CSV</a></div></section>`;
+      <div class="foot">Grouped by text overlap (${esc(s.method)}, threshold ${s.threshold}, letters of ${s.min_words} words or more). Built ${day(s.built_at)}. <a href="/api/export/${esc(KEY)}/campaigns.csv">CSV</a></div></section>`;
   $$("#camp tr.click").forEach((tr) => tr.addEventListener("click", async () => {
     const open = tr.nextElementSibling?.classList.contains("detail");
     $$("#camp tr.detail").forEach((x) => x.remove()); $$("#camp tr.is-sel").forEach((x) => x.classList.remove("is-sel"));
@@ -276,9 +249,9 @@ async function campaigns() {
     const c = await api(`/api/rule/${encodeURIComponent(KEY)}/campaigns/${encodeURIComponent(tr.dataset.id)}`);
     if (c._err) return toast(c._err);
     tr.classList.add("is-sel");
-    tr.insertAdjacentHTML("afterend", `<tr class="detail"><td colspan="6"><div class="form-row" style="justify-content:space-between;margin-bottom:8px"><b>Representative letter, ${c.words} words</b><a class="btn sm" href="${esc(c.url)}" target="_blank" rel="noopener">Open on Regulations.gov</a></div>
-      <pre class="camp-text">${esc(c.text)}${c.truncated ? "\n[cut at 6,000 characters]" : ""}</pre>
-      <div class="note" style="margin-bottom:6px">${c.letters.length} letters in this group, most similar first</div><div class="idlist">${c.letters.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener" title="overlap ${l.similarity ?? "n/a"}">${esc(l.id.replace(d.docket + "-", ""))}</a>`).join("")}</div></td></tr>`);
+    tr.insertAdjacentHTML("afterend", `<tr class="detail"><td colspan="5"><div class="form-row" style="justify-content:space-between;margin-bottom:8px"><b>How the letter starts</b><a class="btn sm" href="${esc(c.url)}" target="_blank" rel="noopener">Open on Regulations.gov</a></div>
+      <p class="camp-start">${esc(c.text)}${c.truncated ? " …" : ""}</p>
+      <details class="sf-fold"><summary>Show the ${c.letters.length} comment IDs</summary><div class="idlist">${c.letters.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener" title="overlap ${l.similarity ?? "n/a"}">${esc(l.id.replace(d.docket + "-", ""))}</a>`).join("")}</div></details></td></tr>`);
   }));
 }
 

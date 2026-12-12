@@ -51,7 +51,7 @@ function askedBlock(a) {
   const body = x.kind === "context"
     ? `<div class="clamp"><p class="passage"><span class="ctx">${esc(x.before)}</span><mark>${esc(x.text)}</mark><span class="ctx">${esc(x.after)}</span></p></div>`
     : `<div class="clamp"><p class="passage"><mark>${esc(x.text)}</mark></p></div>`;
-  const note = `<div class="bnote muted">${esc(x.note)}${x.others > 0 ? ` ${fmt(x.others)} other ${x.others === 1 ? "backer excerpt is" : "backer excerpts are"} linked to this ask.` : ""}</div>`;
+  const note = `<div class="bnote muted">${x.others > 0 ? `${fmt(x.others)} more ${x.others === 1 ? "quote asks" : "quotes ask"} for this.` : ""}</div>`;
   return { src, body: body + linkLine(a) + note };
 }
 
@@ -77,7 +77,7 @@ function linkLine(a) {
   } else if (!L.ran) {
     rows.push(`<div class="lk-f muted">Our section linker has not been run on ${esc(a.rule.key)}, so this passage has no model link.</div>`);
   }
-  return rows.length ? `<div class="lk">${rows.join("")}</div>` : "";
+  return rows.length ? `<details class="ctxd"><summary>How we matched this to a section</summary><div class="lk">${rows.join("")}</div></details>` : "";
 }
 
 function render(a) {
@@ -92,8 +92,8 @@ function render(a) {
   const prop = (k, v) => `<div class="pr"><div class="pr-k">${k}</div><div class="pr-v">${v}</div></div>`;
   const backersV = !b.recorded ? `<span class="muted">Not recorded for ${esc(a.rule.key)}</span>`
     : b.n === 0 ? `<span class="muted">None on record</span>`
-    : `<div><b class="num">${fmt(b.n)}</b> ${b.n === 1 ? "commenter" : "commenters"}${b.opposed ? `<span class="muted"> · ${fmt(b.opposed)} opposed</span>` : ""}</div>
-       <div class="tbars">${types.map(([t, n]) => `<div class="tb"><span>${esc(TYPES[t] || t)}</span><i style="width:${Math.max(4, (56 * n) / maxT)}px"></i><em class="num">${fmt(n)}</em></div>`).join("")}</div>
+    : `<div><b class="num">${fmt(b.n)}</b> ${b.n === 1 ? "commenter" : "commenters"} asked for this.${b.opposed ? ` ${fmt(b.opposed)} opposed it.` : ""}</div>
+       <details class="ctxd"><summary>By type</summary><div class="tbars">${types.map(([t, n]) => `<div class="tb"><span>${esc(TYPES[t] || t)}</span><i style="width:${Math.max(4, (56 * n) / maxT)}px"></i><em class="num">${fmt(n)}</em></div>`).join("")}</div></details>
        ${b.named.length ? `<div class="names">${b.named.slice(0, 4).map((o) => `<a href="/org/${esc(o.slug)}">${esc(o.name)}</a>`).join("")}</div>` : ""}`;
   const campV = a.campaign ? `Form-letter group, <b class="num">${fmt(a.campaign.size)}</b> letters`
     : a.rule.key === "LCRI" ? `<span class="muted">None detected</span>` : `<span class="muted">Not computed for ${esc(a.rule.key)}</span>`;
@@ -126,14 +126,9 @@ function render(a) {
       <div class="fbtns"><button type="button" class="b" data-act="flag-cancel">Cancel</button><button type="button" class="b primary" data-act="flag-send">Flag link</button></div></div>
     <div class="ap-grid">
       <aside class="props">
-        ${prop("Rule", `<a href="/rules/${a.rule.key}">${esc(a.rule.key)}</a> <span class="muted">${esc(a.rule.title)}</span>`)}
-        ${prop("Docket", `<a class="mono" href="https://www.regulations.gov/docket/${esc(a.rule.docket)}" target="_blank" rel="noopener">${esc(a.rule.docket)}</a>`)}
         ${prop("Section", secV)}
-        ${prop("EPA topic", `<span class="mono">${esc(a.code)}</span> ${esc(a.topic)}`)}
-        ${prop("Backers", backersV)}
-        ${prop("Campaign", campV)}
-        ${prop("Commented", commentV)}
-        ${prop("Final rule", a.rule.fr_url ? `<a href="${esc(a.rule.fr_url)}" target="_blank" rel="noopener">${date(a.rule.final_on)}</a>` : date(a.rule.final_on))}
+        ${prop("Who asked", backersV)}
+        ${a.campaign ? prop("Campaign", campV) : ""}
         ${prop("Link check", verV)}
       </aside>
       <div class="center">

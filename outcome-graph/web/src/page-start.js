@@ -1,7 +1,7 @@
 // "/": the storefront home (docs/wireframes/storefront.html, step 1). A search box, what the catalog holds,
 // shelves of rules (ready, being built, open for comment), how it works, and Iris in the corner.
 import { $, boot, api, esc, fmt, day } from "./ui.js";
-import { vbar, ringHero, irisFab, howItWorks, skeletonTiles, badge } from "./store.js";
+import { vbar, ringHero, irisFab, skeletonTiles, badge } from "./store.js";
 
 const w = await boot("start");
 document.title = "Undersigned";
@@ -13,19 +13,23 @@ main.innerHTML = `
     <div>
       <div class="sf-eyebrow">Public comments on federal rules</div>
       <h1>See what the public asked for,<br><span>and what the agency did.</span></h1>
-      <p>Undersigned reads a rule's whole comment record, sets form-letter campaigns aside, links each passage to the section of the rule it argues about, and traces the agency's answer to every ask.</p>
-      <form action="/rules" role="search"><input class="sf-input" name="q" placeholder="Search a rule by name, agency or docket ID" aria-label="Search rules" autofocus>
-        <button class="sf-btn primary">Search rules</button></form>
-      <div class="sf-stats" id="stats"><span><b class="sf-skel" style="width:60px;height:24px"></b>asks traced</span></div>
+      <nav class="sf-doors" aria-label="What brings you here?">
+        <a href="/my-comment"><b>I sent a comment</b><span>What did the agency say back?</span></a>
+        <a href="/rules" data-org-door><b>I speak for a group</b><span>What did we win and lose?</span></a>
+        <a href="/rule/LCRI/workspace"><b>I answer comments</b><span>Sort the letters and draft responses.</span></a>
+      </nav>
     </div>
     <div class="sf-art" id="art"></div>
   </section>
   ${w.me ? `<div class="sf-sec sf-row" style="justify-content:flex-start;gap:8px"><span class="sf-muted">Welcome back${w.me.name ? `, ${esc(w.me.name.split(" ")[0])}` : ""}.</span>
-    <a class="sf-btn sm" href="/inbox">Your inbox</a><a class="sf-btn sm" href="/requests">Your requests</a><a class="sf-btn sm" href="/team">${w.team ? esc(w.team.name) : "Teams"}</a></div>` : ""}
-  <section class="sf-sec"><div class="sf-sec-h"><span class="sf-h2">Ready to explore</span><a href="/rules">All rules ›</a></div><div class="sf-shelf" id="ready">${skeletonTiles(3)}</div></section>
+    <a class="sf-btn sm" href="/inbox">Your inbox</a><a class="sf-btn sm" href="/requests">Your requests</a><a class="sf-btn sm" href="/rule/LCRI/workspace">Response queue</a></div>` : ""}
+  <section class="sf-sec"><div class="sf-sec-h"><span class="sf-h2">Browse a rule</span><a href="/rules">All rules ›</a></div><div class="sf-shelf" id="ready">${skeletonTiles(3)}</div></section>
   <section class="sf-sec" id="building-sec" hidden><div class="sf-sec-h"><span class="sf-h2">Being built</span><a href="/requests">Requests ›</a></div><div class="sf-shelf" id="building"></div></section>
   <section class="sf-sec" id="open-sec" hidden><div class="sf-sec-h"><span class="sf-h2">Open for comment</span><a href="/rules?status=summary">More ›</a></div><div class="sf-shelf" id="open"></div></section>
-  <section class="sf-sec"><div class="sf-sec-h"><span class="sf-h2">How it works</span><a href="/methods">Methods and accuracy ›</a></div>${howItWorks()}</section>`;
+`;
+
+// The organization search is the palette every page already has.
+$("[data-org-door]").addEventListener("click", (e) => { const p = document.querySelector("[data-palette]"); if (p) { e.preventDefault(); p.click(); } });
 
 export function tile(r) {
   const when = r.status === "ready" ? `Final ${esc(r.final)}` : r.stage === "open" && r.days_left != null ? `${r.days_left} days left to comment` : r.final_on ? `Final ${day(r.final_on)}` : `Proposed ${day(r.proposed_on)}`;
@@ -44,9 +48,6 @@ if (d._err) {
   const ready = d.rules.filter((r) => r.status === "ready");
   const building = d.rules.filter((r) => r.status === "requested");
   const open = d.rules.filter((r) => r.status === "summary" && r.stage === "open").slice(0, 4);
-  const asks = ready.reduce((s, r) => s + (r.asks || 0), 0), changed = ready.reduce((s, r) => s + (r.changed || 0), 0);
-  $("#stats").innerHTML = `<span><b>${fmt(asks)}</b>asks traced</span><span><b style="color:var(--sf-em)">${fmt(changed)}</b>changed a rule's text, as asked</span>
-    <span><b>${ready.length}</b>rules with a full record</span><span><b>${building.length}</b>being built now</span>`;
   ringHero($("#art"), ready);
   $("#ready").innerHTML = ready.map(tile).join("");
   if (building.length) { $("#building").innerHTML = building.slice(0, 4).map(tile).join(""); $("#building-sec").hidden = false; }

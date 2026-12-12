@@ -126,3 +126,15 @@ a.srow:hover { background: var(--hover); color: var(--ink); }
 .lk-v { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; }
 .lk-v .lk-s { flex: none; }
 .lk-ti { margin-left: 10px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* phone: the buttons go under the title, not on top of it */
+@media (max-width: 640px) {
+  .ap-head { flex-direction: column; gap: 12px; }
+  .ap-head > * { width: 100%; min-width: 0; }
+  /* the question, the answer and the rule text come first, full width */
+  .ap-wrap { padding: 18px 16px 48px; }
+  .ap-grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .ap-grid .center { order: -1; }
+  .ap-iris { display: none; }
+  .blk-h { flex-wrap: wrap; }
+}
