@@ -1,0 +1,13 @@
+requests: 21175
+failures: 0
+rps: 70.6
+p50_ms: 63.0
+p95_ms: 190.0
+p99_ms: 280.0
+replicas_min: 2
+replicas_max: 4
+cpu_max_percent: 100.0
+live_site_checks: 58
+live_site_median_ms: 170
+live_site_max_ms: 378
+per_endpoint_p95_ms: {'/': 140.0, '/api/dockets': 150.0, '/api/graph': 250.0, '/api/health': 150.0, '/api/search': 150.0, '/api/stakeholders': 150.0, '/rule/PFAS': 150.0}

@@ -54,6 +54,7 @@ def plot(out: Path) -> None:
     m = [(int(r["time"]) - t0) / 60 for r in rep]
     a.step(m, [int(r["desired"]) for r in rep], where="post", label="desired", color="black")
     a.step(m, [int(r["ready"]) for r in rep], where="post", label="ready", color="gray", ls="--")
+    a.set_yticks(range(max(int(r["desired"]) for r in rep) + 2))
     a.set_ylabel("pods")
     a.legend(loc="upper right", frameon=False)
     b.plot(m, [num(r["cpu_percent"]) for r in rep], color="black")

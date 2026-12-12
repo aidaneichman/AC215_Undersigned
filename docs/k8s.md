@@ -15,13 +15,15 @@ The live Cloud Run service `outcome-graph` is separate. Nothing here changes it.
 | Namespace | `oversight` | Holds Oversight's resources |
 | Kubernetes service account | `oversight/oversight` | Acts as the Google service account `oversight-gke` through Workload Identity |
 | SecretProviderClass | `oversight-secrets` | Mounts the Secret Manager secrets `oversight-database-url` and `anthropic-api-key` as files |
-| Deployment | `oversight` | 2 copies of the app, 0.5 CPU and 2 GiB each, with health checks on `/api/health`, and the Cloud SQL Auth Proxy as a sidecar |
+| Deployment | `oversight` | 2 to 6 copies of the app, 0.5 CPU and 2 GiB each, with health checks on `/api/health`, and the Cloud SQL Auth Proxy as a sidecar |
+| HorizontalPodAutoscaler | `oversight` | Keeps the app container near 60% CPU with 2 to 6 copies |
 | BackendConfig | `oversight` | A 300 second load balancer timeout, so Iris can stream long answers, as on Cloud Run |
 | Service | `oversight` | Sends traffic to the pods. Container-native, so the load balancer reaches pods directly |
 | Global static IP | `oversight-dev` | Stays the same if the Ingress is recreated, so a DNS record can point at it |
 | ManagedCertificate | `oversight-cert` | A Google-managed certificate for `k8s.undersigned.me` |
-| FrontendConfig | `oversight` | Redirects http:// to https://. Off until the certificate is Active |
+| FrontendConfig | `oversight` | Redirects http:// to https://. On |
 | Ingress | `oversight` | A Google load balancer on that IP, HTTP on port 80 and HTTPS on port 443 |
+| Deployment and Service | `api-service/api-service` | `api-service`, reachable only inside the cluster |
 
 The image is in the existing Artifact Registry repo `undersigned`, as
 `us-central1-docker.pkg.dev/ac215-undersigned/undersigned/outcome-graph`. The stack pins it by
@@ -43,10 +45,10 @@ The pods use the live Cloud SQL instance `oversight-db`, the same database as th
   container's command copies them into `DATABASE_URL` and `ANTHROPIC_API_KEY` and then starts the
   server. The values are not in Pulumi's config or state, and there is no Kubernetes Secret.
 - **Settings.** `AGENT=1`, `LLM_BACKEND=anthropic` and the Firebase settings match the Cloud Run
-  service. The browser sign-in key is public. It is stored encrypted in the stack config as
-  `firebaseWebKey`. To set it from the local file:
+  service. The browser sign-in key is public: the site sends it to every visitor. It is in the
+  stack config as `firebaseWebKey`. To set it from the local file:
   `pulumi config set --secret firebaseWebKey < ../outcome-graph/.firebase-web-key`.
-  `ADMIN_EMAILS` is empty unless you set `pulumi config set adminEmails "a@x.edu;b@y.edu"`.
+  `ADMIN_EMAILS` is empty. See the last section for how to set it.
 
 At startup the app creates any missing tables (`CREATE ... IF NOT EXISTS` only) and updates the
 rows of the rules it carries. The Cloud Run site does the same on every cold start. Only deploy an
@@ -64,22 +66,14 @@ dig +short k8s.undersigned.me A
 kubectl -n oversight get managedcertificate oversight-cert -o jsonpath='{.status.certificateStatus}'
 ```
 
-The status goes from `Provisioning` to `Active`. Then switch on the redirect from http:// to
-https://:
-
-```bash
-cd infra
-pulumi config set redirectToHttps true
-pulumi up
-```
-
-The redirect is off at first. While the certificate is provisioning, a redirect would make the site
-unreachable over both HTTP and HTTPS. The load balancer's health checks go to the pods directly,
-so the redirect does not affect them. With it on, http://136.69.75.199/ redirects to https on the
-bare IP, which has no valid certificate. Use the hostname.
+The certificate has been `Active` since 12 December 2026, and Google renews it. The redirect from
+http:// to https:// is on (`redirectToHttps: true` in `infra/Pulumi.dev.yaml`). For a new hostname,
+set it to `false` until the certificate is `Active`, because a redirect before then leaves the site
+unreachable. The health checks go to the pods directly, so the redirect does not affect them. The
+bare IP also redirects to https, where no certificate matches it. Use the hostname.
 
 Google sign-in also needs `k8s.undersigned.me` in Identity Platform's authorized domains and in
-the web API key's allowed referrers. Those are set by hand, not here.
+the web API key's allowed referrers. Both were set by hand on 12 December 2026.
 
 ## Build the image
 
@@ -131,30 +125,91 @@ kubectl -n oversight get deploy,pods,svc,ingress
 kubectl -n oversight logs deploy/oversight -c oversight
 kubectl -n oversight logs deploy/oversight -c cloud-sql-proxy
 kubectl -n oversight describe ingress oversight
-IP=$(cd infra && pulumi stack output oversight_ip)
-curl "http://$IP/api/health"
-curl "http://$IP/api/rules"
+curl https://k8s.undersigned.me/api/health
+curl https://k8s.undersigned.me/api/rules
 ```
 
 `/api/health` should say `"rules": 3`, `"accounts": true` and `"agent": true`. `/api/rules` lists
 EPA-HQ-OW-2017-0300, EPA-HQ-OW-2022-0114 and EPA-HQ-OW-2022-0801.
 
-To change the number of copies by hand, for the scaling demo:
+## Scaling demonstration
+
+Open a second terminal and leave this running, so the replica counts are on screen:
 
 ```bash
-kubectl -n oversight scale deploy/oversight --replicas 4
+kubectl -n oversight get hpa oversight --watch
 ```
 
-Pulumi sets it back to 2 on the next `pulumi up`. Use `pulumi config set replicas 4` to keep it.
+**By hand.** Scale to 3, wait for the pod, then scale back to 2.
+
+```bash
+kubectl -n oversight get deploy oversight
+kubectl -n oversight scale deploy/oversight --replicas 3
+kubectl -n oversight rollout status deploy/oversight
+kubectl -n oversight get pods
+kubectl -n oversight scale deploy/oversight --replicas 2
+```
+
+If you skip the last command, the autoscaler does it. On 12 December the third pod was ready in
+under 20 seconds, and the autoscaler went back to 2 about two and a half minutes later.
+
+**Under load.** This takes 10 minutes: 1 idle, 5 with 80 simulated users, 4 idle.
+
+```bash
+infra/loadtest/run.sh
+kubectl -n oversight describe hpa oversight
+```
+
+`run.sh` needs uv and kubectl. It writes the replica counts, the latency table and a plot to
+`infra/loadtest/results/<time>/`. The last command prints the scaling events and their reasons.
+
+The test only sends GET requests to pages that use no database and no model. The pods and the live
+site share one small database, so the test also asks undersigned.me for its rule list every 5
+seconds. It stops at the first error or the first reply slower than 2 seconds. The limit of 6 pods
+is there for the same reason: each pod keeps a database connection open.
+
+Result of the run on 12 December 2026 (`infra/loadtest/results/20261212-1114/`):
+
+| Measure | Value |
+|---|---|
+| Requests | 21,175, with 0 failures, 70.6 per second |
+| Latency | median 63 ms, 95th percentile 190 ms, 99th percentile 280 ms |
+| Pods | 2 at rest, 4 wanted about 35 seconds after the load began, 4 ready after about 70 seconds |
+| Scale down | back to 2 about two and a half minutes after the load ended |
+| App CPU | 100% of the request on 2 pods, about 50% on 4 pods |
+| Database connections | at most 11 |
+| undersigned.me during the test | 58 checks, all 200, median 170 ms, slowest 378 ms |
+
+![Pods, CPU and latency during the load test](../infra/loadtest/results/20261212-1114/scaling.png)
+
+The 95th percentile rose to about 1 second for roughly 20 seconds, while the first two pods were
+full and the new ones were starting.
+
+## api-service on the cluster
+
+`infra/api.py` runs the image that the Cloud Run service `undersigned-api` runs, pinned by digest
+(`apiImage` in the stack config). ChromaDB runs inside that image: the rule index, the linker model
+and the passages are baked in. There is no separate ChromaDB server. It needs no secret and no IAM
+grant. The Cloud Run service is not changed.
+
+It has no public address. Pods call it at `http://api-service.api-service.svc.cluster.local`:
+
+```bash
+kubectl -n oversight exec deploy/oversight -c oversight -- python -c \
+  "import urllib.request as u; print(u.urlopen('http://api-service.api-service.svc.cluster.local/health').read().decode())"
+```
+
+Oversight's code does not call it yet. That is issue #123. To take it off the cluster, run
+`pulumi config rm apiImage` and `pulumi up`.
 
 ## What it does not do yet
 
-- **Sign-in.** It works only on `https://k8s.undersigned.me` once the certificate is Active and
-  the hostname is an authorized domain. Signing in on the bare IP fails.
-- **Admin emails.** `ADMIN_EMAILS` is empty, so nobody is an admin on the GKE copy.
+- **Admin emails.** `ADMIN_EMAILS` is empty, so nobody is an admin on the GKE copy. To set it, run
+  `pulumi config set adminEmails "first@example.edu;second@example.edu"` in `infra/` with the real
+  addresses, then `pulumi up`. Do not commit the change to `Pulumi.dev.yaml`: the repository is
+  public, and the stack's passphrase is empty, so `--secret` would not hide the addresses.
 - **Iris's voice.** Text-to-Speech now runs as `oversight-gke`, which has no role for it. It may
   need one.
-- **An HPA.** There is a fixed count of 2. The autoscaler is part of the scaling demo.
 - **A shared Pulumi state.** The state is a file on one laptop (`~/.pulumi-undersigned`). A team
   needs it in a bucket.
 - **Deploys from CI.** A merge to `main` does not yet build the image or run `pulumi up`.

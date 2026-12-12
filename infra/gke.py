@@ -122,8 +122,7 @@ secret_class = k8s.apiextensions.CustomResource(
 )
 
 # Settings the live Cloud Run service has, minus the secrets. The browser sign-in key is public by
-# design; it is stored encrypted in the stack config so it is not committed in plain text, and
-# unsecreted here so `pulumi preview` can show the rest of the container.
+# design: /api/config sends it to every visitor.
 env = {
     "PORT": str(PORT),
     "AGENT": "1",
@@ -283,8 +282,8 @@ certificate = k8s.apiextensions.CustomResource(
     opts=on_cluster,
 )
 
-# Sending http:// to https:// is off until the certificate is Active, because before that the
-# redirect would leave the site reachable on neither. The load balancer's health checks go to the
+# Sending http:// to https:// is off by default and set to true in the stack config once the
+# certificate is Active. Before that the redirect would leave the site reachable on neither. The load balancer's health checks go to the
 # pods directly, so the redirect does not affect them.
 redirect = config.get_bool("redirectToHttps") or False
 frontend_config = k8s.apiextensions.CustomResource(
@@ -318,5 +317,4 @@ ingress = k8s.networking.v1.Ingress(
 
 pulumi.export("cluster", cluster.name)
 pulumi.export("oversight_ip", address.address)
-pulumi.export("oversight_url", address.address.apply(lambda ip: f"http://{ip}/"))
-pulumi.export("oversight_https_url", f"https://{hostname}/")
+pulumi.export("oversight_url", f"https://{hostname}/")
