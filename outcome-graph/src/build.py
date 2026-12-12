@@ -147,6 +147,7 @@ STAKEHOLDER_RE = [(k, re.compile(p, re.IGNORECASE)) for k, p in STAKEHOLDERS]
 
 
 INDIVIDUAL = "Individual commenter"  # response-index's name for a person, who is never named
+NOT_NAMED = {INDIVIDUAL, "Anonymous public comment", "Unknown"}  # groups, not commenters to count
 
 
 def stakeholder(org: str) -> str:
@@ -481,7 +482,7 @@ def main() -> None:
         "docket": args.docket, "rings": rings,
         "meta": {k: meta.get(k) for k in ("title", "short", "proposed", "final")},
         "topics": len(codes), "asks": len(asks), "comments": len(entries),
-        "orgs": len(org_counts), "sections": sum(n["kind"] == "section" for n in nodes.values()),
+        "orgs": len(set(org_counts.index) - NOT_NAMED), "sections": sum(n["kind"] == "section" for n in nodes.values()),
         "verdicts": dict(Counter(a["verdict"] for a in asks)),
         "asks_with_rule_change": sum(bool(a.get("final_rule_change")) for a in asks),
         "quotes_verified": sum(bool(a["quote_verified"]) for a in asks),
