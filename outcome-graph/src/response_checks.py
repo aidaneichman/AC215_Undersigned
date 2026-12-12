@@ -20,9 +20,10 @@ from dataclasses import dataclass, field
 from preamble import words
 from rule_text import Para
 
-LABELS = {"complete": "The response is complete", "comments": "Cited comments raise this issue",
-          "quotes": "Quotes match their letters", "sections": "Cited sections exist",
-          "revisions": "Stated revisions are in the rule text"}  # fmt: skip
+LABELS = {"complete": "Finished text", "comments": "Cited comments", "quotes": "Quotes", "sections": "Cited sections", "revisions": "Stated revisions"}
+TESTS = {"complete": "No note to staff is left in the text.", "comments": "Every cited letter exists and raises this issue.",
+         "quotes": "Every quote is in its letter, word for word.", "sections": "Every cited CFR section exists.",
+         "revisions": "Where it says the agency changed the rule, the text did change."}  # fmt: skip
 
 COMMENT_ID = re.compile(r"\b[A-Z]{2,10}-(?:[A-Z0-9]+-)*\d{4}-\d{4}-\d{3,6}\b")
 PARAS = r"(?:\([A-Za-z0-9]{1,5}\))*"
@@ -55,7 +56,7 @@ def _item(what: str, ok: bool, why: str, **more) -> dict:
 
 def _row(key: str, items: list[dict], none: str) -> dict:
     bad = sum(not i["ok"] for i in items)
-    return {"key": key, "label": LABELS[key], "ok": not bad, "n": len(items), "failed": bad, "items": items,
+    return {"key": key, "label": LABELS[key], "test": TESTS[key], "ok": not bad, "n": len(items), "failed": bad, "items": items,
             "why": none if not items else ""}  # fmt: skip
 
 
@@ -117,7 +118,7 @@ def quotes(body: str, f: Facts) -> dict:
     items, terms = [], 0
     cited = list(dict.fromkeys(COMMENT_ID.findall(body)))
     for text, _, end in quotations(body):
-        after = re.match(r"[\s,.;]*\(([^()]*)\)", body[end : end + 400])
+        after = re.match(r"[\s,.;]*\(((?:[^()]|\([^()]*\))*)\)", body[end : end + 400])
         near = COMMENT_ID.findall(after[1]) if after else []
         rule = [m for c in CITE.finditer(after[1]) for m in ONE.findall(c[1])] if after else []
         if not near and len(text.split()) < TERM_WORDS:
@@ -240,6 +241,9 @@ def _match(claim: str, rows: list[Para]) -> tuple[Para | None, float, set[str]]:
 COVER = 0.34  # the share of a claim's words that the changed paragraph has to hold
 
 
+_REMOVED = re.compile(r"\b(?:remov(?:ed|es|ing)|delet(?:ed|es|ing)|eliminat(?:ed|es|ing)|struck|strik(?:es|ing))\b", re.IGNORECASE)
+
+
 def revisions(body: str, f: Facts) -> dict:
     if not f.final:
         return _row("revisions", [], "There is no final rule yet, so there is no change to compare with.")
@@ -259,6 +263,11 @@ def revisions(body: str, f: Facts) -> dict:
             whole = [s for s, path in where if path and any(p.section == s and p.op != "unchanged" for p in f.paras)]
             items.append(_item(short, False, f"{names} reads the same in the proposed and the final rule." + (f" Other paragraphs of § {whole[0]} did change." if whole else "")))
             continue
+        # "The EPA removed § 141.90(e)(13)(i)": the paragraph it names is gone, whatever words describe it
+        gone = [p for p in rows if p.op == "removed" and _REMOVED.search(text) and any(p.section == s and path and p.path == path for s, path in where)]
+        if gone:
+            items.append(_item(short, True, f"{gone[0].cite} was removed between the proposed and the final rule.", change={"cite": gone[0].cite, "op": "removed", "diff": gone[0].text}))
+            continue
         best, share, missing = _match(text, rows)
         wrong = sorted(w for w in missing if w[0].isdigit())
         ok = share >= COVER and not wrong
@@ -277,7 +286,7 @@ def complete(body: str) -> dict:
     items = [_item(" ".join(m.split())[:200], False, "A note to staff is still in the text. Replace it or take it out.") for m in NOTE.findall(body)]
     if not body.strip():
         items = [_item("No text", False, "No response has been written.")]
-    return _row("complete", items or [_item(f"{len(body.split()):,} words", True, "No note to staff is left in the text.")], "")
+    return _row("complete", items or [_item(f"{len(body.split()):,} words", True, "Nothing is left to fill in.")], "")
 
 
 def check(body: str, f: Facts) -> list[dict]:

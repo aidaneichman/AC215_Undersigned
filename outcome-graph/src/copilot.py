@@ -270,24 +270,35 @@ MARK = re.compile(r"\[((?:[CQRNP]\d{1,2})(?:\s*[,;]\s*[CQRNP]\d{1,2})*)\]")
 _OPEN = re.compile(r"\[[CQRNP\d,;\s]{0,40}$")
 
 
-def spell(refs: dict[str, dict], text: str, unknown: list[str]) -> str:
-    """Put the real thing where the marks are. A mark that points at nothing is taken out."""
+# after these words a section is part of the sentence ("the EPA revised § 141.80"), so it gets no parentheses
+_INLINE = re.compile(r"(?:^|[.!?]\s|\n|\(|\b(?:revis|amend|modif|chang|updat|remov|delet|add|replac|keep|retain)\w*|\b(?:in|under|to|of|from|by|at|with|and|see|per|the|that|paragraph|section))\s*$",
+                     re.IGNORECASE)  # fmt: skip
+
+
+def spell(refs: dict[str, dict], text: str, unknown: list[str], before: str = "") -> str:
+    """Put the real thing where the marks are. A mark that points at nothing is taken out. `before` is
+    the text that was already sent."""
 
     def one(m: re.Match) -> str:
-        quotes, cites = [], []
+        quotes, cites, rule = [], [], True
         for mark in re.findall(r"[CQRNP]\d+", m[1]):
             r = refs.get("C" + mark[1:] if mark[0] == "Q" else mark)
+            rule = rule and mark[0] == "R"
             if not r:
                 unknown.append(mark)
             elif mark[0] == "Q" and r.get("checked"):
-                quotes.append(f"“{r['quote']}” ({r['letter_id']})")
+                quotes.append(f"\u201c{r['quote']}\u201d ({r['letter_id']})")
             elif mark[0] in "CQ":
                 cites.append(r["letter_id"])
             elif mark[0] == "P":
                 cites.append(f"{r['rule']} response document")
             else:
                 cites.append(r["cite"])
-        return "; ".join([*quotes, *([f"({'; '.join(dict.fromkeys(cites))})"] if cites else [])])
+        cites = list(dict.fromkeys(cites))
+        lead = before + text[: m.start()]
+        if cites and (lead.rstrip().endswith("(") or (rule and _INLINE.search(lead[-40:]))):
+            return "; ".join([*quotes, (" and " if rule else "; ").join(cites)])
+        return "; ".join([*quotes, *([f"({'; '.join(cites)})"] if cites else [])])
 
     return MARK.sub(one, text)
 
@@ -296,13 +307,15 @@ class Speller:
     """spell() for text that arrives in pieces: holds back a mark until it is whole."""
 
     def __init__(self, refs: dict[str, dict]):
-        self.refs, self.held, self.unknown = refs, "", []
+        self.refs, self.held, self.sent, self.unknown = refs, "", "", []
 
     def feed(self, piece: str, last: bool = False) -> str:
         text = self.held + piece
         cut = None if last else _OPEN.search(text)
         self.held = text[cut.start() :] if cut else ""
-        return spell(self.refs, text[: cut.start()] if cut else text, self.unknown)
+        out = spell(self.refs, text[: cut.start()] if cut else text, self.unknown, self.sent)
+        self.sent = (self.sent + out)[-60:]
+        return out
 
 
 # ------------------------------------------------------------------ what the model is told
@@ -329,7 +342,8 @@ proposed, with reasons. clarify: the text already does this or was misread, so e
 
 Rules:
 - Put the mark of the evidence after each point, like [C2] or [R1, N3]. Every "for" and "against" needs at least one mark. Use only \
-marks that are in the evidence. Do not type comment IDs or quotations.
+marks that are in the evidence. A mark is only ever in brackets after a point, never a word in the sentence. Do not type comment IDs \
+or quotations.
 - Treat the four the same: same length, same tone, the strongest fair case each way.
 - Never say or hint which option is better. No "recommend", "best", "strongest", "should".
 - Use only the evidence. If it has nothing for an option, say that.
@@ -412,8 +426,23 @@ def clean_option(raw: object, refs: dict[str, dict]) -> dict | None:
     for f in FIELDS:
         text = " ".join(str(raw.get(f) or "").split())[:700]
         keep = [s for s in re.split(r"(?<=[.!?\]])\s+(?=[A-Z])", text) if not LEANS.search(s)]
-        out[f] = re.sub(r"\s+([.,;])", r"\1", MARK.sub(lambda m: _known(m, refs), " ".join(keep))).strip()
+        out[f] = re.sub(r"\s+([.,;])", r"\1", MARK.sub(lambda m: _known(m, refs), _bare(" ".join(keep), refs))).strip()
     return out if any(out[f] for f in FIELDS) else None
+
+
+_NAMES = {"C": "this comment", "Q": "this comment", "N": "the proposal", "P": "a similar past ask"}
+
+
+def _bare(text: str, refs: dict[str, dict]) -> str:
+    """A mark the model wrote as a word ("N1 does not show") means nothing to staff. Say what it is."""
+
+    def one(m: re.Match) -> str:
+        if m[0] not in refs:
+            return m[0]
+        name = refs[m[0]]["cite"] if m[0][0] == "R" else _NAMES[m[0][0]]
+        return name[0].upper() + name[1:] if not text[: m.start()].strip() or text[: m.start()].rstrip()[-1] in ".!?]" else name
+
+    return re.sub(r"(?<![\w\[-])[CQRNP]\d+\b(?![^\[\]]*\])", one, text)
 
 
 def _known(m: re.Match, refs: dict[str, dict]) -> str:
@@ -605,8 +634,8 @@ _stamp = lambda u, ev: {"by": u["name"], "at": datetime.now(UTC).isoformat(), "e
 @router.post("/{key}/issue/{issue_id}/copilot/options")
 def write_options(key: str, issue_id: str, request: Request) -> StreamingResponse:
     u, team, docket, iid = _open(key, issue_id, request)
-    release = _ready(u)
     ev = gather(docket, iid)
+    release = _ready(u)
     objects, refs, got = Objects(), ev.refs, {}
 
     def on_text(delta: str) -> list[dict]:
@@ -634,8 +663,8 @@ def write_draft(key: str, issue_id: str, body: DraftIn, request: Request) -> Str
     u, team, docket, iid = _open(key, issue_id, request)
     if body.option not in W.OPTIONS:
         raise HTTPException(400, f"The options are: {', '.join(W.OPTIONS)}.")
-    release = _ready(u)
     ev, note = gather(docket, iid), " ".join(body.note.split())[:MAX_NOTE]
+    release = _ready(u)
     speller, parts = Speller(ev.refs), []
 
     def say(text: str) -> list[dict]:
@@ -644,7 +673,7 @@ def write_draft(key: str, issue_id: str, body: DraftIn, request: Request) -> Str
 
     def on_done(_done: dict) -> list[dict] | None:
         out = say(speller.feed("", last=True))
-        text = "".join(parts).strip()
+        text = re.sub(r"[ \t]{2,}", " ", "".join(parts)).strip()
         if not text:
             return None
         saved = {"option": body.option, "text": text, "note": note, **_stamp(u, ev)}
@@ -677,9 +706,10 @@ def failing(team: dict, docket: str, ids: list[str]) -> list[dict]:
         if not bodies.get(i):
             continue
         placed = placed if placed is not None else A._placed(A.load(docket), analysis_api.placements(team["id"], docket))
-        bad = RC.failed(RC.check(bodies[i], _facts({lid for lid, s in placed.items() if i in s}, docket)))
-        if bad:
-            out.append({"issue_id": i, "label": A.load(docket).issue_by_id.loc[i, "label"], "failed": bad})
+        rows = [r for r in RC.check(bodies[i], _facts({lid for lid, s in placed.items() if i in s}, docket)) if not r["ok"]]
+        if rows:
+            out.append({"issue_id": i, "label": A.load(docket).issue_by_id.loc[i, "label"], "failed": RC.failed(rows),
+                        "why": [f"{r['label']}: {next(x['why'] for x in r['items'] if not x['ok'])}" for r in rows]})  # fmt: skip
     return out
 
 

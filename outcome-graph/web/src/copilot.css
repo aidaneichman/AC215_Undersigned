@@ -1,6 +1,6 @@
 /* The Copilot panel beside the response editor. Colours and type come from store.css and workspace.css. */
 .ws-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 372px; }
-#copilot { display: flex; flex-direction: column; max-height: calc(100vh - var(--sf-top) - 28px); padding-right: 0; }
+#copilot { display: flex; flex-direction: column; max-height: max(460px, calc(100vh - var(--sf-top) - 160px)); padding-right: 0; }
 #copilot .ws-panel-h { padding-right: 16px; }
 #copilot .cp-left { font-size: 12px; }
 #copilot .cp-tabs { gap: 16px; margin: 0 16px 0 0; overflow: visible; }
@@ -15,6 +15,8 @@
 .cp-body small { display: block; font-size: 12px; overflow-wrap: anywhere; }
 .cp-body small a { color: var(--sf-ink2); }
 .cp-item { padding: 8px 0; border-top: 1px solid var(--sf-line); }
+.cp-item .q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.cp-item.here .q { -webkit-line-clamp: none; }
 .cp-item > a { color: var(--sf-ink); text-decoration: none; }
 .cp-item > a:hover { color: var(--sf-em); }
 .cp-item .ws-verdict::before { width: 7px; height: 7px; margin: 0 5px 0 2px; }
@@ -36,7 +38,8 @@
 .cp-opt dt { color: var(--sf-ink3); font-size: 12.5px; }
 .cp-opt dd { margin: 0; color: var(--sf-ink2); }
 .cp-refs { font-size: 11.5px; }
-.cp-refs button, .cp-refs span { margin-right: 4px; padding: 0; border: 0; background: none; color: var(--sf-ink3); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.cp-refs button, .cp-refs span { margin: 0; padding: 0; border: 0; background: none; color: var(--sf-ink3); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.cp-refs > * + * { margin-left: 6px !important; }
 .cp-refs span { text-decoration: none; cursor: help; }
 .cp-refs button:hover { color: var(--sf-em); }
 
@@ -63,7 +66,7 @@
 .cp-st { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .cp-st.ok { color: var(--sf-em); }
 .cp-st.bad { color: var(--sf-declined); }
-.cp-st.none { color: var(--sf-ink3); font-weight: 400; }
+.cp-st.idle { color: var(--sf-ink3); font-weight: 400; }
 .cp-i { margin-top: 6px; padding-left: 10px; border-left: 2px solid var(--sf-line2); }
 .cp-i.bad { border-left-color: var(--sf-declined); }
 .cp-i .rule { padding-left: 0; border-left: 0; }

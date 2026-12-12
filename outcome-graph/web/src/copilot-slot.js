@@ -71,7 +71,7 @@ export async function mountCopilot(panel, ws) {
       if (!r) return "";
       const title = esc(String(r.quote || r.ask || r.cite || ""));
       return old ? `<span title="${title}">${esc(name(m, r))}</span>` : `<button type="button" data-ref="${m}" title="${title}">${esc(name(m, r))}</button>`;
-    }).filter(Boolean).join(" ")}</span>`);
+    }).filter(Boolean).join("")}</span>`);
   }
   const diff = (t) => esc(t).replace(/\[-([\s\S]*?)-\]/g, "<del>$1</del>").replace(/\{\+([\s\S]*?)\+\}/g, "<ins>$1</ins>");
   const verdict = (v) => `<span class="ws-verdict" style="--c:${VERDICT[v]?.c || "var(--sf-ink3)"}">${esc(VERDICT[v]?.l || v)}</span>`;
@@ -96,13 +96,13 @@ export async function mountCopilot(panel, ws) {
     options() {
       const w = d.written.options, busy = S.busy === "options", n = Object.keys(S.cases).length;
       const refs = w && !busy ? w.refs : index(), old = !busy && w?.old;
-      const counts = (o) => [o.comments.length && `${plural(o.comments.length, "comment")} quoted`, o.rule.length && `${plural(o.rule.length, "rule paragraph")}`, o.past.length && `${plural(o.past.length, "similar past ask")} decided this way`].filter(Boolean).join(", ");
+      const counts = (o) => [o.comments.length && `${plural(o.comments.length, "comment")}`, o.rule.length && `${plural(o.rule.length, "rule paragraph")}`, o.past.length && `${plural(o.past.length, "similar past ask")} decided this way`].filter(Boolean).join(", ");
       return `<p class="ws-hint">In the order of the decision buttons, not ranked. Staff decide.</p>
         ${busy ? `<p class="cp-busy" role="status">${n ? `Written ${n} of 4.` : `Reading ${reading(true)}.`} <button type="button" class="linkish" data-stop>Stop</button></p>` : ""}
         ${S.error.options ? `<p class="cp-msg" role="alert">${esc(S.error.options)}</p>` : ""}
         ${!busy ? (n ? `<p class="cp-was">${w ? `Written by the model for ${esc(w.by)}, ${ago(w.at)}.${old ? " The comments on this issue changed since." : ""}` : ""} <button type="button" class="linkish" data-write>Write again</button></p>` : `<button type="button" class="sf-btn primary block" data-write ${d.model.on ? "" : "disabled"}>Write the case for each option</button>`) : ""}
         ${d.options.map((o) => { const c = S.cases[o.key]; return `<div class="cp-opt" data-o="${o.key}"><div class="top"><b>${esc(o.label)}</b><button type="button" class="sf-btn sm" data-draft="${o.key}" ${d.model.on ? "" : "disabled"}>Draft this</button></div>
-          ${counts(o) ? `<small>${counts(o)}</small>` : ""}
+          ${counts(o) ? `<small>Evidence: ${counts(o)}</small>` : ""}
           ${c ? `${c.means ? `<p>${marks(c.means, refs, old)}</p>` : ""}<dl>${c.for ? `<dt>For</dt><dd>${marks(c.for, refs, old)}</dd>` : ""}${c.against ? `<dt>Against</dt><dd>${marks(c.against, refs, old)}</dd>` : ""}</dl>` : ""}</div>`; }).join("")}`;
     },
 
@@ -126,17 +126,17 @@ export async function mountCopilot(panel, ws) {
       if (!S.rows) return `<p class="cp-busy">Checking.</p>`;
       const bad = S.rows.filter((r) => !r.ok).length;
       return `<p class="ws-hint">Run by code on the text in the editor, not by a model. They run again after each edit${bad ? "" : " and before the response is marked final"}.</p>
-        ${S.rows.map((r) => `<div class="cp-check"><div class="top"><b>${esc(r.label)}</b>${stamp(r)}</div>${r.why ? `<small>${esc(r.why)}</small>` : ""}
+        ${S.rows.map((r) => `<div class="cp-check"><div class="top"><b>${esc(r.label)}</b>${stamp(r)}</div><small>${esc(r.why || r.test)}</small>
           ${r.items.filter((i) => !i.ok).map(item).join("")}
-          ${r.items.some((i) => i.ok) ? `<details ${bad ? "" : ""}><summary>${fmt(r.items.filter((i) => i.ok).length)} passed</summary>${r.items.filter((i) => i.ok).map(item).join("")}</details>` : ""}${r.note ? `<small>${esc(r.note)}</small>` : ""}</div>`).join("")}`;
+          ${r.items.some((i) => i.ok) ? `<details><summary>${fmt(r.items.filter((i) => i.ok).length)} passed</summary>${r.items.filter((i) => i.ok).map(item).join("")}</details>` : ""}${r.note ? `<small>${esc(r.note)}</small>` : ""}</div>`).join("")}`;
     },
   };
 
   const reading = (past) => [plural(d.comments.length, "comment"), plural(d.sections.reduce((n, s) => n + s.paras.length, 0), "rule paragraph"), plural(d.notes.length, "proposal passage"), past && plural(d.past.length, "past ask")].filter(Boolean).join(", ");
   const draftHtml = (t) => esc(t).replace(/\[staff:[^\]]*\]?/gi, (m) => `<mark>${m}</mark>`).split(/\n\s*\n/).map((p) => `<p>${p}</p>`).join("");
-  const stamp = (r) => (!r.n && r.ok ? `<span class="cp-st none">Nothing to check</span>` : `<span class="cp-st ${r.ok ? "ok" : "bad"}">${r.ok ? "Pass" : "Fail"}</span>`);
+  const stamp = (r) => (!r.n && r.ok ? `<span class="cp-st idle">Nothing to check</span>` : `<span class="cp-st ${r.ok ? "ok" : "bad"}">${r.ok ? "Pass" : "Fail"}</span>`);
   const item = (i) => `<div class="cp-i ${i.ok ? "" : "bad"}"><p>${esc(i.what)}</p><small>${esc(i.why)}</small>${i.change ? `<p class="rule">${diff(i.change.diff.length > 700 ? `${i.change.diff.slice(0, 700)}...` : i.change.diff)}</p>` : ""}</div>`;
-  const summary = (rows) => { const bad = rows.filter((r) => !r.ok); return `<div class="cp-sum ${bad.length ? "bad" : ""}"><b>${bad.length ? `${plural(bad.length, "check")} to look at` : "All checks pass on this draft"}</b>${bad.map((r) => `<div><small>${esc(r.label)}: ${r.items.filter((i) => !i.ok).map((i) => esc(i.why)).filter((x, n, a) => a.indexOf(x) === n).join(" ")}</small></div>`).join("")}</div>`; };
+  const summary = (rows) => { const bad = rows.filter((r) => !r.ok); return `<div class="cp-sum ${bad.length ? "bad" : ""}"><b>${bad.length ? `${plural(bad.length, "check")} to look at` : "All checks pass on this draft"}</b>${bad.map((r) => `<div><small>${esc(r.label)}: ${[...new Set(r.items.filter((i) => !i.ok).map((i) => esc(i.why)))].join(" ")}</small></div>`).join("")}</div>`; };
 
   // ---------------------------------------------------------------- drawing
   function head() {
@@ -181,6 +181,7 @@ export async function mountCopilot(panel, ws) {
     }
     S.busy = null;
     if (S.tab === what) draw(); else head();
+    if (S.tab === what && what === "draft" && !S.error.draft) body.scrollTop = body.scrollHeight;  // the checks and the Insert button
   }
   const writeOptions = () => { S.cases = {}; return run("options", `${base}/copilot/options`, {}, (ev) => {
     if (ev.type === "option") S.cases[ev.key] = ev;

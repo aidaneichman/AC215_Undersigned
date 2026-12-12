@@ -42,7 +42,7 @@ export async function setIssues(url, json) {
   if (!failed) return r;
   return new Promise((done) => {
     let sure = false;
-    const m = modal(`<h3>${esc(r._detail.message)}</h3><div class="ws-failed">${failed.slice(0, 12).map((f) => `<p>${json.issue_ids.length > 1 ? `<b>${esc(f.label)}</b>` : ""}${f.failed.map((x) => `<span>Failed: ${esc(x)}</span>`).join("")}</p>`).join("")}${failed.length > 12 ? `<p>${plural(failed.length - 12, "more response")}</p>` : ""}</div>
+    const m = modal(`<h3>${esc(r._detail.message)}</h3><div class="ws-failed">${failed.slice(0, 12).map((f) => `<p>${json.issue_ids.length > 1 ? `<b>${esc(f.label)}</b>` : ""}${f.why.map((x) => `<span>${esc(x)}</span>`).join("")}</p>`).join("")}${failed.length > 12 ? `<p>${plural(failed.length - 12, "more response")}</p>` : ""}</div>
       <p>The Checks tab beside each response says what is wrong.</p><div class="row-btns"><button type="button" class="sf-btn" data-anyway>Mark final anyway</button><button type="button" class="sf-btn primary" data-close>Go back</button></div>`, () => { if (!sure) done(null); });
     $("[data-anyway]", m.el).addEventListener("click", () => { sure = true; m.close(); done(api(`${url}/issues`, { method: "PUT", json: { ...json, despite_checks: true } })); });
   });
