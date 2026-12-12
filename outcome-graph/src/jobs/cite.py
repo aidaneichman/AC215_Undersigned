@@ -8,6 +8,7 @@ PDF at that page.
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -20,7 +21,7 @@ from store import ROOT
 
 BASE = (config.DATA_ROOT or ROOT / "data/derived") / "outcomes"
 
-RAW = Path(__file__).resolve().parents[3] / "data" / "raw"
+RAW = Path(os.environ.get("DATA_DIR") or ROOT / "data") / "raw"
 
 
 def norm(s: str) -> str:

@@ -28,11 +28,14 @@ const STAKE = {
   trade: ["#f59e6b", "Trade groups"], advocacy: ["#ff7ab6", "Advocacy"],
   local: ["#a3e635", "Local gov't"], federal: ["#facc15", "Federal"],
   industry: ["#c084fc", "Industry"], labor: ["#fb923c", "Labor"],
-  academic: ["#94a3b8", "Academic"], individual: ["#8a96ad", "Individuals"],
+  academic: ["#94a3b8", "Academic"], tribal: ["#7dd3a8", "Tribes"], individual: ["#8a96ad", "Individuals"],
   campaign: ["#e879f9", "Form-letter campaigns"],
   other: ["#8a96ad", "Other or untagged"], unknown: ["#5b6579", "Untagged"],
 };
 const ORG_MUTED = "#8a96ad";
+// docs/intake-vertex-eval.md: Gemini's maps list fewer asks than the ones the method was checked on
+const geminiNote = (s) => (s.models || []).some((m) => m.startsWith("gemini"))
+  ? " This map was read by Gemini, which lists fewer separate asks than the model used for our first maps: it merges related asks and can miss some." : "";
 const BG = "#080a11";
 
 import { initShared, track, openPalette, reportProblem } from "./shared.js";
@@ -1727,7 +1730,7 @@ async function buildScore() {
     ` : `<div class="note" style="margin-top:14px">EPA's response document for this rule summarizes comments without naming commenters, so there is no per-commenter record here. The asks and verdicts are complete.</div>`}
     <div class="h">Where EPA moved most <span>adopted or partly</span></div>
     ${chRows.map((c) => `<div class="row" data-id="${c.id}"><span class="d" style="background:var(--adopted);opacity:${0.35 + c.sh}"></span><span class="t">${esc(st.nodes[c.id].label)}</span><span class="n">${c.won} of ${c.tot}</span></div>`).join("")}
-    <details class="about"><summary>About this data</summary><p>Built from EPA's response-to-comments document for this rule and the proposed and final rule text. A model read the asks and verdicts out of EPA's summaries, and every quote was checked word for word against the document. Groups are tagged from commenter names. Extraction cost $${s.usd_extraction}${s.usd_assign ? `, matching $${s.usd_assign}` : ""}.</p></details>`;
+    <details class="about"><summary>About this data</summary><p>Built from EPA's response-to-comments document for this rule and the proposed and final rule text. A model read the asks and verdicts out of EPA's summaries, and every quote was checked word for word against the document.${geminiNote(s)} Groups are tagged from commenter names. Extraction cost $${s.usd_extraction}${s.usd_assign ? `, matching $${s.usd_assign}` : ""}.</p></details>`;
   $("#score").querySelectorAll(".sb-row[data-g]").forEach((b) => b.addEventListener("click", () => { clearSelection(); setFilter({ group: b.dataset.g, verdict: "", changed: false }); showList(); }));
 }
 

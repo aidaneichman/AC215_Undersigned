@@ -24,6 +24,9 @@ Environment:
                       docket in DOCKET_IDS and every docket needs at least one id, or the
                       collector exits 1 before any API call. Used for the fixed demo sample in
                       samples/ms2_ids.txt.
+  MAX_REQUESTS        stop fetching records after this many API requests, and never wait out a
+                      key's hourly limit: keep what there is and finish. For a job with a time
+                      limit; the next run goes on from there. Default unlimited.
   SHARD               "k/n": this container handles every n-th comment starting at k (1-based),
                       e.g. SHARD=2/5. Lets five containers with five keys pull one docket
                       in parallel. Stage 1 (the index) always runs in full; stages 2 and 3
@@ -84,6 +87,9 @@ class KeyPool:
         time.sleep(max(wake, 1))
         return self.next()
 
+    def all_resting(self) -> bool:
+        return all(self.rested_until.get(k, 0) > time.time() for k in self.keys)
+
     def rest(self, key: str, seconds: float = KEY_REST_SECONDS) -> None:
         self.rested_until[key] = time.time() + seconds
         log.warning("key ...%s rate-limited, resting %.0fs", key[-4:], seconds)
@@ -97,9 +103,14 @@ class KeyPool:
             self.rest(key)
 
 
+class OutOfRequests(Exception):
+    """MAX_REQUESTS is used up, or every key is resting and this run may not wait."""
+
+
 class Client:
-    def __init__(self, pool: KeyPool):
+    def __init__(self, pool: KeyPool, max_requests: int | None = None):
         self.pool = pool
+        self.max_requests = max_requests
         self.session = requests.Session()
         # downloads.regulations.gov rejects the default python-requests User-Agent with a 403.
         self.session.headers["User-Agent"] = (
@@ -112,6 +123,8 @@ class Client:
     def get(self, path: str, params: dict | None = None) -> dict:
         params = dict(params or {})
         for attempt in range(8):
+            if self.max_requests and (self.calls >= self.max_requests or self.pool.all_resting()):
+                raise OutOfRequests
             key = self.pool.next()
             try:
                 r = self.session.get(
@@ -393,7 +406,19 @@ def fetch_details(
     )
     details_index = out / "details_index.jsonl"
     for n, cid in enumerate(todo, 1):
-        data = client.get(f"/comments/{cid}", {"include": "attachments"})
+        try:
+            data = client.get(f"/comments/{cid}", {"include": "attachments"})
+        except OutOfRequests:
+            log.warning(
+                "[%s] out of requests: %d details left for the next run", docket, len(todo) - n + 1
+            )
+            break
+        except requests.HTTPError as e:
+            # A list read out of a document can name a number that is not a comment.
+            if record_ids is None or e.response is None or e.response.status_code != 404:
+                raise
+            log.warning("[%s] %s is not a comment on Regulations.gov, skipping", docket, cid)
+            continue
         (details_dir / f"{cid}.json").write_text(json.dumps(data))
         a = data["data"]["attributes"]
         append_jsonl(
@@ -565,7 +590,7 @@ def main() -> int:
         shard[0],
         shard[1],
     )
-    client = Client(KeyPool(keys))
+    client = Client(KeyPool(keys), int(os.getenv("MAX_REQUESTS") or 0) or None)
     for docket in dockets:
         collect_docket(client, docket, data_dir, max_records, skip_att, shard, record_ids)
     return 0

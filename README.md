@@ -433,11 +433,12 @@ The hand-check labels (30 passages, two readers) are in `docs/hand-check/` (#71)
 
 Pulls one or more Regulations.gov dockets into `data/raw/<docket>/`. It is the only container that talks to the API; everything downstream reads the files it writes.
 
-**Input** (`.env`): `API_DATA_GOV_KEY` (one or more keys, comma-separated; each allows 1,000 requests an hour), `DOCKET_IDS`, and one of three modes:
+**Input** (`.env`): `API_DATA_GOV_KEY` (one or more keys, comma-separated; each allows 1,000 requests an hour), `DOCKET_IDS`, and one of four modes:
 
 | mode | settings | what happens | time |
 | --- | --- | --- | --- |
 | demo (the `.env.example` default) | `RECORD_IDS_FILE=/app/samples/ms2_ids.txt` | fetches exactly the 40 listed records, no index | ~1 min |
+| cited comments | `RECORD_IDS_FILE=<list>`, `MAX_REQUESTS=900` | at most 900 API requests, never waiting out the hourly limit; a listed number that is not a comment is skipped | 26 records took 16 s |
 | smoke test | `RECORD_IDS_FILE=` empty, `MAX_RECORDS=50` | the first 50 records of the docket | a few min |
 | full pull | both empty | the whole docket | ~1 h per 1,000 records per key |
 

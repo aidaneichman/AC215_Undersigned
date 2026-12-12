@@ -26,6 +26,7 @@ import argparse
 import datetime as dt
 import json
 import math
+import os
 import re
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -36,6 +37,7 @@ import pandas as pd
 import privacy
 
 ROOT = Path(__file__).resolve().parents[2]
+DATA = Path(os.environ.get("DATA_DIR") or ROOT / "data")
 
 # One entry per rulemaking: how the page names it, and short chapter names from each response
 # document's table of contents.
@@ -102,7 +104,7 @@ def section_pattern(parts: set[str]) -> str:
 def rule_meta(docket: str) -> dict:
     """Title and dates for a rule build.py has no entry for, from its Federal Register documents."""
     docs = []
-    for p in sorted((ROOT / "data/raw/federal_register" / docket).glob("*.json")):
+    for p in sorted((DATA / "raw/federal_register" / docket).glob("*.json")):
         d = json.loads(p.read_text())
         docs.append((d.get("publication_date") or "", d.get("type"), d.get("title") or ""))
     finals = sorted(d for d in docs if d[1] == "Rule")
@@ -117,6 +119,7 @@ def rule_meta(docket: str) -> dict:
     }
 
 STAKEHOLDERS = [  # first match wins; order matters
+    ("tribal", r"\btribes?\b|\btribal\b|\bpueblo of\b|\brancheria\b|\bnavajo nation\b"),
     ("federal", (r"senator|congress|representative\b|u\.s\. small business|advisory committee|"
                 r"federal|\bepa region")),
     ("state", (r"department of (environment|health|public health|natural|environmental|agriculture)|"
@@ -145,6 +148,10 @@ STAKEHOLDERS = [  # first match wins; order matters
 STAKEHOLDER_RE = [(k, re.compile(p, re.IGNORECASE)) for k, p in STAKEHOLDERS]
 
 
+INDIVIDUAL = "Individual commenter"  # response-index's name for a person, who is never named
+NOT_NAMED = {INDIVIDUAL, "Anonymous public comment", "Unknown"}  # groups, not commenters to count
+
+
 def stakeholder(org: str) -> str:
     if not org or org.strip().lower() in {"unknown", "anonymous", "anonymous public comment"}:
         return "unknown"
@@ -153,6 +160,8 @@ def stakeholder(org: str) -> str:
     if privacy.is_person(org):
         return "individual"
     clean = re.sub(r"\(.*?\)|\bet al\.?", "", org).strip(" ,.-")
+    if org == INDIVIDUAL:
+        return "individual"
     for kind, rx in STAKEHOLDER_RE:
         if rx.search(clean) or rx.search(org):
             return kind
@@ -286,8 +295,8 @@ def main() -> None:
     ap.add_argument("--min-org-entries", type=int, default=3, help="orgs drawn by default")
     ap.add_argument("--reembed", action="store_true", help="recompute excerpt vectors")
     args = ap.parse_args()
-    D = ROOT / f"data/derived/responses/{args.docket}"
-    O = ROOT / f"data/derived/outcomes/{args.docket}"
+    D = DATA / f"derived/responses/{args.docket}"
+    O = DATA / f"derived/outcomes/{args.docket}"
     O.mkdir(parents=True, exist_ok=True)  # extract.py makes it; a build with no asks yet does not
 
     codes = pd.read_parquet(D / "codes.parquet")
@@ -414,7 +423,9 @@ def main() -> None:
     for a in asks:
         asks_by_code[a["code"]].append(a)
     ex = entries.copy()
-    if len(ex) and (not (O / "excerpt_vec.npy").exists() or args.reembed):
+    ids_path = O / "excerpt_vec_ids.parquet"
+    same = ids_path.exists() and list(pd.read_parquet(ids_path)["entry_id"]) == list(ex["entry_id"])
+    if len(ex) and (not same or args.reembed):
         ex_vec = embed([str(t)[:1500] for t in ex["excerpt"].fillna("")])
         np.save(O / "excerpt_vec.npy", ex_vec.astype(np.float16))
         ex[["entry_id"]].to_parquet(O / "excerpt_vec_ids.parquet", index=False)
@@ -473,11 +484,13 @@ def main() -> None:
     # ---- layout: the rule at the core, EPA's topics on a ring, commenters in an outer halo
     rings = layout(nodes, edges)
 
+    models = sorted({json.loads(p.read_text()).get("model") or "opus"
+                     for step in ("raw", "assign") for p in (O / step).glob("*.json")})  # fmt: skip
     stats = {
-        "docket": args.docket, "rings": rings,
+        "docket": args.docket, "models": models, "rings": rings,
         "meta": {k: meta.get(k) for k in ("title", "short", "proposed", "final")},
         "topics": len(codes), "asks": len(asks), "comments": len(entries),
-        "orgs": len(org_counts), "sections": sum(n["kind"] == "section" for n in nodes.values()),
+        "orgs": len(set(org_counts.index) - NOT_NAMED), "sections": sum(n["kind"] == "section" for n in nodes.values()),
         "verdicts": dict(Counter(a["verdict"] for a in asks)),
         "asks_with_rule_change": sum(bool(a.get("final_rule_change")) for a in asks),
         "quotes_verified": sum(bool(a["quote_verified"]) for a in asks),

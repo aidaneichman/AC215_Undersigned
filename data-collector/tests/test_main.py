@@ -228,3 +228,50 @@ def test_mismatched_list_exits_1_before_any_api_call(tmp_path, monkeypatch):
 
     monkeypatch.setattr(m, "Client", no_client)
     assert m.main() == 1
+
+
+# ----------------------------------------------------------------- MAX_REQUESTS and bad ids
+
+
+class FakeResponse:
+    headers: dict = {}
+
+    def __init__(self, cid, status=200):
+        self.cid, self.status_code = cid, status
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise m.requests.HTTPError(response=self)
+
+    def json(self):
+        return {"data": {"id": self.cid, "attributes": {"comment": "text"}}}
+
+
+def fetch(tmp_path, monkeypatch, ids, max_requests=None, missing=()):
+    client = m.Client(m.KeyPool(["k"]), max_requests)
+
+    def get(url, **kw):
+        cid = url.rsplit("/", 1)[1]
+        return FakeResponse(cid, 404 if cid in missing else 200)
+
+    monkeypatch.setattr(client.session, "get", get)
+    m.fetch_details(client, "D-1", tmp_path, record_ids=ids)
+    return sorted(p.stem for p in (tmp_path / "details").glob("*.json"))
+
+
+def test_max_requests_stops_and_the_next_run_goes_on(tmp_path, monkeypatch):
+    ids = ["D-1-0001", "D-1-0002", "D-1-0003"]
+    assert fetch(tmp_path, monkeypatch, ids, max_requests=2) == ids[:2]
+    assert fetch(tmp_path, monkeypatch, ids, max_requests=2) == ids
+
+
+def test_a_number_that_is_not_a_comment_is_skipped(tmp_path, monkeypatch):
+    ids = ["D-1-0001", "D-1-0002"]
+    assert fetch(tmp_path, monkeypatch, ids, missing={"D-1-0001"}) == ["D-1-0002"]
+
+
+def test_a_capped_run_does_not_wait_out_the_hourly_limit():
+    pool = m.KeyPool(["k"])
+    pool.rest("k")
+    with pytest.raises(m.OutOfRequests):
+        m.Client(pool, 10).get("/comments/D-1-0001")

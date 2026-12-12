@@ -146,3 +146,36 @@ def test_rule_pair_takes_the_final_rule_that_printed_the_most_sections(tmp_path)
     assert (proposed.stem, final.stem) == ("p1", "f1")
     (rule_dir / "p1.txt").unlink()  # no proposal with regulatory text: no diff
     assert m.rule_pair(GENERAL_DOCKET, tmp_path) is None
+
+
+# --------------------------------------------------------------------------- naming the senders
+
+SHARED = """\
+4.2.2.8 NOX Emissions Reduction Assumptions
+Comment:
+Commenter -0295 states the plan names no facilities. The commenter adds that dates are missing. Commenter -0301 supports the plan.
+Response:
+The EPA disagrees and lists the facilities in the docket.
+"""
+
+
+def test_unnamed_entries_take_the_sender_from_the_comment_records(tmp_path, monkeypatch):
+    folder = tmp_path / "raw" / GENERAL_DOCKET / "rtc"
+    folder.mkdir(parents=True)
+    (folder / "rtc.pdf").write_bytes(b"%PDF stand-in")
+    monkeypatch.setattr(m, "pdf_text", lambda pdf: SHARED)
+    before = m.run(GENERAL_DOCKET, tmp_path)
+    assert before["entries"] == 1 and before["entries_without_a_sender"] == 1
+
+    letters = tmp_path / "derived" / "letters" / GENERAL_DOCKET
+    letters.mkdir(parents=True)
+    pd.DataFrame({"record_id": [f"{GENERAL_DOCKET}-0295", f"{GENERAL_DOCKET}-0301"],
+                  "organization": ["Sierra Club", None],
+                  "kind": ["organization", "individual"]}).to_parquet(letters / "commenters.parquet")  # fmt: skip
+    after = m.run(GENERAL_DOCKET, tmp_path)
+    e = pd.read_parquet(tmp_path / "derived" / "responses" / GENERAL_DOCKET / "entries.parquet")
+    assert list(e["organization"]) == ["Sierra Club", "Individual commenter"]
+    assert e["entry_id"].is_unique and "dates are missing" in e["excerpt"][0]
+    assert "dates are missing" not in e["excerpt"][1] and "supports the plan" in e["excerpt"][1]
+    assert set(e["response"]) == {"The EPA disagrees and lists the facilities in the docket."}
+    assert (after["organizations"], after["entries_without_a_sender"]) == (1, 0)
