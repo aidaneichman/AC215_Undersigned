@@ -128,7 +128,7 @@ def message(title: str, d: dict) -> tuple[str, str]:
     if d["issues"]:
         parts.append(("Issues not raised before: " if d["known"] else "Issues raised: ") + "; ".join(d["issues"]) + ".")
     elif d["read"]:
-        parts.append("No issue that had not been raised before.")
+        parts.append("They raise no new issue." if d["known"] else "They raise no specific issue.")
     if d["read"] < d["letters"]:
         parts.append(f"Issues are from the {d['read']:,} read; attachments are not read.")
     return f"{_n(d['letters'], 'new letter')}: {title[:140]}", " ".join(parts)

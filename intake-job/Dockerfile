@@ -13,19 +13,20 @@ WORKDIR /app
 # One environment per project, from its lock file, before the code so that a code change is quick.
 COPY response-index/pyproject.toml response-index/uv.lock response-index/
 COPY data-collector/pyproject.toml data-collector/uv.lock data-collector/
-COPY data-processor/pyproject.toml data-processor/uv.lock data-processor/fetch_tokenizer.py data-processor/
+COPY data-processor/pyproject.toml data-processor/uv.lock data-processor/
 COPY outcome-graph/pyproject.toml outcome-graph/uv.lock outcome-graph/
 RUN for p in response-index data-collector data-processor outcome-graph; do \
         uv sync --project "$p" --frozen --no-dev --no-install-project --no-cache || exit 1; done
 
 # The embedding model and its tokenizer, so a run downloads neither.
 ENV FASTEMBED_CACHE_PATH=/app/models BGE_TOKENIZER_PATH=/app/models/bge/tokenizer.json
-RUN outcome-graph/.venv/bin/python -c "from fastembed import TextEmbedding; TextEmbedding('BAAI/bge-small-en-v1.5')" \
-    && outcome-graph/.venv/bin/python data-processor/fetch_tokenizer.py --out "$BGE_TOKENIZER_PATH"
+RUN outcome-graph/.venv/bin/python -c "from fastembed import TextEmbedding; TextEmbedding('BAAI/bge-small-en-v1.5')"
 
 COPY response-index/src response-index/src
 COPY data-collector/src data-collector/src
 COPY data-processor/src data-processor/src
+COPY data-processor/fetch_tokenizer.py data-processor/
+RUN data-processor/.venv/bin/python data-processor/fetch_tokenizer.py --out "$BGE_TOKENIZER_PATH"
 COPY outcome-graph/src outcome-graph/src
 
 # UV_NO_SYNC: "uv run" uses the environments above as they are.
