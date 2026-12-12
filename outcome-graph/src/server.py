@@ -44,6 +44,7 @@ import mcp_remote
 import platform_api
 import report_api
 import teams
+import workspace_api
 from auth import Caller, caller, require_user
 from coach import Coach, agent_system, parse_reply
 from mcp_server import build as build_tools
@@ -678,6 +679,7 @@ app.include_router(platform_api.router)
 app.include_router(asks_api.router)
 app.include_router(draft_api.router)
 app.include_router(report_api.router)
+app.include_router(workspace_api.router)
 app.mount("/mcp", MCP.streamable_http_app())
 
 
