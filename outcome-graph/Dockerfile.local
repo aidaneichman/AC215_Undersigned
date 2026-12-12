@@ -18,13 +18,13 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY demo/outcomes.tgz /tmp/outcomes.tgz
 RUN mkdir -p /data/outcomes && tar xzf /tmp/outcomes.tgz -C /data/outcomes && rm /tmp/outcomes.tgz
+# Every LCRI passage linked to sections by the model (src/jobs/model_links.py)
+COPY demo/model_links.tgz /tmp/model_links.tgz
+RUN mkdir -p /data/model_links && tar xzf /tmp/model_links.tgz -C /data/model_links && rm /tmp/model_links.tgz
 # LCRI extras for the platform pages: campaigns, letters, passages, linker output, and the rule text
 # (section headings). Unpacks to /data/... and /raw/federal_register, where the app looks for them.
 COPY demo/extras.tgz /tmp/extras.tgz
 RUN tar xzf /tmp/extras.tgz -C / && rm /tmp/extras.tgz
-# Every LCRI passage linked to sections by the model (src/jobs/model_links.py)
-COPY demo/model_links.tgz /tmp/model_links.tgz
-RUN mkdir -p /data/model_links && tar xzf /tmp/model_links.tgz -C /data/model_links && rm /tmp/model_links.tgz
 COPY src/ ./src/
 COPY --from=web /web/dist ./web/dist
 CMD ["sh", "-c", "uvicorn server:app --app-dir src --host 0.0.0.0 --port ${PORT:-8080}"]
