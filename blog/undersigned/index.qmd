@@ -1,0 +1,86 @@
+---
+# Copy this folder to projects/<course-term>/<your-project>/ and fill in every field.
+# The check on your pull request fails while any YOUR-... placeholder is left.
+title: "Project name"
+subtitle: "One line that says what the project does"
+# Two or three sentences. This text appears on your project card.
+description: "Who has the problem, what you built, and what it achieves."
+# One entry per teammate. github and linkedin are optional; delete a line you do not want.
+#   github: your GitHub username
+#   linkedin: the part of your profile address after linkedin.com/in/
+author:
+  - name: First Last
+    github: YOUR-GITHUB-USERNAME
+    linkedin: YOUR-LINKEDIN-ID
+  - name: Second Teammate
+    github: YOUR-GITHUB-USERNAME
+# 3 to 5 tags. Reuse tags that other projects use, for example:
+# LLM, RAG, Fine-tuning, Computer vision, Audio, Time series, Forecasting, Kubernetes, Serverless
+categories: [LLM, RAG, Kubernetes]
+# Cover image in this folder: replace cover.jpg with yours (1200 x 675 pixels, under 1 MB).
+image: cover.jpg
+image-alt: "YOUR-ALT-TEXT: one sentence that describes the cover image."
+# Links for the "Project links" box. Keep text and icon, replace each href.
+# Both links are required, and both must open without signing in.
+other-links:
+  - text: Code on GitHub
+    icon: github
+    href: https://github.com/YOUR-ORG/YOUR-REPO
+  - text: Demo video
+    icon: play-btn
+    href: https://www.youtube.com/watch?v=YOUR-VIDEO-ID
+# date: 2026-12-14   # optional; without it the page shows your term's showcase date
+---
+
+<!--
+Write for a reader who has not taken the course: an employer, a future student, a
+user of your app, in 600-800 words. Replace the text, rename or remove headings as you
+need, and delete these comments.
+Images go in this folder. Code blocks are fine, but the site does not run code.
+-->
+
+## Problem
+
+Who has this problem, and why it matters. Two or three short paragraphs.
+
+## Data
+
+Where the data comes from, how much there is, how you cleaned and versioned it, and under what license you use it.
+
+## Approach
+
+The models you trained, fine-tuned or called, and why you chose them. Include what you tried that did not work.
+
+## System architecture
+
+Describe each component: data pipeline, training, model serving, frontend, and how you deploy and update them (containers, Kubernetes, CI/CD).
+
+<!--
+Optional: a diagram. Put the image (under 1 MB) in this folder and add a line like this,
+outside this comment:
+![One sentence that says what the diagram shows.](diagram.png){fig-alt="The diagram, described for people who cannot see it."}
+-->
+
+## Results
+
+| Metric | Baseline | Our system |
+|--------|----------|------------|
+| YOUR-METRIC | 0.00 | 0.00 |
+
+## Demo
+
+What the demo shows. Your video link appears in the Project links box.
+
+<!--
+Optional: to play the video inside the page too, add this line outside this comment,
+with your video's link:
+{{< video https://www.youtube.com/watch?v=VIDEO-ID >}}
+-->
+
+## What we learned
+
+- Two to four lessons that would help next year's teams.
+
+## Acknowledgments
+
+Mentors, data providers, and anyone else who helped.
