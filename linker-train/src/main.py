@@ -343,12 +343,6 @@ def cmd_combine(args):
     print(json.dumps({k: res[k] for k in ("weights", "val", "test")}, indent=1))
 
 
-def cmd_report(args):
-    from linker.report import report
-
-    report(data_root(args.data), [Path(r) for r in args.runs], Path(args.out))
-
-
 def cmd_multilabel(args):
     from linker import multilabel as M
 
@@ -392,6 +386,12 @@ def cmd_agreement_score(args):
     print(text)
 
 
+def cmd_report(args):
+    from linker.report import report
+
+    report(data_root(args.data), [Path(r) for r in args.runs], Path(args.out))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--data", help="frozen linking set (folder or gs:// path)")
@@ -425,9 +425,6 @@ def main(argv=None):
     pr.add_argument("--run", required=True)
     pr.add_argument("--serve", required=True, help="the folder the API's deploy reads, e.g. a /gcs/ path")
     pr.add_argument("--reader-share", type=float, default=0.2)
-    r = sub.add_parser("report")
-    r.add_argument("--runs", nargs="+", required=True)
-    r.add_argument("--out", default="out/report")
     m = sub.add_parser("multilabel", help="several sections per passage from the served linker's scores")
     m.add_argument("--passages", required=True, help="passage-stage output for the docket")
     m.add_argument("--docket", default="EPA-HQ-OW-2022-0801")
@@ -452,18 +449,21 @@ def main(argv=None):
         )
         g.add_argument("--margin", type=float, default=0.03, help="the served read-out margin")
         g.add_argument("--out", help="also write the result here")
+    r = sub.add_parser("report")
+    r.add_argument("--runs", nargs="+", required=True)
+    r.add_argument("--out", default="out/report")
     args = ap.parse_args(argv)
     {
         "baseline": cmd_baseline,
+        "multilabel": cmd_multilabel,
+        "agreement-sample": cmd_agreement_sample,
+        "agreement-score": cmd_agreement_score,
         "train": cmd_train,
         "export": cmd_export,
         "promote": cmd_promote,
         "report": cmd_report,
         "extras": cmd_extras,
         "combine": cmd_combine,
-        "multilabel": cmd_multilabel,
-        "agreement-sample": cmd_agreement_sample,
-        "agreement-score": cmd_agreement_score,
     }[args.cmd](args)
 
 
