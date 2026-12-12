@@ -267,7 +267,7 @@ def issue_table(
         rows.append({
             "issue_id": iss.issue_id,
             "section_ref": iss.section_ref,
-            "label": label,
+            "label": label[:1].upper() + label[1:],
             "label_claim_id": label_claim,
             "n_claims": len(g),
             "n_letters": int(g["letter_id"].nunique()),
@@ -743,7 +743,7 @@ def build(
         "schema": SCHEMA_VERSION,
         "docket": docket,
         "built_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
-        "source": {"graph_dir": str(graph_dir), "pairs_judged": int(summary.get("pairs_judged") or 0),
+        "source": {"graph_dir": "/".join(graph_dir.parts[-2:]), "pairs_judged": int(summary.get("pairs_judged") or 0),
                    "argument_graph_usd": summary.get("usd_total"), "model": summary.get("model"),
                    "claims_sha1": hashlib.sha1((graph_dir / "claims.parquet").read_bytes()).hexdigest()[:12],
                    "issues_sha1": hashlib.sha1((graph_dir / "issues.parquet").read_bytes()).hexdigest()[:12]},

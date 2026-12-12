@@ -11,6 +11,7 @@ change has a name and a date. The latest row for a letter counts; a row with no 
 
 from __future__ import annotations
 
+import re
 import threading
 from datetime import UTC, datetime
 from functools import lru_cache
@@ -161,13 +162,30 @@ def get_issue_letters(key: str, issue_id: str, request: Request) -> dict:
 
 
 # ------------------------------------------------------------------ coverage and placing letters by hand
+_HEADER = re.compile(r"^.{0,300}?\bsubject:\s*", re.IGNORECASE | re.DOTALL)
+_CLOSING = re.compile(r"\b(many thanks|thanks|thank you|sincerely|(best |kind |warm )?regards|respectfully)\b[^.?!]{0,400}$", re.IGNORECASE)
+_EMAIL = re.compile(r"\S+@\S+\.\w+")
+_PHONE = re.compile(r"\(?\b\d{3}\)?[\s.\-]?\d{3}[\s.\-]\d{4}\b")
+_WARNING = re.compile(r"Caution: This email originated.*?(links\.?|$)", re.IGNORECASE | re.DOTALL)
+
+
+def without_contacts(text: str) -> str:
+    """A letter's text without its email header, signature, addresses and phone numbers. Staff need
+    what the letter says to place it, and the full letter is one click away on Regulations.gov."""
+    t = _WARNING.sub("", text or "").strip()
+    if re.match(r"from:", t, re.IGNORECASE):
+        t = _HEADER.sub("", t, count=1)
+    t = _PHONE.sub("[phone]", _EMAIL.sub("[email]", t)).strip()
+    return _CLOSING.sub("", t).strip() or t
+
+
 @lru_cache(maxsize=2)
 def _letter_text(docket: str) -> dict[str, str]:
     p = analysis.data_root() / "letters" / docket / "letters.parquet"
     if not p.exists():
         return {}
     t = pd.read_parquet(p, columns=["letter_id", "text"])
-    return dict(zip(t["letter_id"], t["text"].fillna("").str[:1200], strict=True))
+    return dict(zip(t["letter_id"], t["text"].fillna("").str[:3000], strict=True))
 
 
 @router.get("/api/analysis/{key}/unplaced")
@@ -177,7 +195,7 @@ def get_unplaced(key: str, request: Request, limit: int = 25, offset: int = 0) -
     text, mine = _letter_text(docket), moves(team["id"], docket)
     out = analysis.unplaced_letters(docket, placements(team["id"], docket), max(1, min(limit, 100)), max(0, offset))
     for x in out["items"]:
-        x["text"] = text.get(x["letter_id"], "")
+        x["text"] = without_contacts(text.get(x["letter_id"], ""))[:1200]
     out["placed"] = []
     for lid, m in mine.items():
         iid = m["issue_id"] and analysis.resolve_issue(docket, m["issue_id"])

@@ -76,7 +76,7 @@ def test_label_comes_from_the_majority_side():
     issues = pd.DataFrame([{"issue_id": "I", "section_ref": "s", "label": "no", "label_claim_id": "c",
                             "n_letters_incl_copies": 3, "significant": False}])  # fmt: skip
     t, _ = ab.issue_table(issues, claims, np.eye(3, dtype=np.float32))
-    assert t.iloc[0]["label"] == "yes"
+    assert t.iloc[0]["label"] == "Yes"
 
 
 def test_no_pairs_yet_means_everyone_is_for():
