@@ -27,6 +27,8 @@ import datetime as dt
 import os
 import sys
 import time
+from collections import Counter
+from html import escape
 from pathlib import Path
 
 import httpx
@@ -158,28 +160,39 @@ def notify(prev: dict[str, str], rows: list[dict], today: dt.date) -> str:
     return f"notifications: {sent} new"
 
 
+EMAIL_DAYS = 7  # turning email on must not send everyone their whole inbox
+
+
 def email_digest() -> str:
     """Email unread, unsent inbox items, if an email provider is configured (RESEND_API_KEY, EMAIL_FROM).
-    Without one the inbox in the app is the only channel."""
+    Without one the inbox in the app is the only channel. EMAIL_FROM has to be at a domain verified in
+    Resend: from resend.dev it answers 403 for every address but the account owner's."""
     key, sender, base = os.environ.get("RESEND_API_KEY"), os.environ.get("EMAIL_FROM"), os.environ.get("PUBLIC_URL", "")
     if not (key and sender):
         return "email: not configured"
     rows = db.q("""SELECT n.id, n.title, n.body, n.url, u.email FROM notifications n JOIN users u ON u.id = n.user_id
                    WHERE n.emailed_at IS NULL AND n.read_at IS NULL AND n.kind <> 'welcome' AND u.email IS NOT NULL
-                   ORDER BY u.email, n.created_at""")  # fmt: skip
+                     AND n.created_at > now() - make_interval(days => %s)
+                   ORDER BY u.email, n.created_at""", EMAIL_DAYS)  # fmt: skip
     by: dict[str, list[dict]] = {}
     for r in rows:
         by.setdefault(r["email"], []).append(r)
-    sent = 0
+    sent, refused = 0, Counter()
     for to, items in by.items():
-        html = "".join(f'<p><a href="{base}{i["url"]}"><b>{i["title"]}</b></a><br>{i["body"] or ""}</p>' for i in items)
-        r = httpx.post("https://api.resend.com/emails", timeout=20, headers={"Authorization": f"Bearer {key}"},
-                       json={"from": sender, "to": [to], "subject": items[0]["title"] if len(items) == 1 else f"{len(items)} updates from Oversight",
-                             "html": html + f'<p style="color:#888">From Oversight. <a href="{base}/#yours">Manage what you follow</a>.</p>'})  # fmt: skip
+        html = "".join(f'<p><a href="{base}{escape(i["url"] or "")}"><b>{escape(i["title"])}</b></a><br>{escape(i["body"] or "")}</p>' for i in items)
+        try:
+            r = httpx.post("https://api.resend.com/emails", timeout=20, headers={"Authorization": f"Bearer {key}"},
+                           json={"from": sender, "to": [to], "subject": items[0]["title"] if len(items) == 1 else f"{len(items)} updates from Oversight",
+                                 "html": html + f'<p style="color:#888">From Oversight. <a href="{base}/#yours">Manage what you follow</a>.</p>'})  # fmt: skip
+        except httpx.HTTPError as e:
+            refused[type(e).__name__] += 1
+            continue
         if r.status_code < 300:
             db.q("UPDATE notifications SET emailed_at = now() WHERE id = ANY(%s)", [i["id"] for i in items])
             sent += 1
-    return f"email: {sent} sent"
+        else:  # left unsent, so the next run tries again
+            refused[r.status_code] += 1
+    return f"email: {sent} sent" + "".join(f", {n} refused ({why})" for why, n in refused.items())
 
 
 def _build(docket: str, save=lambda: None) -> tuple[bool, str]:

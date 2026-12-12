@@ -4,9 +4,12 @@ pipeline's own steps are stubbed: no network, no model."""
 
 from __future__ import annotations
 
+import datetime as dt
+import json
 import sys
 from datetime import timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import fakedata
 import pytest
@@ -14,12 +17,15 @@ import pytest
 SRC = Path(__file__).resolve().parents[1] / "src"
 sys.path.insert(0, str(SRC / "jobs"))
 
+import comment_digest
 import pipeline
 import process_request
+import watch_rules
 
 import config
 import db
 import intake
+import model_calls
 import platform_api
 import publish
 import request_queue
@@ -46,7 +52,8 @@ def database(postgres, monkeypatch):
         c.execute(schema)
     platform_api.migrate()
     request_queue.migrate()
-    db.q("TRUNCATE users, rules, platform_items, job_runs, notifications, rule_follows CASCADE")
+    db.q(comment_digest.SCHEMA)
+    db.q("TRUNCATE comment_digests, users, rules, platform_items, job_runs, notifications, rule_follows CASCADE")
     yield
     db.close()
 
@@ -213,3 +220,69 @@ def test_approve_build_is_a_second_yes():
     q["history"].append({"by": "Aidan", "build": True})
     assert request_queue.is_new(q) and request_queue.build_approved(q)
     assert not request_queue.can_approve_build(q)
+
+
+# ------------------------------------------------------------------ the daily digest, and email
+DAY = dt.date(2026, 12, 2)
+LETTERS = {
+    "TST-2030-0009-0001": ("Comment submitted by Jane Doe", "Please keep the monitoring schedule at six months, because small systems have no staff for more. " * 2),
+    "TST-2030-0009-0002": ("Comment submitted by Sierra Club", "See attached"),
+    "TST-2030-0009-0003": ("Mass Comment Campaign sponsored by Sierra Club", ""),
+}  # fmt: skip
+
+
+@pytest.fixture
+def open_rule(database, monkeypatch):
+    db.upsert_rule({"docket": NEW, "title": "Lead rule", "status": "open_for_comment", "comments_close": "2026-12-20"})
+    monkeypatch.setattr(comment_digest, "new_comments", lambda d, a, b: [{"id": i, "title": t} for i, (t, _) in LETTERS.items()])
+    monkeypatch.setattr(comment_digest, "letter", lambda i: {"text": LETTERS[i][1].strip(), "names": {"jane", "doe"}})
+    seen = []
+
+    def call(system, prompt, **kw):
+        seen.append(prompt)
+        quote = "Please keep the monitoring schedule at six months, because small systems have no staff for more."
+        return model_calls.Reply(json.dumps({"issues": [
+            {"issue": "Staffing for more frequent monitoring", "quote": quote, "letter": 0},
+            {"issue": "What Jane wants", "quote": quote, "letter": 0},
+            {"issue": "An invented issue", "quote": "This sentence is in no letter at all.", "letter": 0}]}), 0.01)  # fmt: skip
+
+    monkeypatch.setattr(model_calls, "call", call)
+    return seen
+
+
+def test_the_digest_reaches_followers_once_a_day(open_rule):
+    follower(NEW)
+    log = comment_digest.once(DAY)
+    assert log[0].startswith(f"{NEW}: 3 letters, 1 campaigns, 1 new issues, 1 people told")
+    n = db.one("SELECT * FROM notifications")
+    assert n["title"] == "3 new letters: Lead rule" and n["kind"] == "digest"
+    assert "1 new mass comment campaign." in n["body"]
+    assert "Issues raised: Staffing for more frequent monitoring." in n["body"]
+    assert "Jane" not in n["body"] and "invented" not in n["body"]
+    assert comment_digest.once(DAY) == ["email: not configured"]  # a second run that day does nothing
+    comment_digest.once(DAY + dt.timedelta(days=1))
+    assert "- Staffing for more frequent monitoring" in open_rule[-1]  # known by the next day
+
+
+def test_no_digest_without_followers_or_after_the_deadline(open_rule):
+    assert comment_digest.once(DAY) == ["email: not configured"]
+    follower(NEW)
+    assert comment_digest.once(dt.date(2026, 12, 22)) == ["email: not configured"]
+
+
+def test_email_marks_what_was_sent_and_keeps_what_was_refused(database, monkeypatch):
+    put(NEW)
+    uid = follower(NEW)
+    watch_rules._push([uid], "status", "A <b>rule</b>", "body", "/x", "k1")
+    db.q("""INSERT INTO notifications (user_id, kind, title, dedupe_key, created_at)
+            VALUES (%s, 'status', 'old', 'k0', now() - interval '30 days')""", uid)
+    monkeypatch.setenv("RESEND_API_KEY", "test")
+    monkeypatch.setenv("EMAIL_FROM", "Oversight <updates@example.test>")
+    sent, status_code = [], 403
+    monkeypatch.setattr(watch_rules.httpx, "post", lambda url, **kw: sent.append(kw["json"]) or SimpleNamespace(status_code=status_code))
+    assert watch_rules.email_digest() == "email: 0 sent, 1 refused (403)"
+    status_code = 200
+    assert watch_rules.email_digest() == "email: 1 sent"
+    assert sent[-1]["to"] == ["ana@example.test"] and "&lt;b&gt;" in sent[-1]["html"]
+    assert "old" not in sent[-1]["html"]
+    assert watch_rules.email_digest() == "email: 0 sent"
