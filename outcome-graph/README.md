@@ -111,6 +111,9 @@ uv run uvicorn server:app --app-dir src --port 8077
 | Inspect | Topic: EPA's summary and every ask. Ask: EPA's sentence, effect on the final rule, who argued for and against. Commenter: their record. Section: proposal to final as word diffs |
 | Scoreboard | Who got their way by stakeholder group, top and bottom commenters |
 
+The Sections tab counts passages that name a section and passages the linker tied to it, and marks which is
+which. See [docs/model-links.md](../docs/model-links.md).
+
 ## Comment coach
 
 Paste a draft comment on one of the rules. The coach is an agent: it picks its own lookups and the page shows each one as it happens.
