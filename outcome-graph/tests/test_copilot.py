@@ -27,7 +27,11 @@ def line(key, **kw):
 
 
 @pytest.fixture(autouse=True)
-def clean(monkeypatch):
+def clean(storage, monkeypatch):
+    if storage == "postgres":
+        import db
+
+        db.q("TRUNCATE usage")
     monkeypatch.setattr(C, "_away_until", 0.0)
     C._used.clear()
     monkeypatch.setattr(RC, "COMMENT_ID", re.compile(r"\bL\d\b"))  # the letters of the small rule
