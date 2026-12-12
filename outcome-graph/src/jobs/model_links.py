@@ -1,6 +1,6 @@
 """Link every comment passage of a rule to the sections it argues about, with the served linker.
 
-Writes <out>/<docket>/links.parquet and summary.json, which src/model_links.py reads for the Sections
+Writes <out>/<docket>/links.parquet and summary.json, which src/section_links.py reads for the Sections
 tab and the item graph. One row per passage and section:
 
     passage_id, letter_id, section_ref, rank, score, gap, primary, close_call

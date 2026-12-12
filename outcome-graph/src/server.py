@@ -40,10 +40,10 @@ import config
 import db
 import draft_api
 import hub
-import model_links
 import mcp_remote
 import platform_api
 import report_api
+import section_links
 import teams
 from auth import Caller, caller, require_user
 from coach import Coach, agent_system, parse_reply
@@ -678,7 +678,7 @@ app.include_router(teams.router)
 app.include_router(platform_api.router)
 app.include_router(asks_api.router)
 app.include_router(draft_api.router)
-app.include_router(model_links.router)
+app.include_router(section_links.router)
 app.include_router(report_api.router)
 app.mount("/mcp", MCP.streamable_http_app())
 

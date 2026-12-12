@@ -1,20 +1,19 @@
 --- a/outcome-graph/src/analysis.py
 +++ b/outcome-graph/src/analysis.py
-@@ -39,6 +39,8 @@
- import numpy as np
+@@ -40,6 +40,7 @@
  import pandas as pd
  
-+import model_links
-+
  import config
++import section_links
  from build import stakeholder
  
-@@ -582,6 +584,11 @@
+ ROOT = Path(__file__).resolve().parents[2]
+@@ -582,6 +583,11 @@
          c = c.assign(unit=_units(c))
          s = _section_short(b, r["section_ref"])
          spokes.append(_node("section", r["section_ref"], s["label"], int(r["independent"]), title=s["title"]))
-+        if model_links.available(docket):  # sections the linker tied to this issue's passages
-+            for e in model_links.issue_edges(docket, c["passage_id"], home=r["section_ref"])[:3]:
++        if section_links.available(docket):  # sections the linker tied to this issue's passages
++            for e in section_links.issue_edges(docket, c["passage_id"], home=r["section_ref"])[:3]:
 +                s = _section_short(b, e["section_ref"])
 +                spokes.append(_node("section", e["section_ref"], e["label"], e["letters"], title=s["title"],
 +                                    how="model", score=e["score"], passages=e["passages"]))  # fmt: skip

@@ -173,7 +173,7 @@ async function fillOverview() {
 
 // ------------------------------------------------------------------ sections
 // A passage reaches a section in one of two ways: it names the section, or the linker tied it there
-// (/section-links, src/model_links.py). Rules the linker has not read in full show only the first kind.
+// (/section-links, src/section_links.py). Rules the linker has not read in full show only the first kind.
 const SEC = { data: null, model: null, ref: null, kind: "all", items: [], total: 0 };
 const pct = (x) => `${Math.round(100 * x)}%`;
 async function sections() {

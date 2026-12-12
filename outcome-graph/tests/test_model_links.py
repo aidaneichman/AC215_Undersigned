@@ -16,8 +16,8 @@ import pandas as pd
 import pytest
 
 import config
-import model_links as ML
 import platform_api
+import section_links as ML
 from jobs import model_links as job
 
 A, B, C = "PART 141/§ 141.84", "PART 141/§ 141.85", "PART 141/§ 141.9"

@@ -35,7 +35,7 @@ On lead and copper (9,059 passages):
 
 ## Read them
 
-`outcome-graph/src/model_links.py`. The same data is on three routes.
+`outcome-graph/src/section_links.py`. The same data is on three routes.
 
 | Function | Route | Returns |
 |---|---|---|
