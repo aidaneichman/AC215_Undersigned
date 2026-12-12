@@ -100,7 +100,7 @@ gcloud components install gke-gcloud-auth-plugin
 gcloud auth application-default login
 cd infra
 uv sync
-export PULUMI_BACKEND_URL="file://$HOME/.pulumi-undersigned"
+export PULUMI_BACKEND_URL="gs://ac215-undersigned-pulumi"
 export PULUMI_CONFIG_PASSPHRASE=""
 pulumi stack select dev --create
 pulumi preview
@@ -210,6 +210,4 @@ Oversight's code does not call it yet. That is issue #123. To take it off the cl
   public, and the stack's passphrase is empty, so `--secret` would not hide the addresses.
 - **Iris's voice.** Text-to-Speech now runs as `oversight-gke`, which has no role for it. It may
   need one.
-- **A shared Pulumi state.** The state is a file on one laptop (`~/.pulumi-undersigned`). A team
-  needs it in a bucket.
 - **Deploys from CI.** A merge to `main` does not yet build the image or run `pulumi up`.

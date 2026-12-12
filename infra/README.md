@@ -33,8 +33,7 @@ access to the Google Cloud project.
 cd infra
 uv sync
 gcloud auth application-default login
-mkdir -p ~/.pulumi-undersigned
-export PULUMI_BACKEND_URL="file://$HOME/.pulumi-undersigned"   # where Pulumi keeps its record of what it made
+export PULUMI_BACKEND_URL="gs://ac215-undersigned-pulumi"   # where Pulumi keeps its record of what it made
 export PULUMI_CONFIG_PASSPHRASE=""                            # this stack holds no secrets
 
 pulumi stack select dev --create
