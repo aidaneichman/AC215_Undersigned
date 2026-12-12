@@ -10,6 +10,7 @@ import shutil
 
 import fakedata
 import fakegraph
+import pandas as pd
 import pytest
 
 import analysis as A
@@ -25,6 +26,13 @@ YEARS, LINES, NOTICES = "I1", "I4", "I6"  # issues are named by their lowest cla
 def build(tmp):
     out = config.DATA_ROOT / "analysis" / D
     fakegraph.build_bundle(tmp, out, config.DATA_ROOT / "outcomes" / fakedata.MAIN)
+    # the letters' text, with every quote in it except L7's
+    said = {c[1]: [x[3] for x in fakegraph.CLAIMS if x[1] == c[1]] for c in fakegraph.CLAIMS}
+    said["L7"] = ["Translate notices into French"]
+    text = pd.DataFrame([{"passage_id": f"{lid}:p000", "letter_id": lid, "text": "Dear EPA.\n" + " ".join(f"We ask:\n {a}." for a in asks)}
+                         for lid, asks in said.items()])  # fmt: skip
+    (config.DATA_ROOT / "passages" / D).mkdir(parents=True, exist_ok=True)
+    text.to_parquet(config.DATA_ROOT / "passages" / D / "passages.parquet")
     return out
 
 
@@ -33,6 +41,7 @@ def bundle(tmp_path_factory):
     out = build(tmp_path_factory.mktemp("graph"))
     yield out
     shutil.rmtree(out.parent)
+    shutil.rmtree(config.DATA_ROOT / "passages")
 
 
 @pytest.fixture(params=["memory", "postgres"], autouse=True)
@@ -220,3 +229,104 @@ def test_queue_under_one_item(team):
     org = next(o["org_key"] for o in A.organizations(D) if o["name"] == "Denver Water")
     assert set(ids(get(team, f"/queue?kind=organization&id={org}"))) == {YEARS, LINES}
     get(team, "/queue?kind=campaign&id=K1", ok=400)
+
+
+# ------------------------------------------------------------------ one issue: evidence and the response
+def one(c, iid, who=ANA, ok=200):
+    return get(c, f"/issue/{iid}", who, ok)
+
+
+def test_quotes_are_checked_against_the_letters(team):
+    r = one(team, YEARS)
+    assert all(q["checked"] for q in r["quotes"]) and r["quotes_failed"] == 0
+    assert [q["side"] for q in r["quotes"]] == ["for", "for", "against"]  # both sides, backers first
+    r = one(team, NOTICES)  # its letter says something else: the quote is not shown as one
+    assert r["quotes"] == [] and r["quotes_failed"] == 1 and r["claims"] == 1
+
+
+def test_quote_check():
+    import workspace_api as W
+
+    ok = lambda q, p="L1:p000": W.quote_check(D, p, q)
+    assert ok("We ask: Allow twenty years for small systems.")  # the letter has a line break there
+    assert not ok("We ask: allow twenty years for small systems.")
+    assert not ok("") and not ok("We ask", "gone")
+    assert W.quote_check("NO-RULE", "L1:p000", "We ask") is None
+
+
+def test_every_comment_id_and_what_was_offered(team):
+    r = one(team, LINES)
+    groups = {tuple(x["ids"]) for x in r["letters"]["items"]}
+    assert groups == {("L4", "L5", "L6"), ("L1",)}  # every copy of the campaign is listed
+    assert r["letters"]["letters"] == 4 and r["letters"]["independent"] == 2
+    assert [(o["kind"], len(o["items"])) for o in r["offers"]] == [("cost", 1)]  # the campaign's copies offer it once
+    assert len(r["quotes"]) == 2
+
+
+def test_precedent_comes_from_other_rules_only(team, monkeypatch):
+    import workspace_api as W
+
+    monkeypatch.setattr(W, "PRECEDENT_FLOOR", -1)
+    r = one(team, YEARS)
+    assert r["precedent"] and all(p["rule"] != "TST" for p in r["precedent"])
+    p = r["precedent"][0]
+    assert p["verdict"] and p["ask"] and p["href"].startswith(f"/ask/{p['rule']}-")
+    monkeypatch.setattr(W, "PRECEDENT_FLOOR", 2)
+    assert one(team, YEARS)["precedent"] == []
+
+
+def test_representative_quotes_mix_commenters():
+    import workspace_api as W
+
+    c = lambda i, kind, unit, copies=1, side="for", checked=True: {
+        "claim_id": f"C{i}", "side": side, "type": kind, "unit": unit, "copies": copies, "checked": checked, "evidence_type": [], "quote": "x" * 200}
+    got = W.representative([c(1, "individual", "a"), c(2, "individual", "b"), c(3, "individual", "K", 50), c(4, "individual", "K", 50),
+                            c(5, "state", "d"), c(6, "utility", "e", side="against"), c(7, "state", "f", checked=False)], 4)  # fmt: skip
+    assert [x["claim_id"] for x in got] == ["C3", "C5", "C1", "C6"]
+
+
+def test_response_is_saved_and_never_overwritten_blindly(team):
+    assert one(team, YEARS)["response"]["version"] == 0
+    r = put(team, f"/issue/{YEARS}/response", body="EPA agrees.", option="adopt", version=0)
+    assert r["response"]["version"] == 1 and r["response"]["by"] == "Ana"
+    assert (r["work"]["status"], r["work"]["assignee"]["name"]) == ("drafting", "Ana")  # writing takes the issue
+    r = put(team, f"/issue/{YEARS}/response", who=BEN, body="EPA agrees in part.", option="partly_adopt", version=1)
+    assert r["response"]["version"] == 2 and r["work"]["assignee"]["name"] == "Ana"
+    for stale in (0, 1):
+        r = put(team, f"/issue/{YEARS}/response", ok=409, body="Mine", version=stale)
+        assert r["detail"]["saved"]["body"] == "EPA agrees in part." and "Ben" in r["detail"]["message"]
+    assert one(team, YEARS)["response"]["option"] == "partly_adopt"
+    assert next(i for i in get(team, "/queue")["items"] if i["issue_id"] == YEARS)["has_response"]
+    put(team, f"/issue/{YEARS}/response", ok=400, body="x", option="maybe", version=2)
+    put(team, f"/issue/{YEARS}/response", ok=400, body="x" * 100_001, version=2)
+    put(team, "/issue/I999/response", ok=404, body="x")
+
+
+def test_another_team_cannot_read_or_overwrite_a_response(team):
+    put(team, f"/issue/{YEARS}/response", body="Ours", version=0)
+    assert one(team, YEARS, who=CY)["response"]["body"] == ""
+    assert put(team, f"/issue/{YEARS}/response", who=CY, body="Theirs", version=0)["response"]["version"] == 1
+    assert one(team, YEARS)["response"]["body"] == "Ours"
+
+
+def test_drafts_of_merged_issues_are_both_kept(team, monkeypatch):
+    put(team, f"/issue/{YEARS}/response", body="On years", version=0)
+    put(team, f"/issue/{NOTICES}/response", body="On notices", version=0)
+    real = A.resolve_issue
+    monkeypatch.setattr(A, "resolve_issue", lambda d, i: YEARS if i == NOTICES else real(d, i))
+    r = one(team, YEARS)
+    assert r["response"]["body"] == "On years" and [o["body"] for o in r["others"]] == ["On notices"]
+    r = put(team, f"/issue/{YEARS}/response", body="On years. On notices", version=1, covers=[NOTICES])
+    assert r["others"] == []
+    monkeypatch.setattr(A, "resolve_issue", real)
+    assert one(team, NOTICES)["response"]["body"] == "On notices"  # split again: the first draft is still there
+
+
+def test_a_merged_issue_shows_the_only_draft_there_is(team, monkeypatch):
+    put(team, f"/issue/{NOTICES}/response", body="On notices", version=0)
+    real = A.resolve_issue
+    monkeypatch.setattr(A, "resolve_issue", lambda d, i: YEARS if i == NOTICES else real(d, i))
+    r = one(team, YEARS)
+    assert (r["response"]["body"], r["response"]["version"]) == ("On notices", 0)
+    r = put(team, f"/issue/{YEARS}/response", body="On notices, longer", version=0)
+    assert r["response"]["version"] == 1 and r["others"] == []

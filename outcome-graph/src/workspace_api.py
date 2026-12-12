@@ -10,6 +10,7 @@ Rows are platform_items (platform_api.py), one per saved thing, under these kind
     ws_plan      <team>:<docket>              the response deadline
     ws_section   <team>:<docket>:<section>    who has a section
     ws_issue     <team>:<docket>:<issue id>   one issue's own assignee and status
+    ws_response  <team>:<docket>:<issue id>   the response written for an issue
 
 Issue ids are resolved through analysis.resolve_issue when read, never rewritten. When a rebuild or a
 merge puts two saved issues into one, both rows stay: the merged issue shows the row saved under its
@@ -20,8 +21,10 @@ from __future__ import annotations
 
 from collections import Counter, defaultdict
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
@@ -29,6 +32,8 @@ from pydantic import BaseModel
 
 import analysis as A
 import config
+import db
+import hub
 import platform_api as P
 import teams
 from store import available
@@ -313,6 +318,234 @@ def queue(
             "members": [{"id": k, "name": v} for k, v in work.names.items()]}  # fmt: skip
 
 
+# ------------------------------------------------------------------ the evidence for one issue (F7)
+# what a claim brings, in the order the page shows it (argument-graph's evidence_type)
+OFFERS = [("alternative", "Alternatives"), ("data", "Data and studies"), ("cost", "Costs"), ("feasibility", "Feasibility"),
+          ("experience", "Experience"), ("legal", "Law")]  # fmt: skip
+PRECEDENT_FLOOR = 0.76  # cosine below which two requests rarely share a subject (analysis_build.ASK_CANDIDATE)
+_squash = lambda s: " ".join(str(s or "").split())
+
+
+@lru_cache(maxsize=4)
+def _passage_text(path: str, _mtime: float) -> dict[str, str]:
+    t = pd.read_parquet(path, columns=["passage_id", "text"])
+    return dict(zip(t["passage_id"], t["text"].map(_squash), strict=True))
+
+
+def quote_check(docket: str, passage_id: str, quote: str) -> bool | None:
+    """Is the quote in the letter word for word? Only line breaks and repeated spaces may differ.
+    None when the letters' text is not on this server, so nothing can be checked."""
+    p = A.data_root() / "passages" / docket / "passages.parquet"
+    if not p.exists():
+        return None
+    text = _passage_text(str(p), p.stat().st_mtime).get(passage_id)
+    return bool(_squash(quote)) and text is not None and _squash(quote) in text
+
+
+def _claims(docket: str, issue_id: str) -> list[dict]:
+    """The issue's claims with who made them, quotes checked now against the letters."""
+    b = A.load(docket)
+    names = dict(zip(b.organizations["org_key"], b.organizations["name"], strict=True))
+    size = b.letter_by_id["campaign_size"]
+    out = []
+    for c in A.claims_for_issue(docket, issue_id):
+        org = names.get(c["org_key"])
+        out.append({**{k: c[k] for k in ("claim_id", "letter_id", "campaign_id", "side", "ask", "quote", "evidence_type")},
+                    "checked": quote_check(docket, c["passage_id"], c["quote"]),
+                    "copies": int(size[c["letter_id"]]) if c["campaign_id"] else 1, "type": c["commenter_type"],
+                    "who": org or {"individual": "An individual", "unknown": "Anonymous"}.get(c["commenter_type"], A.TYPE_LABEL.get(c["commenter_type"], "")),
+                    "unit": f"campaign:{c['campaign_id']}" if c["campaign_id"] else c["letter_id"]})  # fmt: skip
+    return out
+
+
+def representative(claims: list[dict], n: int = 6) -> list[dict]:
+    """Up to `n` quotes that cover who raised the issue: both sides, one per letter or campaign, a new
+    kind of commenter before a second of the same kind. Quotes that failed the check are never used."""
+    pool = [c for c in claims if c["checked"] is not False]
+    # a campaign speaks for many, then claims that bring evidence, then quotes of a readable length
+    pool.sort(key=lambda c: (-c["copies"], not c["evidence_type"], abs(len(c["quote"]) - 220), c["claim_id"]))
+    picked, units, kinds = [], set(), Counter()
+    while len(picked) < n:
+        left = [c for c in pool if c["unit"] not in units]
+        if not left:
+            break
+        best = min(left, key=lambda c: kinds[c["side"], c["type"]] + kinds[c["side"]])  # min() keeps the order of ties
+        picked.append(best)
+        units.add(best["unit"])
+        kinds.update([(best["side"], best["type"]), best["side"]])
+    return sorted(picked, key=lambda c: c["side"] != "for")
+
+
+def _offers(claims: list[dict]) -> list[dict]:
+    out = []
+    for key, label in OFFERS:
+        seen, rows = set(), []
+        for c in claims:
+            if key in c["evidence_type"] and c["checked"] is not False and c["unit"] not in seen:
+                seen.add(c["unit"])
+                rows.append(c)
+        if rows:
+            out.append({"kind": key, "label": label, "items": rows})
+    return out
+
+
+def _moves(team: dict, docket: str) -> dict:
+    """Letters the team placed by hand (the analysis pages' coverage meter)."""
+    try:
+        import analysis_api
+    except ImportError:
+        return {}
+    return analysis_api.placements(team["id"], docket)
+
+
+def _letters(docket: str, issue_id: str, moves: dict) -> dict:
+    """Every comment ID that raises the issue. A campaign is one row that carries all its copies."""
+    b, r = A.load(docket), A.letters_for_issue(docket, issue_id, moves)
+    copies = b.letters.dropna(subset=["campaign_id"]).groupby("campaign_id")["letter_id"].agg(sorted).to_dict()
+    for x in r["items"]:
+        x["ids"] = copies.get(x["campaign_id"], [x["letter_id"]])
+    r["items"].sort(key=lambda x: (-len(x["ids"]), x["organization"] is None, x["letter_id"]))
+    return r
+
+
+@lru_cache(maxsize=4)
+def _vecs(path: str, _mtime: float) -> np.ndarray:
+    return np.load(path).astype(np.float32)
+
+
+def issue_vec(docket: str, issue_id: str) -> np.ndarray | None:
+    """Mean of the built vectors behind the issue's claims, so merged and split issues have one too."""
+    p = A.bundle_dir(docket) / "issue_vecs.npy"
+    claims = [c["claim_id"] for c in A.claims_for_issue(docket, issue_id)]
+    if not p.exists() or not claims:
+        return None
+    built = A.built(docket)
+    at = {i: n for n, i in enumerate(built.issues["issue_id"])}
+    v = _vecs(str(p), p.stat().st_mtime)[[at[built.issue_of_claim[c]] for c in claims]].mean(axis=0)
+    return v / (np.linalg.norm(v) + 1e-12)
+
+
+def precedent(docket: str, issue_id: str, n: int = 6) -> list[dict]:
+    """The asks on other built rules closest in wording, with the agency's verdict on each. Closeness is
+    about the subject: an ask can be near and want the opposite, so the page says to read it first."""
+    v = issue_vec(docket, issue_id)
+    if v is None:
+        return []
+    found = []
+    for ix in hub._C(None).idx.values():
+        if ix.s.docket == docket:
+            continue
+        av, ids = ix.ask_vecs
+        if len(ids) and av.shape[1] == len(v):
+            sims = av @ v
+            found += [(float(sims[j]), ix.s, ids[j]) for j in np.argsort(-sims)[:n] if sims[j] >= PRECEDENT_FLOOR]
+    out = []
+    for score, st, nid in sorted(found, key=lambda x: -x[0])[:n]:
+        node, d = st.nodes[nid], st.details.get(nid, {})
+        out.append({"id": nid, "rule": st.short, "rule_title": st.meta.get("title"), "final": st.meta.get("final"), "ask": node["label"],
+                    "verdict": node["verdict"], "agency_said": d.get("quote"), "page": (st.cites.get(nid) or {}).get("page"),
+                    "score": round(score, 3), "href": f"/ask/{st.short}-{nid.removeprefix('ask:').replace(':', '-')}"})  # fmt: skip
+    return out
+
+
+# ------------------------------------------------------------------ the response (F7)
+OPTIONS = {"adopt": "Adopt", "partly_adopt": "Partly adopt", "decline": "Decline", "clarify": "Clarify"}
+MAX_RESPONSE = 100_000
+
+
+class ResponseIn(BaseModel):
+    body: str
+    option: str | None = None
+    version: int = 0  # the version the writer started from
+    covers: list[str] = []  # drafts of issues merged into this one that the writer has dealt with
+
+
+def _responses(team: dict, docket: str, issue_id: str) -> dict:
+    """The draft to edit, and the drafts of other issues that were merged into this one."""
+    rows = current(_saved("ws_response", team, docket), docket).get(issue_id, [])
+    pub = lambda r: {"issue_id": r["issue_id"], "body": r.get("body") or "", "option": r.get("option"), "by": r.get("by"), "at": r["updated_at"]}
+    if not rows:
+        return {"response": {"issue_id": issue_id, "body": "", "option": None, "by": None, "at": None, "version": 0}, "others": []}
+    top = rows[0]
+    return {"response": {**pub(top), "version": top.get("version", 0) if top["issue_id"] == issue_id else 0},
+            "others": [pub(r) for r in rows[1:] if (r.get("body") or "").strip()]}  # fmt: skip
+
+
+def _swap(id_: str, data: dict, version: int, team: str) -> bool:
+    """Save `data` as version + 1, only if `version` is still the saved one. Two people saving at once
+    must not lose the first one's text, so this is one statement, not a read and a write."""
+    data = {**data, "version": version + 1}
+    if db.enabled():
+        if version == 0:
+            return bool(db.q("""INSERT INTO platform_items (kind, id, team_id, data) VALUES ('ws_response', %s, %s, %s)
+                                ON CONFLICT (kind, id) DO NOTHING RETURNING 1""", id_, team, db.J(data)))  # fmt: skip
+        return bool(db.q("""UPDATE platform_items SET data = %s, updated_at = now() WHERE kind = 'ws_response'
+                            AND id = %s AND team_id = %s AND (data->>'version')::int = %s RETURNING 1""",
+                         db.J(data), id_, team, version))  # fmt: skip
+    with P._L:
+        old = P._M.setdefault("ws_response", {}).get(id_)
+        if (old["data"]["version"] if old else 0) != version:
+            return False
+        P._M["ws_response"][id_] = {"id": id_, "owner": None, "team_id": team, "data": data, "updated_at": P._now(),
+                                    "created_at": old["created_at"] if old else P._now()}  # fmt: skip
+        return True
+
+
+def _issue_or_404(docket: str, issue_id: str) -> str:
+    iid = A.resolve_issue(docket, issue_id)
+    if not iid:
+        raise HTTPException(404, "That issue is not in this rule's analysis.")
+    return iid
+
+
+@router.get("/{key}/issue/{issue_id}")
+def issue(key: str, issue_id: str, request: Request) -> dict:
+    """Everything the workspace shows for one issue, in one call. The Copilot reads the same."""
+    u, team = member(request)
+    docket = _docket(key)
+    iid = _issue_or_404(docket, issue_id)
+    x, claims, work = A.issue(docket, iid), _claims(docket, iid), Work(team, docket)
+    ask = x["ask"]
+    return {
+        "me": u, "team": team, "rule": _rule(docket), "statuses": STATUS, "options": OPTIONS, "deadline": _deadline(team, docket),
+        "members": [{"id": k, "name": v} for k, v in work.names.items()],
+        "issue": {k: x[k] for k in ("issue_id", "label", "section_info", "theme", "backers", "opponents", "independent", "n_claims",
+                                    "n_letters_incl_copies", "by_type", "stances")},
+        "work": work.of(iid, x["section_ref"]),
+        "quotes": representative(claims), "claims": len(claims), "quotes_failed": sum(c["checked"] is False for c in claims),
+        "letters": _letters(docket, iid, _moves(team, docket)), "offers": _offers(claims),
+        # this rule's own response document, when there is one: a similar past ask, not the answer to this issue
+        "similar_ask": ask and {**ask, "href": f"/ask/{_rule(docket)['key']}-{ask['ask_id'].removeprefix('ask:').replace(':', '-')}"},
+        "precedent": precedent(docket, iid), **_responses(team, docket, iid),
+    }  # fmt: skip
+
+
+@router.put("/{key}/issue/{issue_id}/response")
+def save_response(key: str, issue_id: str, body: ResponseIn, request: Request) -> dict:
+    """Save the draft. 409 with the saved text when someone else saved since `version`."""
+    u, team = member(request)
+    docket = _docket(key)
+    iid = _issue_or_404(docket, issue_id)
+    if body.option and body.option not in OPTIONS:
+        raise HTTPException(400, f"The options are: {', '.join(OPTIONS)}.")
+    if len(body.body) > MAX_RESPONSE:
+        raise HTTPException(400, f"A response can be {MAX_RESPONSE:,} characters at most.")
+    rows = current(_saved("ws_response", team, docket), docket).get(iid, [])
+    covers = {c for r in rows for c in r.get("covers") or []} | set(body.covers)
+    if rows and rows[0]["issue_id"] != iid:  # the text on screen came from a merged issue: this save carries it on
+        covers.add(rows[0]["issue_id"])
+    data = {"docket": docket, "issue_id": iid, "body": body.body, "option": body.option or None, "covers": sorted(covers - {iid}),
+            "by": u["name"], "by_id": u["id"]}  # fmt: skip
+    if not _swap(_key(team, docket, iid), data, body.version, team["id"]):
+        saved = _responses(team, docket, iid)["response"]
+        raise HTTPException(409, {"message": f"{saved['by']} saved this response since you opened it.", "saved": saved})
+    work, sec = Work(team, docket), A.load(docket).issue_by_id.loc[iid, "section_ref"]
+    if body.body.strip() and work.of(iid, sec)["status"] == STATUS[0]:  # writing an unassigned issue takes it
+        work.save(iid, sec, u, status="drafting")
+        work = Work(team, docket)
+    return {**_responses(team, docket, iid), "work": work.of(iid, sec)}
+
+
 # ------------------------------------------------------------------ pages (they ask for the data themselves)
 pages = APIRouter()
 WEB = Path(__file__).resolve().parent.parent / "web" / "dist"
@@ -329,3 +562,8 @@ def _page(name: str, title: str) -> HTMLResponse:
 @pages.get("/rule/{key}/workspace", include_in_schema=False)
 def workspace_page(key: str) -> HTMLResponse:
     return _page("workspace", "Response queue")
+
+
+@pages.get("/rule/{key}/workspace/issue/{issue_id}", include_in_schema=False)
+def response_page(key: str, issue_id: str) -> HTMLResponse:
+    return _page("response", "Response")
