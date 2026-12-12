@@ -30,3 +30,4 @@ junit.xml
 junit-integration.xml
 coverage.xml
 .coverage
+outcome-graph/demo/.run/

@@ -24,8 +24,10 @@ _NOT_A_NAME = re.compile(r"\b(the|of|for|on|we|public|comment|unknown)\b", re.IG
 ORGANIZATIONS = {
     "aft pennsylvania": "labor",
     "beyond plastics": "advocacy",
+    "children's wisconsin": "other",
     "clarksburg water board": "utility",
     "consumer reports": "advocacy",
+    "dade branch": "advocacy",
     "defend our health": "advocacy",
     "duck river utility commission": "utility",
     "ecology center": "advocacy",
