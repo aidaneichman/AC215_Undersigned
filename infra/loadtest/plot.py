@@ -22,6 +22,7 @@ def summarize(out: Path) -> dict:
     rep = rows(out / "replicas.csv")
     stats = {r["Name"]: r for r in rows(out / "locust_stats.csv")}
     total = stats["Aggregated"]
+    live = sorted(float(r["seconds"]) * 1000 for r in rows(out / "live.csv"))
     return {
         "requests": int(total["Request Count"]),
         "failures": int(total["Failure Count"]),
@@ -32,6 +33,9 @@ def summarize(out: Path) -> dict:
         "replicas_min": min(int(r["ready"]) for r in rep),
         "replicas_max": max(int(r["ready"]) for r in rep),
         "cpu_max_percent": max((num(r["cpu_percent"]) or 0) for r in rep),
+        "live_site_checks": len(live),
+        "live_site_median_ms": round(live[len(live) // 2]),
+        "live_site_max_ms": round(live[-1]),
         "per_endpoint_p95_ms": {k: num(v["95%"]) for k, v in stats.items() if k != "Aggregated"},
     }
 

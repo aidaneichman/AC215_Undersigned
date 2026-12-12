@@ -7,4 +7,5 @@ config:
   undersigned:firebaseWebKey:
     secure: v1:Z9Drg6xW2QUkHpNs:++GE43ZwVFT1BxJ44gx5ZLTFZ8EGLYcUePSHRY1SnJgHHR4A7KB7ymGTq1oyGrx7tEWYOLq9Nw==
   undersigned:apiImage: us-central1-docker.pkg.dev/ac215-undersigned/undersigned/api-service@sha256:dfeb7cabbdfc66a9ded7dd444bfda2ccf5c7b5ea98ddbcf469c4868b148f7a7d
+  undersigned:redirectToHttps: "true"
 encryptionsalt: v1:M25LXFOtmBk=:v1:towe32PqKXo2IgD+:mEY3HuKbqZATa7J9+I7Yy9s+A5hzBg==
