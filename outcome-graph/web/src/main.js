@@ -28,7 +28,7 @@ const STAKE = {
   trade: ["#f59e6b", "Trade groups"], advocacy: ["#ff7ab6", "Advocacy"],
   local: ["#a3e635", "Local gov't"], federal: ["#facc15", "Federal"],
   industry: ["#c084fc", "Industry"], labor: ["#fb923c", "Labor"],
-  academic: ["#94a3b8", "Academic"], individual: ["#8a96ad", "Individuals"],
+  academic: ["#94a3b8", "Academic"], tribal: ["#7dd3a8", "Tribes"], individual: ["#8a96ad", "Individuals"],
   campaign: ["#e879f9", "Form-letter campaigns"],
   other: ["#8a96ad", "Other or untagged"], unknown: ["#5b6579", "Untagged"],
 };

@@ -117,6 +117,7 @@ def rule_meta(docket: str) -> dict:
     }
 
 STAKEHOLDERS = [  # first match wins; order matters
+    ("tribal", r"\btribes?\b|\btribal\b|\bpueblo of\b|\brancheria\b|\bnavajo nation\b"),
     ("federal", (r"senator|congress|representative\b|u\.s\. small business|advisory committee|"
                 r"federal|\bepa region")),
     ("state", (r"department of (environment|health|public health|natural|environmental|agriculture)|"
