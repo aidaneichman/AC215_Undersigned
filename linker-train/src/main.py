@@ -361,6 +361,37 @@ def cmd_multilabel(args):
     print(json.dumps(res, indent=1))
 
 
+def cmd_agreement_sample(args):
+    from linker import agreement as A
+
+    linking = D.load(data_root(args.data))
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    passages = A.draw(A.pools(Path(args.passages), linking, args.docket), A.STRATA)
+    sample = f"{args.docket}-{len(passages)}-seed{A.SEED}"
+    template = HERE.parent / "agreement" / "label.template.html"
+    A.write_page(template, out / "label.html", sample, passages, A.section_cards(linking, args.docket))
+    ids = {"sample": sample, "passages": [g.passage_id for g in passages]}
+    (out / "sample.json").write_text(json.dumps(ids, indent=1) + "\n")
+    print(
+        f"{len(passages)} passages from {len({g.letter for g in passages})} letters in {out / 'label.html'}"
+    )
+
+
+def cmd_agreement_score(args):
+    from linker import agreement as A
+
+    linking = D.load(data_root(args.data))
+    res = A.score_files(
+        [Path(x) for x in args.labels], Path(args.sample), Path(args.passages), linking, args.docket,
+        Path(args.scores) if args.scores else None, args.margin,
+    )  # fmt: skip
+    text = json.dumps(res, indent=1) + "\n"
+    if args.out:
+        Path(args.out).write_text(text)
+    print(text)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--data", help="frozen linking set (folder or gs:// path)")
@@ -404,6 +435,23 @@ def main(argv=None):
     m.add_argument("--base", default="BAAI/bge-small-en-v1.5", help="untuned encoder for hybrid search")
     m.add_argument("--scores", default="out/multilabel/scores.npz", help="made once, then reused")
     m.add_argument("--out", default="out/multilabel")
+    for name, what in (
+        ("agreement-sample", "draw passages for two people to label, and the page they label them on"),
+        ("agreement-score", "compare the two label files"),
+    ):
+        g = sub.add_parser(name, help=what)
+        g.add_argument("--passages", required=True, help="passage-stage output for the docket")
+        g.add_argument("--docket", default="EPA-HQ-OW-2022-0801")
+        if name == "agreement-sample":
+            g.add_argument("--out", default="out/agreement")
+            continue
+        g.add_argument("labels", nargs=2, help="the two files the page saved")
+        g.add_argument("--sample", default=str(HERE.parent / "agreement" / "sample.json"))
+        g.add_argument(
+            "--scores", help="scores.npz from multilabel, to score the linker on the same passages"
+        )
+        g.add_argument("--margin", type=float, default=0.03, help="the served read-out margin")
+        g.add_argument("--out", help="also write the result here")
     args = ap.parse_args(argv)
     {
         "baseline": cmd_baseline,
@@ -414,6 +462,8 @@ def main(argv=None):
         "extras": cmd_extras,
         "combine": cmd_combine,
         "multilabel": cmd_multilabel,
+        "agreement-sample": cmd_agreement_sample,
+        "agreement-score": cmd_agreement_score,
     }[args.cmd](args)
 
 

@@ -41,6 +41,7 @@ import db
 import draft_api
 import hub
 import mcp_remote
+import model_links
 import platform_api
 import report_api
 import teams
@@ -675,6 +676,7 @@ hub.setup(store, coach)
 app.include_router(hub.router)
 app.include_router(teams.router)
 app.include_router(platform_api.router)
+app.include_router(model_links.router)
 app.include_router(asks_api.router)
 app.include_router(draft_api.router)
 app.include_router(report_api.router)

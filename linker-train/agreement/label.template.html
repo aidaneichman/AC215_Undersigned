@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which sections does this passage concern?</title>
+<style>
+  :root { --ink: #1d2733; --dim: #5d6875; --line: #d8dde3; --on: #1f4f82; --bg: #f6f7f9; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 18px; background: #fff; border-bottom: 1px solid var(--line); }
+  header b { margin-right: auto; }
+  input[type=text] { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 4px; width: 150px; }
+  button { font: inherit; padding: 6px 13px; border: 1px solid var(--line); border-radius: 4px; background: #fff; cursor: pointer; }
+  button.main { background: var(--on); border-color: var(--on); color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; max-width: 1240px; margin: 0 auto; padding: 20px 18px 60px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; }
+  .left { position: sticky; top: 74px; align-self: start; }
+  #text { font-size: 17px; max-height: 56vh; overflow: auto; }
+  .nav { display: flex; gap: 8px; margin-top: 14px; }
+  .dim { color: var(--dim); font-size: 14px; }
+  label { display: flex; gap: 10px; padding: 7px 0; cursor: pointer; }
+  label input { width: 18px; height: 18px; margin-top: 3px; flex: none; }
+  .sec { border-bottom: 1px solid var(--line); }
+  .sec details { margin: -4px 0 8px 28px; font-size: 14px; color: var(--dim); }
+  .grid { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 16px; }
+  .grid button { width: 34px; padding: 3px 0; font-size: 13px; }
+  .grid .done { background: #dfe8f1; } .grid .now { border: 2px solid var(--on); }
+  @media (max-width: 800px) { main { grid-template-columns: minmax(0, 1fr); padding: 12px; } .left { position: static; } #text { max-height: none; } header b { width: 100%; } }
+</style>
+<header>
+  <b id="count"></b>
+  <label style="padding:0" for="who">Your name <input type="text" id="who" autocomplete="off"></label>
+  <button class="main" id="save">Download my labels</button>
+</header>
+<main>
+  <div class="left"><div class="card">
+    <div class="dim" id="pos"></div>
+    <p id="text"></p>
+    <div class="nav"><button id="prev">Back</button><button id="next" class="main">Next</button></div>
+    <div class="grid" id="grid"></div>
+  </div></div>
+  <div class="card">
+    <b>Which sections does this passage concern?</b>
+    <p class="dim">Tick every section whose requirements the passage argues about, asks to change or asks a question about. A section that is only mentioned in passing does not count. If the passage concerns no section, tick the last box. Citations were removed from the text.</p>
+    <div id="secs"></div>
+    <label><input type="checkbox" id="none"> <span><b>None of these sections</b></span></label>
+  </div>
+</main>
+<script>
+const DATA = /*DATA*/null;
+const KEY = "section-labels-" + DATA.sample;
+const $ = (id) => document.getElementById(id);
+let S = { labeler: "", at: 0, labels: {} };
+try { S = JSON.parse(localStorage.getItem(KEY)) || S; } catch { /* first visit */ }
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* private window */ } };
+const done = (p) => { const a = S.labels[p.id]; return !!a && (a.none || a.sections.length > 0); };
+
+for (const s of DATA.sections) {
+  const d = document.createElement("div"); d.className = "sec";
+  d.innerHTML = `<label><input type="checkbox"> <span><b></b> <span class="h"></span></span></label><details><summary>Start of the proposed text</summary><p></p></details>`;
+  d.querySelector("input").value = s.section;
+  d.querySelector("b").textContent = "§ " + s.section;
+  d.querySelector(".h").textContent = s.heading;
+  d.querySelector("p").textContent = s.text;
+  $("secs").append(d);
+}
+const boxes = [...document.querySelectorAll("#secs input")];
+DATA.passages.forEach((p, i) => { const b = document.createElement("button"); b.textContent = i + 1; b.onclick = () => go(i); $("grid").append(b); });
+
+function tally() {
+  const n = DATA.passages.filter(done).length;
+  $("count").textContent = `${n} of ${DATA.passages.length} passages labeled`;
+  [...$("grid").children].forEach((b, i) => { b.className = (done(DATA.passages[i]) ? "done " : "") + (i === S.at ? "now" : ""); });
+}
+function go(i) {
+  S.at = Math.max(0, Math.min(DATA.passages.length - 1, i)); keep();
+  const p = DATA.passages[S.at], a = S.labels[p.id] || { sections: [], none: false };
+  $("pos").textContent = `Passage ${S.at + 1}`;
+  $("text").textContent = p.text;
+  boxes.forEach((b) => { b.checked = a.sections.includes(b.value); });
+  $("none").checked = a.none;
+  $("prev").disabled = S.at === 0; $("next").disabled = S.at === DATA.passages.length - 1;
+  tally(); scrollTo(0, 0);
+}
+function store() { S.labels[DATA.passages[S.at].id] = { sections: boxes.filter((b) => b.checked).map((b) => b.value), none: $("none").checked }; keep(); tally(); }
+boxes.forEach((b) => b.addEventListener("change", () => { if (b.checked) $("none").checked = false; store(); }));
+$("none").addEventListener("change", () => { if ($("none").checked) boxes.forEach((b) => { b.checked = false; }); store(); });
+$("who").value = S.labeler; $("who").addEventListener("input", () => { S.labeler = $("who").value.trim(); keep(); });
+$("prev").onclick = () => go(S.at - 1); $("next").onclick = () => go(S.at + 1);
+$("save").onclick = () => {
+  if (!S.labeler) { $("who").focus(); alert("Type your name first."); return; }
+  const left = DATA.passages.length - DATA.passages.filter(done).length;
+  if (left && !confirm(`${left} passages have no answer yet. Download anyway?`)) return;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ sample: DATA.sample, labeler: S.labeler, labels: S.labels }, null, 1)], { type: "application/json" }));
+  a.download = `labels-${S.labeler.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.json`; a.click();
+};
+go(S.at);
+</script>
+</html>

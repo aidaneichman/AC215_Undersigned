@@ -441,6 +441,7 @@ def by_length(enc, texts: list[str], batch: int) -> np.ndarray:
 
 
 # ------------------------------------------------------------------ the report
+SCORE_FLOOR = 0.5  # a first section below this is not shown as a link: see first_by_score
 BANDS = (0.0, 0.4, 0.5, 0.6, 0.7, 1.01)
 
 
@@ -459,6 +460,9 @@ def link_quality(gold: list[GoldPassage], scores: np.ndarray, sections: list[str
     return {
         "first": share(first),
         "added": share(added),
+        "score_floor": SCORE_FLOOR,
+        "first_at_floor": share([r for r in first if r[0] >= SCORE_FLOOR]),
+        "added_at_floor": share([r for r in added if r[0] >= SCORE_FLOOR]),
         "first_by_score": [
             {"from": lo, "to": min(hi, 1.0), **share([r for r in first if lo <= r[0] < hi])}
             for lo, hi in zip(BANDS, BANDS[1:], strict=False)

@@ -172,48 +172,83 @@ async function fillOverview() {
 }
 
 // ------------------------------------------------------------------ sections
-const SEC = { data: null, ref: null, items: [], total: 0 };
+// A passage reaches a section in one of two ways: it names the section, or the linker tied it there
+// (/section-links, src/model_links.py). Rules the linker has not read in full show only the first kind.
+const SEC = { data: null, model: null, ref: null, kind: "all", items: [], total: 0 };
+const pct = (x) => `${Math.round(100 * x)}%`;
 async function sections() {
-  const d = await api(`/api/rule/${encodeURIComponent(KEY)}/sections`);
+  const url = `/api/rule/${encodeURIComponent(KEY)}`;
+  const [d, m] = await Promise.all([api(`${url}/sections`), api(`${url}/section-links`)]);
   if (d._err) return unbuilt("sections");
-  SEC.data = d;
-  const max = Math.max(...d.sections.map((s) => s.passages));
+  SEC.data = d; SEC.model = m._err ? null : m;
+  const M = SEC.model, by = Object.fromEntries((M?.sections || []).map((x) => [x.ref, x]));
+  for (const s of d.sections) Object.assign(s, { named: s.passages, linked: by[s.ref]?.model || 0, all: by[s.ref]?.passages || s.passages, allLetters: by[s.ref]?.letters || s.letters });
+  const max = Math.max(...d.sections.map((s) => s.all));
   const want = Q.get("ref");
-  SEC.ref = (d.sections.find((s) => s.num === want) || [...d.sections].sort((a, b) => b.passages - a.passages)[0]).ref;
+  SEC.ref = (d.sections.find((s) => s.num === want) || [...d.sections].sort((a, b) => b.all - a.all)[0]).ref;
   const sm = d.summary;
   let part = "";
-  $("#tab").innerHTML = `<div class="stats4">
-      <div class="stat"><b>${fmt(sm.letters_read)}</b><span>letters read</span></div><div class="stat"><b>${fmt(sm.passages)}</b><span>passages</span></div>
-      <div class="stat"><b>${fmt(sm.links_resolved)}</b><span>citations linked to a section</span></div><div class="stat"><b>${sm.sections_cited} of ${sm.rule_sections_known}</b><span>proposed sections cited</span></div></div>
+  const stat = (n, label) => `<div class="stat"><b>${n}</b><span>${label}</span></div>`;
+  const th = (label, title) => `<th class="n" title="${title}">${label}</th>`;
+  $("#tab").innerHTML = `<div class="stats4">${stat(fmt(sm.letters_read), "letters read")}${stat(fmt(sm.passages), "passages")}
+      ${M ? stat(fmt(M.passages.named), "passages name a section") + stat(fmt(M.passages.any - M.passages.named), "more linked by the model")
+        : stat(fmt(sm.links_resolved), "citations linked to a section") + stat(`${sm.sections_cited} of ${sm.rule_sections_known}`, "proposed sections cited")}</div>
     <div class="up-cols wide-right">
       <section class="panel"><header><h2>Sections of the rule</h2><span class="sub">${d.fr_cite ? `Proposed rule, ${esc(d.fr_cite)}` : ""}</span></header>
-        <div class="tbl-wrap"><table class="tbl" id="sec-table"><thead><tr><th>Section</th><th class="n">Citing passages</th><th class="n">Letters</th><th class="n" title="Paragraphs that differ between the proposed and final text">Changed</th></tr></thead><tbody>
-        ${d.sections.map((s) => { const g = s.part !== part ? `<tr class="grp"><td colspan="4">${esc((part = s.part))}</td></tr>` : ""; return `${g}<tr class="click" data-ref="${esc(s.ref)}"><td><b>${esc(s.label)}</b> ${esc(s.title)}</td>
-          <td class="n"><span class="share-bar"><i style="width:${(100 * s.passages) / max}%"></i></span>${s.passages}</td><td class="n">${s.letters}</td><td class="n dim">${s.paragraphs ? `${s.changed} of ${s.paragraphs}` : ""}</td></tr>`; }).join("")}
+        <div class="tbl-wrap"><table class="tbl" id="sec-table"><thead><tr><th>Section</th>
+          ${M ? th("Passages", "Named in the text and linked by the model, together") + th("Named", "The passage names the section") + th("Model", "The model linked the passage, which does not name the section") : `<th class="n">Citing passages</th>`}
+          <th class="n">Letters</th>${th("Changed", "Paragraphs that differ between the proposed and final text")}</tr></thead><tbody>
+        ${d.sections.map((s) => {
+          const head = s.part !== part ? `<tr class="grp"><td colspan="${M ? 6 : 4}">${esc((part = s.part))}</td></tr>` : "";
+          return `${head}<tr class="click" data-ref="${esc(s.ref)}"><td><b>${esc(s.label)}</b> ${esc(s.title)}</td>
+          <td class="n nowrap">${M ? "" : `<span class="share-bar"><i style="width:${(100 * s.all) / max}%"></i></span>`}${fmt(s.all)}</td>${M ? `<td class="n dim">${fmt(s.named)}</td><td class="n dim">${fmt(s.linked)}</td>` : ""}
+          <td class="n">${fmt(s.allLetters)}</td><td class="n dim nowrap">${s.paragraphs ? `${s.changed} of ${s.paragraphs}` : ""}</td></tr>`;
+        }).join("")}
         </tbody></table></div>
-        <div class="foot">Linked by explicit citation: a passage counts when it names the section, for example "40 CFR 141.84(b)". ${d.unresolved} citations name a section the proposal does not contain. Changed counts paragraphs that differ between proposal and final. <a href="/api/export/${esc(KEY)}/sections.csv">CSV</a></div></section>
+        <div class="foot">${M ? `Passages counts both kinds of link. Named: the passage names the section, for example "40 CFR 141.84(b)". Model: our section linker tied the passage to the section from what it argues. We checked it on ${fmt(M.held_out.first.n)} passages it was not trained on, whose authors named a section. Its first choice was a section they named ${pct(M.held_out.first.cited)} of the time. A further section it added was one ${pct(M.held_out.added.cited)} of the time.`
+          : `Linked by explicit citation: a passage counts when it names the section, for example "40 CFR 141.84(b)".`} ${d.unresolved} citations name a section the proposal does not contain. Changed counts paragraphs that differ between proposal and final. <a href="/api/export/${esc(KEY)}/sections.csv">CSV${M ? " of citations" : ""}</a></div></section>
       <section class="panel sec-detail" id="sec-detail"></section></div>`;
   $$("#sec-table tr.click").forEach((tr) => tr.addEventListener("click", () => pick(tr.dataset.ref)));
   pick(SEC.ref);
 }
-async function pick(ref, more = false) {
-  if (!more) { SEC.ref = ref; SEC.items = []; }
+
+// How one passage came to this section, and the other sections it is linked to.
+function how(x) {
+  if (x.how === "named") return `<span class="badge">Named in the text</span><span>${esc(x.cites.join(", "))}</span>`;
+  const notes = [`score ${x.score.toFixed(2)}`, x.primary ? "" : "further section", x.close_call ? "close call" : ""].filter(Boolean);
+  return `<span class="badge info">Linked by the model</span><span>${notes.join(", ")}</span>`;
+}
+function alsoAbout(x) {
+  if (!x.also?.length) return "";
+  const one = (o) => `<button type="button" data-go="${esc(o.ref)}">${esc(o.label)}</button> ${o.how === "named" ? "named" : `model, ${o.score.toFixed(2)}`}`;
+  return `<div class="also">Also about ${x.also.map(one).join(" · ")}</div>`;
+}
+
+async function pick(ref, more = false, kind = "all") {
+  if (more) kind = SEC.kind;
+  else { SEC.ref = ref; SEC.items = []; SEC.kind = kind; }
   $$("#sec-table tr.click").forEach((tr) => tr.classList.toggle("is-sel", tr.dataset.ref === ref));
-  const s = SEC.data.sections.find((x) => x.ref === ref);
-  const p = await api(`/api/rule/${encodeURIComponent(KEY)}/passages?ref=${encodeURIComponent(ref)}&offset=${SEC.items.length}`);
-  if (p._err || SEC.ref !== ref) return;
+  const s = SEC.data.sections.find((x) => x.ref === ref), M = SEC.model;
+  const path = M ? "section-links/passages" : "passages";
+  const p = await api(`/api/rule/${encodeURIComponent(KEY)}/${path}?ref=${encodeURIComponent(ref)}&offset=${SEC.items.length}${M ? `&kind=${kind}` : ""}`);
+  if (p._err || SEC.ref !== ref || SEC.kind !== kind) return;
   SEC.items.push(...p.items); SEC.total = p.total;
   const r = D.rule;
+  const tabs = [["all", "All", s.all], ["named", "Named in the text", s.named], ["model", "Linked by the model", s.linked]];
   $("#sec-detail").innerHTML = `<header><div><div class="mono">${esc(s.part)}</div><h2 style="font-size:16px;margin-top:2px">${esc(s.label)} ${esc(s.title)}</h2></div></header>
-    <dl class="kv"><dt>Citing passages</dt><dd>${s.passages}</dd><dt>Citing letters</dt><dd>${s.letters}</dd>
+    <dl class="kv">${M ? `<dt>Passages</dt><dd>${fmt(s.all)}: ${fmt(s.named)} name it, ${fmt(s.linked)} linked by the model</dd><dt>Letters</dt><dd>${fmt(s.allLetters)}</dd>`
+      : `<dt>Citing passages</dt><dd>${s.passages}</dd><dt>Citing letters</dt><dd>${s.letters}</dd>`}
       <dt>Paragraphs changed</dt><dd>${s.paragraphs ? `${s.changed} of ${s.paragraphs}, proposal to final` : "no text comparison"}</dd>
       <dt>EPA response topics</dt><dd>${s.topics ? `${s.topics} cite this section` : "none cite it"}${r.has.outcomes ? ` · <a href="/rule/${esc(r.key)}?n=${encodeURIComponent("sec:" + s.num)}">on the map</a>` : ""}</dd>
       ${r.has.changes ? `<dt>Text</dt><dd><a href="/rewrite?rule=${esc(r.key)}">proposal to final</a></dd>` : ""}</dl>
-    <div class="scroll"><div class="eyebrow" style="color:var(--ink-3)">Comment passages that cite this section</div>
-      ${SEC.items.map((x) => `<div class="psg"><div class="top"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.letter_id)}</a><span>cites ${esc(x.cites.join(", "))}</span></div><p>${esc(x.text)}</p></div>`).join("")}
-      <div class="form-row" style="justify-content:space-between"><span class="note">Showing ${SEC.items.length} of ${SEC.total}</span>${SEC.items.length < SEC.total ? `<button type="button" class="btn sm" id="more">Show more</button>` : ""}</div>
-      <p class="note" style="margin:0">Each ID opens the letter on Regulations.gov.</p></div>`;
+    ${M ? `<div class="sec-kinds" role="group" aria-label="Kind of link">${tabs.map(([k, l, n]) => `<button type="button" data-kind="${k}" aria-pressed="${k === kind}">${l} <span>${fmt(n)}</span></button>`).join("")}</div>` : ""}
+    <div class="scroll">${M ? "" : `<div class="eyebrow" style="color:var(--ink-3)">Comment passages that cite this section</div>`}
+      ${SEC.items.map((x) => `<div class="psg"><div class="top"><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.letter_id)}</a>${M ? how(x) : `<span>cites ${esc(x.cites.join(", "))}</span>`}</div><p>${esc(x.text)}</p>${alsoAbout(x)}</div>`).join("") || `<div class="none">No passage of this kind.</div>`}
+      <div class="form-row" style="justify-content:space-between"><span class="note">Showing ${SEC.items.length} of ${fmt(SEC.total)}</span>${SEC.items.length < SEC.total ? `<button type="button" class="btn sm" id="more">Show more</button>` : ""}</div>
+      <p class="note" style="margin:0">Each ID opens the letter on Regulations.gov.${M ? " A score is how close the passage is to the section's text, with 1 the closest. It is not a probability." : ""}</p></div>`;
   $("#more")?.addEventListener("click", () => pick(ref, true));
+  $$("#sec-detail [data-kind]").forEach((b) => b.addEventListener("click", () => pick(ref, false, b.dataset.kind)));
+  $$("#sec-detail [data-go]").forEach((b) => b.addEventListener("click", () => pick(b.dataset.go)));
 }
 
 // ------------------------------------------------------------------ campaigns

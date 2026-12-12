@@ -168,3 +168,37 @@ def compare(
             mean_ci([pair_scores(readout[i], m[i])["f1"] for i in ids], who) for m in (a, b)
         ]
     return out
+
+
+def score_files(
+    files: list[Path],
+    sample: Path,
+    passages_dir: Path,
+    linking: D.LinkingSet,
+    docket: str,
+    scores: Path | None = None,
+    margin: float = 0.03,
+) -> dict:
+    """Check the two files are for the committed sample, and compare them."""
+    sections = linking.rules[docket].sections
+    want = json.loads(sample.read_text())
+    (name_a, id_a, a), (name_b, id_b, b) = (read_labels(f, sections) for f in files)
+    if {id_a, id_b} != {want["sample"]}:
+        raise ValueError(f"The label files are for {id_a} and {id_b}, not {want['sample']}.")
+    if name_a.lower() == name_b.lower():
+        raise ValueError("Both files have the same name on them. Two people have to label.")
+    ids = want["passages"]
+    cited = {g.passage_id: set(g.gold) for g in M.load_gold(passages_dir, linking, docket)}
+    readout = None
+    if scores:
+        z = np.load(scores)
+        cols, at = z["sections"].tolist(), {x: i for i, x in enumerate(z["passage_id"].tolist())}
+        readout = {i: {cols[j] for j in M.predicted(z["linker"][at[i]], margin)} for i in ids}
+    letters = {i: i.rsplit(":", 1)[0] for i in ids}
+    res = compare(a, b, {i: cited.get(i, set()) for i in ids}, letters, sections, readout)
+    return {
+        "sample": want["sample"],
+        "sample_size": len(ids),
+        "labeled": {"first": len(a), "second": len(b)},
+        **res,
+    }
