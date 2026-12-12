@@ -9,8 +9,15 @@ What this makes, all named after the stack (the `dev` stack makes `undersigned-d
 The image comes from the existing Artifact Registry repo `undersigned` and is set by digest in the
 stack's config (`oversightImage`). infra/scripts/build-oversight.sh builds it.
 
-No database and no model key yet: the app runs signed-out only, with Iris off. Cloud SQL, sign-in
-and the Anthropic key come in later issues.
+The pods run as the Kubernetes service account `oversight/oversight`, which Workload Identity maps
+to the Google service account `oversight-gke`. That account can reach Cloud SQL and read two
+secrets, and nothing else. The roles were granted by the project Owner outside this program.
+
+- The Cloud SQL Auth Proxy runs next to the app as a native sidecar and puts the database socket in
+  /cloudsql, the same path Cloud Run uses, so the secret's DATABASE_URL works unchanged.
+- The Secret Manager add-on mounts `oversight-database-url` and `anthropic-api-key` as files. The
+  container's command reads them into DATABASE_URL and ANTHROPIC_API_KEY, so the values are never
+  in Pulumi's config or state, or in a Kubernetes Secret.
 """
 
 import json
@@ -26,7 +33,13 @@ cluster_name = f"undersigned-{stack}"
 
 APP = "oversight"
 PORT = 8080
-HEALTH = "/api/health"  # answers without a database: {"ok": true, "rules": 3, ...}
+HEALTH = "/api/health"  # {"ok": true, "accounts": true, "agent": true, "rules": 3}
+PROJECT = gcp.config.project or "ac215-undersigned"
+GSA = f"oversight-gke@{PROJECT}.iam.gserviceaccount.com"
+SQL_INSTANCE = f"{PROJECT}:us-central1:oversight-db"
+PROXY_IMAGE = "gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.28.2"
+SECRETS = {"database-url": "oversight-database-url", "anthropic-api-key": "anthropic-api-key"}
+SECRETS_DIR = "/var/secrets"
 
 container_api = gcp.projects.Service(
     "container-api",
@@ -41,6 +54,8 @@ cluster = gcp.container.Cluster(
     enable_autopilot=True,
     release_channel=gcp.container.ClusterReleaseChannelArgs(channel="REGULAR"),
     deletion_protection=False,  # so `pulumi destroy` can remove it
+    # Autopilot always has Workload Identity; the pool is <project>.svc.id.goog
+    secret_manager_config=gcp.container.ClusterSecretManagerConfigArgs(enabled=True),
     opts=pulumi.ResourceOptions(depends_on=[container_api]),
 )
 
@@ -76,6 +91,59 @@ namespace = k8s.core.v1.Namespace("oversight", metadata={"name": APP}, opts=on_c
 labels = {"app": APP}
 probe = {"http_get": {"path": HEALTH, "port": PORT}}
 
+# The name and namespace are fixed: the Owner granted roles/iam.workloadIdentityUser on the Google
+# service account to serviceAccount:<project>.svc.id.goog[oversight/oversight].
+ksa = k8s.core.v1.ServiceAccount(
+    "oversight",
+    metadata={
+        "name": APP,
+        "namespace": namespace.metadata.name,
+        "annotations": {"iam.gke.io/gcp-service-account": GSA},
+    },
+    opts=on_cluster,
+)
+
+secret_class = k8s.apiextensions.CustomResource(
+    "oversight-secrets",
+    api_version="secrets-store.csi.x-k8s.io/v1",
+    kind="SecretProviderClass",
+    metadata={"name": "oversight-secrets", "namespace": namespace.metadata.name},
+    spec={
+        "provider": "gke",
+        "parameters": {
+            "secrets": "\n".join(
+                f'- resourceName: "projects/{PROJECT}/secrets/{secret}/versions/latest"\n'
+                f'  path: "{path}"'
+                for path, secret in SECRETS.items()
+            )
+        },
+    },
+    opts=pulumi.ResourceOptions(provider=k8s_provider, depends_on=[cluster]),
+)
+
+# Settings the live Cloud Run service has, minus the secrets. The browser sign-in key is public by
+# design; it is stored encrypted in the stack config so it is not committed in plain text, and
+# unsecreted here so `pulumi preview` can show the rest of the container.
+env = {
+    "PORT": str(PORT),
+    "AGENT": "1",
+    "LLM_BACKEND": "anthropic",
+    "GOOGLE_CLOUD_PROJECT": PROJECT,
+    "VERTEX_REGION": "global",
+    "CLAUDE_MODEL": "claude-sonnet-5-5",
+    "TTS_VOICE": "en-US-Chirp3-HD-Aoede",
+    "FIREBASE_PROJECT": PROJECT,
+    "FIREBASE_AUTH_DOMAIN": f"{PROJECT}.firebaseapp.com",
+    "ADMIN_EMAILS": config.get("adminEmails") or "",
+}
+web_key = pulumi.Output.unsecret(config.require_secret("firebaseWebKey"))
+# The app reads secrets from the environment, so the command copies the mounted files there first.
+start = (
+    f'export DATABASE_URL="$(cat {SECRETS_DIR}/database-url)" '
+    f'ANTHROPIC_API_KEY="$(cat {SECRETS_DIR}/anthropic-api-key)" && '
+    f"exec uvicorn server:app --app-dir src --host 0.0.0.0 --port {PORT}"
+)
+
 deployment = k8s.apps.v1.Deployment(
     "oversight",
     metadata={"name": APP, "namespace": namespace.metadata.name, "labels": labels},
@@ -85,25 +153,68 @@ deployment = k8s.apps.v1.Deployment(
         "template": {
             "metadata": {"labels": labels},
             "spec": {
+                "service_account_name": ksa.metadata.name,
+                # A native sidecar: it starts before the app, and the app starts only once the
+                # proxy says it is ready, so the schema check at startup finds the database.
+                "init_containers": [{
+                    "name": "cloud-sql-proxy",
+                    "image": PROXY_IMAGE,
+                    "restart_policy": "Always",
+                    "args": ["--unix-socket=/cloudsql", "--structured-logs", "--health-check",
+                             "--http-address=0.0.0.0", "--http-port=9090", SQL_INSTANCE],
+                    "security_context": {"run_as_non_root": True},
+                    "volume_mounts": [{"name": "cloudsql", "mount_path": "/cloudsql"}],
+                    "startup_probe": {"http_get": {"path": "/startup", "port": 9090},
+                                      "period_seconds": 2, "failure_threshold": 30},
+                    "liveness_probe": {"http_get": {"path": "/liveness", "port": 9090},
+                                       "period_seconds": 30},
+                    "resources": {"requests": {"cpu": "100m", "memory": "256Mi"}},
+                }],
                 "containers": [{
                     "name": APP,
                     "image": config.require("oversightImage"),  # by digest
+                    "command": ["sh", "-c", start],
                     "ports": [{"container_port": PORT}],
-                    "env": [{"name": "PORT", "value": str(PORT)}, {"name": "AGENT", "value": "0"}],
+                    "env": [{"name": k, "value": v} for k, v in env.items()]
+                    + [{"name": "FIREBASE_API_KEY", "value": web_key}],
                     # Autopilot sets limits equal to requests. Cloud Run gives the app 1 CPU and
                     # 2 GiB; half a CPU is enough for page loads and keeps two copies cheap.
                     "resources": {"requests": {"cpu": "500m", "memory": "2Gi",
                                                "ephemeral-storage": "1Gi"}},
+                    "volume_mounts": [
+                        {"name": "cloudsql", "mount_path": "/cloudsql"},
+                        {"name": "secrets", "mount_path": SECRETS_DIR, "read_only": True},
+                    ],
                     # loading the embedding model and the rules takes a while on a cold start
                     "startup_probe": {**probe, "period_seconds": 5, "failure_threshold": 36},
                     "readiness_probe": {**probe, "period_seconds": 10},
                     "liveness_probe": {**probe, "period_seconds": 20, "failure_threshold": 3},
                 }],
+                "volumes": [
+                    {"name": "cloudsql", "empty_dir": {}},
+                    {"name": "secrets", "csi": {
+                        "driver": "secrets-store-gke.csi.k8s.io", "read_only": True,
+                        "volume_attributes": {"secretProviderClass": "oversight-secrets"},
+                    }},
+                ],
             },
         },
     },
-    opts=on_cluster,
+    opts=pulumi.ResourceOptions(provider=k8s_provider, depends_on=[secret_class]),
 )  # fmt: skip
+
+# Iris streams answers for longer than the load balancer's 30 second default. Cloud Run allows 300.
+backend_config = k8s.apiextensions.CustomResource(
+    "oversight-backend",
+    api_version="cloud.google.com/v1",
+    kind="BackendConfig",
+    metadata={"name": APP, "namespace": namespace.metadata.name},
+    spec={
+        "timeoutSec": 300,
+        "healthCheck": {"type": "HTTP", "requestPath": HEALTH, "port": PORT},
+    },
+    opts=on_cluster,
+)
 
 service = k8s.core.v1.Service(
     "oversight",
@@ -111,10 +222,13 @@ service = k8s.core.v1.Service(
         "name": APP,
         "namespace": namespace.metadata.name,
         # container-native load balancing: the load balancer sends traffic straight to the pods
-        "annotations": {"cloud.google.com/neg": '{"ingress": true}'},
+        "annotations": {
+            "cloud.google.com/neg": '{"ingress": true}',
+            "cloud.google.com/backend-config": json.dumps({"default": APP}),
+        },
     },
     spec={"type": "ClusterIP", "selector": labels, "ports": [{"port": 80, "target_port": PORT}]},
-    opts=on_cluster,
+    opts=pulumi.ResourceOptions(provider=k8s_provider, depends_on=[backend_config]),
 )
 
 # A reserved global IP, so the address stays the same when the Ingress is recreated and a DNS

@@ -5,11 +5,23 @@ import pytest
 
 IMAGE = "us-central1-docker.pkg.dev/p/undersigned/outcome-graph@sha256:" + "0" * 64
 made = {}
+SECRET_SIG = "4dabf18193072939515e22adb298388d"  # how the mocks receive a secret value
+
+
+def plain(x):
+    """The inputs with secret wrappers removed, so tests can read them."""
+    if isinstance(x, dict):
+        if SECRET_SIG in x:
+            return plain(x["value"])
+        return {k: plain(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [plain(v) for v in x]
+    return x
 
 
 class Fakes(pulumi.runtime.Mocks):
     def new_resource(self, args):
-        made[(args.typ, args.name)] = args.inputs
+        made[(args.typ, args.name)] = plain(args.inputs)
         extra = {}
         if args.typ == "gcp:container/cluster:Cluster":
             extra = {"endpoint": "10.0.0.1", "masterAuth": {"clusterCaCertificate": "Y2E="}}
@@ -25,7 +37,12 @@ class Fakes(pulumi.runtime.Mocks):
 def program():
     pulumi.runtime.set_mocks(Fakes(), project="undersigned", stack="dev")
     pulumi.runtime.set_all_config(
-        {"undersigned:oversightImage": IMAGE, "gcp:region": "us-central1"}
+        {
+            "undersigned:oversightImage": IMAGE,
+            "undersigned:firebaseWebKey": "public-web-key",
+            "gcp:region": "us-central1",
+            "gcp:project": "ac215-undersigned",
+        }
     )
 
     @pulumi.runtime.test
@@ -38,13 +55,21 @@ def program():
 
 
 def one(typ):
-    found = [v for (t, _), v in made.items() if t == typ]
+    found = [v for (t, _), v in made.items() if t == typ or t.endswith(":" + typ)]
     assert len(found) == 1, typ
     return found[0]
 
 
+def spec():
+    return one("kubernetes:apps/v1:Deployment")["spec"]["template"]["spec"]
+
+
 def pod():
-    return one("kubernetes:apps/v1:Deployment")["spec"]["template"]["spec"]["containers"][0]
+    return spec()["containers"][0]
+
+
+def env():
+    return {e["name"]: e["value"] for e in pod()["env"]}
 
 
 def test_autopilot_cluster_in_us_central1():
@@ -65,10 +90,50 @@ def test_requests_and_probes_on_the_health_endpoint():
         assert pod()[p]["httpGet"]["path"] == "/api/health"
 
 
-def test_no_database_and_no_model_key():
-    names = {e["name"] for e in pod()["env"]}
-    assert names == {"PORT", "AGENT"}
-    assert "envFrom" not in pod()
+def test_runs_as_the_workload_identity_account():
+    ksa = one("kubernetes:core/v1:ServiceAccount")["metadata"]
+    assert (ksa["name"], ksa["namespace"]) == ("oversight", "oversight")
+    assert ksa["annotations"]["iam.gke.io/gcp-service-account"] == (
+        "oversight-gke@ac215-undersigned.iam.gserviceaccount.com"
+    )
+    assert spec()["serviceAccountName"] == "oversight"
+
+
+def test_cloud_sql_proxy_is_a_native_sidecar_on_the_cloud_run_socket_path():
+    (proxy,) = spec()["initContainers"]
+    assert proxy["restartPolicy"] == "Always"
+    assert "--unix-socket=/cloudsql" in proxy["args"]
+    assert "ac215-undersigned:us-central1:oversight-db" in proxy["args"]
+    for c in (proxy, pod()):
+        assert {"name": "cloudsql", "mountPath": "/cloudsql"} in c["volumeMounts"]
+
+
+def test_secrets_come_from_secret_manager_files_not_from_config():
+    assert one("gcp:container/cluster:Cluster")["secretManagerConfig"]["enabled"] is True
+    params = one("secrets-store.csi.x-k8s.io/v1:SecretProviderClass")["spec"]["parameters"]
+    assert "secrets/oversight-database-url/versions/latest" in params["secrets"]
+    assert "secrets/anthropic-api-key/versions/latest" in params["secrets"]
+    assert not {"DATABASE_URL", "ANTHROPIC_API_KEY"} & set(env())
+    start = pod()["command"][-1]
+    assert (
+        "cat /var/secrets/database-url" in start and "cat /var/secrets/anthropic-api-key" in start
+    )
+    assert not [t for t, _ in made if t == "kubernetes:core/v1:Secret"]
+
+
+def test_settings_match_the_live_service():
+    e = env()
+    assert (e["AGENT"], e["LLM_BACKEND"]) == ("1", "anthropic")
+    assert e["FIREBASE_PROJECT"] == "ac215-undersigned"
+    assert e["FIREBASE_AUTH_DOMAIN"] == "ac215-undersigned.firebaseapp.com"
+    assert e["FIREBASE_API_KEY"] == "public-web-key"
+
+
+def test_load_balancer_allows_five_minute_streams():
+    bc = one("cloud.google.com/v1:BackendConfig")
+    assert bc["spec"]["timeoutSec"] == 300
+    svc = one("kubernetes:core/v1:Service")["metadata"]["annotations"]
+    assert svc["cloud.google.com/backend-config"] == '{"default": "oversight"}'
 
 
 def test_ingress_uses_the_reserved_ip():

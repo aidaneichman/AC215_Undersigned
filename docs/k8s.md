@@ -11,9 +11,12 @@ The live Cloud Run service `outcome-graph` is separate. Nothing here changes it.
 | Resource | Name | What it is for |
 |---|---|---|
 | Kubernetes Engine API | `container.googleapis.com` | Switched on. `pulumi destroy` leaves it on |
-| Autopilot cluster | `undersigned-dev` | Google runs the nodes; we pay for what the pods request |
+| Autopilot cluster | `undersigned-dev` | Google runs the nodes; we pay for what the pods request. The Secret Manager add-on is on |
 | Namespace | `oversight` | Holds Oversight's resources |
-| Deployment | `oversight` | 2 copies of the app, 0.5 CPU and 2 GiB each, with health checks on `/api/health` |
+| Kubernetes service account | `oversight/oversight` | Acts as the Google service account `oversight-gke` through Workload Identity |
+| SecretProviderClass | `oversight-secrets` | Mounts the Secret Manager secrets `oversight-database-url` and `anthropic-api-key` as files |
+| Deployment | `oversight` | 2 copies of the app, 0.5 CPU and 2 GiB each, with health checks on `/api/health`, and the Cloud SQL Auth Proxy as a sidecar |
+| BackendConfig | `oversight` | A 300 second load balancer timeout, so Iris can stream long answers, as on Cloud Run |
 | Service | `oversight` | Sends traffic to the pods. Container-native, so the load balancer reaches pods directly |
 | Global static IP | `oversight-dev` | Stays the same if the Ingress is recreated, so a DNS record can point at it |
 | Ingress | `oversight` | A Google HTTP load balancer on that IP |
@@ -22,6 +25,30 @@ The image is in the existing Artifact Registry repo `undersigned`, as
 `us-central1-docker.pkg.dev/ac215-undersigned/undersigned/outcome-graph`. The stack pins it by
 digest in `infra/Pulumi.dev.yaml` (`oversightImage`). The nodes run as the project's default
 compute service account, which can already pull from that repo, so no role was granted.
+
+## Database and secrets
+
+The pods use the live Cloud SQL instance `oversight-db`, the same database as the Cloud Run site.
+
+- **Identity.** The pods run as the Kubernetes service account `oversight` in namespace
+  `oversight`. Workload Identity maps it to `oversight-gke@ac215-undersigned.iam.gserviceaccount.com`.
+  That account has `roles/cloudsql.client` on the project and `roles/secretmanager.secretAccessor`
+  on the two secrets. The project Owner granted these by hand. Pulumi does not manage them.
+- **Database.** The Cloud SQL Auth Proxy runs as a native sidecar. It starts before the app and
+  creates the socket under `/cloudsql`, the same path Cloud Run uses. The `DATABASE_URL` in Secret
+  Manager therefore works unchanged.
+- **Secrets.** The Secret Manager add-on mounts both secrets as files in `/var/secrets`. The
+  container's command copies them into `DATABASE_URL` and `ANTHROPIC_API_KEY` and then starts the
+  server. The values are not in Pulumi's config or state, and there is no Kubernetes Secret.
+- **Settings.** `AGENT=1`, `LLM_BACKEND=anthropic` and the Firebase settings match the Cloud Run
+  service. The browser sign-in key is public. It is stored encrypted in the stack config as
+  `firebaseWebKey`. To set it from the local file:
+  `pulumi config set --secret firebaseWebKey < ../outcome-graph/.firebase-web-key`.
+  `ADMIN_EMAILS` is empty unless you set `pulumi config set adminEmails "a@x.edu;b@y.edu"`.
+
+At startup the app creates any missing tables (`CREATE ... IF NOT EXISTS` only) and updates the
+rows of the rules it carries. The Cloud Run site does the same on every cold start. Only deploy an
+image whose code matches the live site, or whose schema changes the live site already expects.
 
 ## Build the image
 
@@ -70,14 +97,15 @@ The tests run against fake cloud calls and need no login: `cd infra && uv run py
 ```bash
 gcloud container clusters get-credentials undersigned-dev --region us-central1 --project ac215-undersigned
 kubectl -n oversight get deploy,pods,svc,ingress
-kubectl -n oversight logs deploy/oversight
+kubectl -n oversight logs deploy/oversight -c oversight
+kubectl -n oversight logs deploy/oversight -c cloud-sql-proxy
 kubectl -n oversight describe ingress oversight
 IP=$(cd infra && pulumi stack output oversight_ip)
 curl "http://$IP/api/health"
 curl "http://$IP/api/rules"
 ```
 
-`/api/health` should say `"rules": 3` and `"accounts": false`. `/api/rules` lists
+`/api/health` should say `"rules": 3`, `"accounts": true` and `"agent": true`. `/api/rules` lists
 EPA-HQ-OW-2017-0300, EPA-HQ-OW-2022-0114 and EPA-HQ-OW-2022-0801.
 
 To change the number of copies by hand, for the scaling demo:
@@ -93,9 +121,11 @@ Pulumi sets it back to 2 on the next `pulumi up`. Use `pulumi config set replica
 - **HTTPS on undersigned.me.** Needs a Cloudflare DNS record (DNS only) for the static IP, a
   Google-managed certificate on the Ingress, and the hostname in Identity Platform's authorized
   domains. Until then it is plain HTTP on the IP.
-- **Sign-in, teams and requests.** The pods have no `DATABASE_URL`, so the app runs signed-out only.
-  Cloud SQL through the Auth Proxy with Workload Identity is issue #135.
-- **Iris and the coach.** `AGENT=0`. The Anthropic key will come from Secret Manager.
+- **Sign-in.** The database is connected, but Google sign-in only works on an authorized domain
+  over HTTPS, so signing in on the bare IP fails.
+- **Admin emails.** `ADMIN_EMAILS` is empty, so nobody is an admin on the GKE copy.
+- **Iris's voice.** Text-to-Speech now runs as `oversight-gke`, which has no role for it. It may
+  need one.
 - **An HPA.** There is a fixed count of 2. The autoscaler is part of the scaling demo.
 - **A shared Pulumi state.** The state is a file on one laptop (`~/.pulumi-undersigned`). A team
   needs it in a bucket.
