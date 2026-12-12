@@ -20,6 +20,7 @@ own id (or the latest one) and takes the least advanced status, until someone up
 
 from __future__ import annotations
 
+import re
 import secrets
 from collections import Counter, defaultdict
 from datetime import date
@@ -30,7 +31,7 @@ import numpy as np
 import pandas as pd
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel
 
 import analysis as A
@@ -41,6 +42,7 @@ import hub
 import issue_edits
 import platform_api as P
 import teams
+from docx_out import docx, text_blocks
 from store import available
 
 
@@ -583,6 +585,63 @@ def save_response(key: str, issue_id: str, body: ResponseIn, request: Request) -
         work.save(iid, sec, u, status="drafting")
         work = Work(team, docket)
     return {**_responses(team, docket, iid), "work": work.of(iid, sec)}
+
+
+# ------------------------------------------------------------------ the response as a Word document (F9)
+def _response_blocks(team: dict, docket: str, iid: str, work: Work, level: int) -> list[tuple[str, str]]:
+    """One issue for a Word file: where it stands, the response, the quotes and every comment ID."""
+    x, r = A.issue(docket, iid), _responses(team, docket, iid)
+    w, draft = work.of(iid, x["section_ref"]), r["response"]
+    letters = _letters(docket, iid, analysis_api.placements(team["id"], docket))
+    quotes = [q for q in representative(_claims(docket, iid)) if q["checked"]]
+    h = f"h{level}"
+    count = lambda n, one, many=None: f"{n:,} {one if n == 1 else many or one + 's'}"
+    out = [("note", (f"{x['section_info']['label']}. {count(x['backers'], 'independent backer')}, {x['opponents']:,} against, "
+                    f"{count(x['n_letters_incl_copies'], 'letter')} counting campaign copies. Decision: {OPTIONS.get(draft['option'], 'undecided').lower()}. Status: {w['status']}.")),
+           (h, "Response"), *(text_blocks(draft["body"]) or [("p", "No response written yet.")])]  # fmt: skip
+    for o in r["others"]:  # drafts of merged issues nobody has dealt with: never leave one out
+        out += [(h, f"Another draft, by {o['by']}, from an issue merged into this one"), *text_blocks(o["body"])]
+    if quotes:
+        out += [(h, "In commenters' words"), *(("quote", f"\u201c{q['quote']}\u201d ({q['letter_id']})") for q in quotes)]
+    ids = sorted(i for g in letters["items"] for i in g["ids"])
+    return [*out, (h, f"Comments that raise this issue ({len(ids):,})"), ("p", ", ".join(ids))]
+
+
+def _word(name: str, title: str, blocks: list[tuple[str, str]]) -> Response:
+    return Response(docx(title, blocks), media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": f'attachment; filename="{re.sub(r"[^A-Za-z0-9._-]+", "-", name)}.docx"', "Cache-Control": "no-store"})  # fmt: skip
+
+
+@router.get("/{key}/issue/{issue_id}/response.docx")
+def response_docx(key: str, issue_id: str, request: Request) -> Response:
+    _, team = member(request)
+    docket = _docket(key)
+    iid, rule = _issue_or_404(docket, issue_id), _rule(docket)
+    return _word(f"{rule['key']}-{iid}-response", A.load(docket).issue_by_id.loc[iid, "label"],
+                 [("note", f"{rule['title']}, docket {docket}"), *_response_blocks(team, docket, iid, Work(team, docket), 1)])  # fmt: skip
+
+
+@router.get("/{key}/responses.docx")
+def all_responses_docx(key: str, request: Request, status: str = "") -> Response:
+    """Every issue with a response, by section, most backers first. `status=final` leaves drafts out."""
+    _, team = member(request)
+    docket = _docket(key)
+    b, work, rule = A.load(docket), Work(team, docket), _rule(docket)
+    written = {i for i, rs in current(_saved("ws_response", team, docket), docket).items() if any((r.get("body") or "").strip() for r in rs)}
+    blocks, n = [], 0
+    for s in b.sections.to_dict("records"):
+        rows = b.issues[(b.issues["section_ref"] == s["section_ref"]) & b.issues["issue_id"].isin(written)]
+        rows = rows.sort_values(["backers", "issue_id"], ascending=[False, True])
+        rows = [r for r in rows.to_dict("records") if not status or work.of(r["issue_id"], r["section_ref"])["status"] == status]
+        if rows:
+            blocks.append(("h1", f"{s['label']} {s['title']}".strip()))
+        for r in rows:
+            blocks += [("h2", r["label"]), *_response_blocks(team, docket, r["issue_id"], work, 3)]
+            n += 1
+    if not n:
+        raise HTTPException(404, "No response is final yet." if status == "final" else "No response has been written yet.")
+    return _word(f"{rule['key']}-responses", f"Responses to comments on the {rule['title']}",
+                 [("note", f"Docket {docket}. {n} issue{'s' * (n != 1)} with a response."), *blocks])  # fmt: skip
 
 
 # ------------------------------------------------------------------ rename, merge and split (F4)

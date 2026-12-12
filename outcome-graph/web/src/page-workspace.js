@@ -4,7 +4,7 @@ import { $, $$, boot, api, esc, fmt, toast, day, ago } from "./ui.js";
 import { onMe } from "./auth.js";
 import { beat } from "./team-client.js";
 import { editDialogs } from "./issue-edits.js";
-import { mountQueue, assigneeSelect, STATUS_LABEL, plural, refused } from "./queue.js";
+import { mountQueue, assigneeSelect, STATUS_LABEL, plural, refused, download } from "./queue.js";
 
 const KEY = decodeURIComponent(location.pathname.split("/")[2]);
 const BASE = `/rule/${encodeURIComponent(KEY)}/workspace`;
@@ -111,9 +111,10 @@ function draw() {
   const view = new URLSearchParams(location.search).get("view");
   const on = VIEW[view] ? view : "queue";
   main.innerHTML = `<div class="crumb"><a href="/rules">Rules</a> / <a href="/rule/${esc(KEY)}/overview">${esc(D.rule.key)}</a> / Responses</div>
-    <h1 class="sf-h1">Response queue</h1><p class="ws-lede">What the letters on the ${esc(D.rule.title)} ask for, most independent backers first. Shared with ${esc(D.team.name)} only.</p>
+    <div class="ws-head"><h1 class="sf-h1">Response queue</h1><button type="button" class="sf-btn sm" id="word">Download responses for Word</button></div><p class="ws-lede">What the letters on the ${esc(D.rule.title)} ask for, most independent backers first. Shared with ${esc(D.team.name)} only.</p>
     <section class="sf-card ws-plan" id="plan"></section>
     <nav class="ws-tabs" aria-label="Views">${TABS.map(([k, l]) => `<a href="${BASE}?view=${k}" class="${k === on ? "on" : ""}" ${k === on ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav><div id="view"></div>`;
+  $("#word").addEventListener("click", () => download(`${API}/responses.docx`));
   drawPlan();
   VIEW[on]($("#view"));
   $$(".ws-tabs a").forEach((a) => a.addEventListener("click", (e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); history.pushState(null, "", a.href); draw(); }));

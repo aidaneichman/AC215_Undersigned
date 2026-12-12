@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import shutil
+from pathlib import Path
 
 import fakedata
 import fakegraph
@@ -60,6 +61,8 @@ def storage(request, monkeypatch):
     if not url:
         pytest.skip("TEST_DATABASE_URL is not set")
     monkeypatch.setattr(config, "DATABASE_URL", url)
+    schema = (Path(db.__file__).parent / "schema.sql").read_text()
+    db.q(schema.replace("CREATE EXTENSION IF NOT EXISTS pgcrypto;", ""))  # built in since Postgres 13; small local builds lack it
     teams.migrate()
     platform_api.migrate()
     analysis_api.migrate()
@@ -516,3 +519,48 @@ def test_letters_placed_by_hand_are_listed(team):
     r = one(team, NOTICES)["letters"]
     assert {(x["letter_id"], x["how"]) for x in r["items"]} == {("L7", "claim"), ("L8", "manual")}
     assert one(team, NOTICES, who=CY)["letters"]["letters"] == 1
+
+
+# ------------------------------------------------------------------ the Word download
+def words(r) -> list[tuple[str, str]]:
+    """(style, text) per paragraph of a .docx, read back with an XML parser."""
+    import io
+    import zipfile
+    from xml.etree import ElementTree
+
+    w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    assert z.testzip() is None
+    for name in z.namelist():
+        ElementTree.fromstring(z.read(name))
+    body = ElementTree.fromstring(z.read("word/document.xml"))
+    return [(p.find(f".//{w}pStyle").get(f"{w}val"), "".join(t.text or "" for t in p.iter(f"{w}t"))) for p in body.iter(f"{w}p")]
+
+
+def test_word_download_of_one_response(team):
+    put(team, f"/issue/{LINES}/response", body="EPA agrees <in part> & will\x0b act.\n\nSecond paragraph.", option="partly_adopt", version=0)
+    r = team.get(f"{URL}/issue/{LINES}/response.docx", headers=ANA)
+    assert r.status_code == 200 and 'filename="TST-I4-response.docx"' in r.headers["content-disposition"]
+    p = words(r)
+    assert p[0] == ("Title", "Fund replacement of private lines")
+    assert ("Normal", "EPA agrees <in part> & will act.") in p and ("Normal", "Second paragraph.") in p
+    assert any(s == "Note" and "Decision: partly adopt. Status: drafting." in t for s, t in p)
+    assert ("Heading1", "Comments that raise this issue (4)") in p and ("Normal", "L1, L4, L5, L6") in p
+    assert any(s == "Quote" and t.endswith("(L4)") for s, t in p)
+    assert "EPA agrees" not in str(words(team.get(f"{URL}/issue/{LINES}/response.docx", headers=CY)))
+
+
+def test_word_download_of_every_response(team):
+    assert team.get(f"{URL}/responses.docx", headers=ANA).status_code == 404
+    put(team, f"/issue/{NOTICES}/response", body="On notices", version=0)
+    put(team, f"/issue/{YEARS}/response", body="On years", version=0)
+    put(team, f"/issue/{LINES}/response", body="On lines", version=0)
+    put(team, "/issues", issue_ids=[NOTICES], status="final")
+    edit(team, kind="merge_issues", issue=YEARS, issues=[LINES])
+    p = words(team.get(f"{URL}/responses.docx", headers=ANA))
+    assert next(t for s, t in p if s == "Heading1").startswith("\u00a7 141.84")
+    assert [t for s, t in p if s == "Heading2"] == ["Allow twenty years for small systems", "Translate notices into Spanish"]
+    texts = [t for _, t in p]
+    assert "On years" in texts and "On lines" in texts  # the merged issue's other draft is in the file too
+    p = words(team.get(f"{URL}/responses.docx?status=final", headers=ANA))
+    assert [t for s, t in p if s == "Heading2"] == ["Translate notices into Spanish"]

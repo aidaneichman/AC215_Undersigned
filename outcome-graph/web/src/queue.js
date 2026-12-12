@@ -8,6 +8,7 @@
 // array of { label, min, run(ids, issues) } buttons shown while issues are picked). Returns { reload }.
 // It needs a signed-in team member; anyone else sees why it is empty.
 import { $, $$, api, esc, fmt, toast, gate } from "./ui.js";
+import { teamFetch } from "./team-client.js";
 import "./workspace.css";
 
 export const STATUS_LABEL = { unassigned: "Unassigned", drafting: "Drafting", "in review": "In review", final: "Final" };
@@ -20,6 +21,17 @@ export const statusSelect = (st, label) => `<select class="ws-st" data-s="${esc(
 export function assigneeSelect(members, a, { bySection = false, none = "Nobody", label = "Assignee" } = {}) {
   const gone = a && !members.some((m) => m.id === a.id);
   return `<select class="ws-who" data-f="assignee" aria-label="${esc(label)}"><option value="">${esc(none)}</option>${gone ? `<option value="${esc(a.id)}" selected disabled>${esc(a.name)} (left the team)</option>` : ""}${members.map((m) => `<option value="${esc(m.id)}" ${a?.id === m.id ? "selected" : ""}>${esc(m.name)}${bySection && a?.id === m.id ? " (section)" : ""}</option>`).join("")}</select>`;
+}
+
+/** Download a file the server only gives to team members. A plain link would not carry the sign-in. */
+export async function download(url) {
+  const r = await teamFetch(url).catch(() => null);
+  if (!r?.ok) return toast((await r?.json().catch(() => null))?.detail || "The download did not work. Try again.");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(await r.blob());
+  a.download = /filename="([^"]+)"/.exec(r.headers.get("content-disposition") || "")?.[1] || "responses.docx";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 /** What a visitor without a team sees on any workspace page. */

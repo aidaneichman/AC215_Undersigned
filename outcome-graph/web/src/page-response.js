@@ -4,7 +4,7 @@ import { $, $$, boot, api, esc, fmt, toast, ago, copy, VERDICT } from "./ui.js";
 import { onMe } from "./auth.js";
 import { beat, teamFetch } from "./team-client.js";
 import { editDialogs } from "./issue-edits.js";
-import { statusSelect, assigneeSelect, plural, refused } from "./queue.js";
+import { statusSelect, assigneeSelect, plural, refused, download } from "./queue.js";
 import { mountCopilot } from "./copilot-slot.js";
 
 const seg = location.pathname.split("/").map(decodeURIComponent);
@@ -24,7 +24,7 @@ const verdict = (v) => `<span class="ws-verdict" style="--c:${VERDICT[v]?.c || "
 const MATCH = { same: "A model read both and found the same request.", opposite: "A model read both and found the opposite request.", unchecked: "Matched by wording only. It may ask for something else." };
 
 const EVIDENCE = {
-  quotes: ["Quotes", () => D.quotes.length, () => `${D.quotes.length ? `<p class="ws-hint">${D.quotes[0].checked ? `${fmt(D.quotes.length)} of ${plural(D.claims, "claim")}, chosen to show each kind of commenter. Each quote was checked word for word against its letter.` : "The letters are not on this server, so these quotes were not checked again here."}</p>` : ""}
+  quotes: ["Quotes", () => D.quotes.length, () => `${D.quotes.length ? `<p class="ws-hint">${D.quotes[0].checked ? `${D.quotes.length < D.claims ? `${fmt(D.quotes.length)} of ${plural(D.claims, "claim")}, chosen to show each kind of commenter.` : ""} Each quote was checked word for word against its letter.` : "The letters are not on this server, so these quotes were not checked again here."}</p>` : ""}
       <div class="ws-list">${D.quotes.map((c) => quote(c)).join("") || `<p class="ws-empty">No quote for this issue matches its letter word for word.</p>`}</div>
       ${D.quotes_failed ? `<p class="ws-hint after">${plural(D.quotes_failed, "quote")} left out because the words are not in the letter.</p>` : ""}`],
   letters: ["Comment IDs", () => D.letters.letters, () => `<div class="ws-ids-h"><p class="ws-hint">${plural(D.letters.letters, "comment")} from ${plural(D.letters.independent, "independent commenter")}. Campaign copies are listed with their campaign.</p><button type="button" class="sf-btn sm" id="copy-ids">Copy all IDs</button></div>
@@ -135,13 +135,14 @@ function drawResponse() {
     <fieldset id="options"><legend>Decision</legend>${[["", "Undecided"], ...Object.entries(D.options)].map(([k, l]) => `<label><input type="radio" name="option" value="${k}" ${(r.option || "") === k ? "checked" : ""}><span>${esc(l)}</span></label>`).join("")}</fieldset>
     <div id="conflict" class="ws-merged" hidden></div>
     <textarea id="body" aria-label="Response" placeholder="Write the agency's response to this issue.">${esc(r.body)}</textarea>
-    <div class="ws-foot"><span class="sf-muted" id="words"></span><button type="button" class="sf-btn sm primary" id="save">Save</button></div>
+    <div class="ws-foot"><span class="sf-muted" id="words"></span><button type="button" class="sf-btn sm" id="word">Download for Word</button><button type="button" class="sf-btn sm primary" id="save">Save</button></div>
     <div id="others"></div>`;
   const words = () => { $("#words").textContent = plural((ta().value.match(/\S+/g) || []).length, "word"); };
   words();
   ta().addEventListener("input", () => { words(); touched(); });
   $("#options").addEventListener("change", touched);
   $("#save").addEventListener("click", async () => { editor.dirty = true; if (await save()) toast("Saved.", true); });
+  $("#word").addEventListener("click", async () => { if (await save()) download(`${API}/issue/${encodeURIComponent(D.issue.issue_id)}/response.docx`); });
   drawOthers();
 }
 

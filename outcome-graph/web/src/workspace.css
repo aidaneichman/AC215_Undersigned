@@ -83,8 +83,8 @@ html:not([data-theme="light"]) .sf-page { color-scheme: dark; }
 
 /* one issue: evidence, response, copilot */
 .sf-page.ws-wide { max-width: 1560px; }
-.ws-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 14px 28px; flex-wrap: wrap; }
-.ws-head > div:first-child { flex: 1 1 420px; min-width: 0; }
+.ws-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px 28px; flex-wrap: wrap; }
+.ws-head > div:first-child:not(:only-child) { flex: 1 1 420px; min-width: 0; }
 .ws-title { margin: 0; max-width: 900px; font-size: 22px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.28; }
 .ws-work { display: flex; gap: 10px; }
 .ws-work label { display: grid; gap: 4px; color: var(--sf-ink3); font-size: 12px; }
@@ -155,7 +155,7 @@ html:not([data-theme="light"]) .sf-page { color-scheme: dark; }
 .ws-theme-h a { color: var(--sf-ink2); }
 .ws-edit { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 14px; }
 .ws-edit.undone .ws-t { color: var(--sf-ink3); text-decoration: line-through; }
-.ws-edit.undone small { display: inline-block; text-decoration: none; }
+.ws-edit.undone small { display: inline-block; width: 100%; text-decoration: none; }
 .ws-edit .warn { color: var(--sf-partly); }
 .up-modal form { display: grid; gap: 12px; min-width: 0; }
 .ws-choices { display: grid; gap: 2px; max-height: 42vh; overflow: auto; border: 1px solid var(--sf-line2); border-radius: 9px; padding: 4px; }

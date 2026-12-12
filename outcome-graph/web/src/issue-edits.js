@@ -6,7 +6,7 @@ import { plural } from "./queue.js";
 export function editDialogs(API) {
   /** A form in a dialog. `read` turns the form into the edit to send, or returns a message when it cannot. */
   function ask(title, html, go, read, done) {
-    const m = modal(`<h3>${esc(title)}</h3><form>${html}<div class="row-btns"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary">${esc(go)}</button></div></form>`);
+    const m = modal(`<h3>${esc(title)}</h3><form>${html}<div class="row-btns"><button type="button" class="sf-btn" data-close>Cancel</button><button class="sf-btn primary">${esc(go)}</button></div></form>`);
     const f = $("form", m.el);
     ($("input[name=label]", f) || $("button", f)).focus();
     f.addEventListener("submit", async (e) => {
