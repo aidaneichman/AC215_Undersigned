@@ -49,6 +49,9 @@ SECTION = re.compile(
     r"^Section\s+(\d{1,2}(?:\.\d{1,2}){0,5})\s*(?:[–—-]\s*)?([A-Z0-9].{2,150}?)\s*$"
 )
 CODE_HEADING = re.compile(r"^EPA Response to Comment Code\s+(\d{1,2}(?:\.\d+){0,4})\s*$")
+CITATION = re.compile(
+    r"(?:Fed\.|F\.?\s?R\.?|C\.?F\.?R\.?|U\.?\s?S\.?\s?C?\.?|F\.\s?\d|S\.\s?Ct)(?:\s|$)"
+)
 TOC = re.compile(r"\.{5,}")
 PAGE_ONLY = re.compile(
     r"^(?:\d{1,4}|[ivxlc]{1,7}|\d{1,2}-\d{1,4}|Page \d+(?: of \d+)?)$", re.IGNORECASE
@@ -57,7 +60,9 @@ PAGE_ONLY = re.compile(
 FULL_ID = re.compile(r"\b([A-Z]{2,6}-(?:HQ-)?[A-Z]{2,6}-\d{4}-\d{4})-(\d{4,5})\b")
 DOC_NUMBER = re.compile(r"\(Doc\.\s*#\s*(\d{1,5})")
 IN_PARENS = re.compile(r"\(\s*(\d{4}(?:\s*(?:,|;|and|&)\s*\d{4})*)\s*\)")
-AFTER_DASH = re.compile(r"\bCommenters?\s+((?:[-‐‑–]\s?\d{4}(?:\s*(?:,|and|&)\s*)?)+)")
+AFTER_DASH = re.compile(
+    r"\b[Cc]ommenters?\s+((?:[-‐‑–]\s?\d{4}(?:\s*(?:,\s*and|,|and|&)\s*)?)+)"
+)
 YEARS = range(1950, 2040)  # "(2020)" is a year, not document 2020
 # "EPA-HQ-OW-2021-0736-0677-A1, Excerpt 2(Aaron Poplack):", after "Excerpt from Public Comment"
 ORGANIZATION = re.compile(r"^[A-Z]{2,6}-[\w-]+(?:,\s*Excerpt\s*\d+)?\s*\(([^)]{2,120})\)")
@@ -111,6 +116,26 @@ def record_ids(text: str, docket: str, full_ids: bool = True) -> list[str]:
     return list(dict.fromkeys(f"{docket}-{int(n):04d}" for n in numbers))
 
 
+def said_by(text: str, docket: str) -> dict[str, str]:
+    """record_id -> the sentences about that commenter, where the agency summarised several at once.
+    "Commenter -0134 stated ... The commenter added ... Commenter -0105 asked ...": a sentence with no
+    number belongs to whoever was named last. "Several commenters ..." belongs to everyone."""
+    everyone = record_ids(text, docket)
+    out: dict[str, list[str]] = {r: [] for r in everyone}
+    current = everyone
+    for sentence in re.split(r"(?<=[.?!])\s+(?=[A-Z])", text):
+        named = record_ids(sentence, docket)
+        if named:
+            current = named
+        elif re.match(
+            r"(?:Several|Some|Many|Numerous|Other|These|Multiple)\s+commenters", sentence
+        ):
+            current = everyone
+        for r in current:
+            out[r].append(sentence)
+    return {r: " ".join(s) or text for r, s in out.items()}
+
+
 def heading(line: str) -> tuple[str, str] | None:
     """("4.2.2.8", "NOx Emissions Reduction Assumptions") for a topic heading, else None."""
     m = CODE_HEADING.match(line)
@@ -120,6 +145,8 @@ def heading(line: str) -> tuple[str, str] | None:
     if not m or TOC.search(line) or line.rstrip()[-1] in ".,;:":
         return None
     number, title = m.group(1), m.group(2)
+    if CITATION.match(title):  # "85 Fed. Reg. 42074", wrapped to the start of a line
+        return None
     if "." not in number and not line.startswith("Section"):
         # "1 General Matters" is a heading; "12 Commenters argued that" is a wrapped sentence.
         words = re.findall(r"[A-Za-z]+", title)

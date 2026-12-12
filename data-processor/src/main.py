@@ -18,6 +18,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from dotenv import load_dotenv
 
+from commenters import COMMENTER_SCHEMA, commenters
 from extract import (
     clean_text,
     extract_body,
@@ -439,6 +440,7 @@ def run(
     if not paths:
         raise ValueError("no_detail_records")
     letters, campaigns, signers, events = [], [], [], []
+    senders = []  # every record that could be read, even one whose text could not
     seen = set()
     # Workers only read a full-letter campaign's attachments in parallel; records stay in order.
     # spawn, not fork: the tokenizer runs threads, and forking a threaded process can deadlock.
@@ -455,6 +457,8 @@ def run(
                 if rid != path.stem or rid in seen:
                     raise ValueError("duplicate_or_mismatched_record_id")
                 seen.add(rid)
+                if record["data"]["attributes"].get("docketId") == docket:
+                    senders.append(record)
                 rows, campaign, signer_rows = process_record(
                     record,
                     indexed[rid],
@@ -511,6 +515,7 @@ def run(
     write_table(out / "letters.parquet", letters, LETTER_SCHEMA)
     write_table(out / "records.parquet", campaigns, RECORD_SCHEMA)
     write_table(out / "signers.parquet", signers, SIGNER_SCHEMA)
+    write_table(out / "commenters.parquet", commenters(senders), COMMENTER_SCHEMA)
     report = {
         "docket_id": docket,
         "records_attempted": len(paths),

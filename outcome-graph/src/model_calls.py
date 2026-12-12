@@ -14,6 +14,7 @@ import datetime as dt
 import json
 import os
 import subprocess
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -93,15 +94,18 @@ def _cli(system: str, prompt: str, model: str, workdir: Path) -> Reply:
 
 
 _client = None
+_client_lock = threading.Lock()
 
 
 def _genai():
+    """One client for all worker threads. Two made at once would close each other's connection."""
     global _client
-    if _client is None:
-        from google import genai
+    with _client_lock:
+        if _client is None:
+            from google import genai
 
-        _client = genai.Client(vertexai=True, project=PROJECT, location=LOCATION)
-    return _client
+            _client = genai.Client(vertexai=True, project=PROJECT, location=LOCATION)
+        return _client
 
 
 def _vertex(system: str, prompt: str, model: str, schema: dict | None, tries: int = 5) -> Reply:

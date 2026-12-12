@@ -81,7 +81,7 @@ def collect_cited(docket: str) -> str:
 def found_in_letters(docket: str) -> str:
     s = json.loads((DATA / f"derived/responses/{docket}/summary.json").read_text())
     return (f"{s['entries_located']} of {s['entries']} excerpts found in the letters, "
-            f"{s.get('entries_named', 0)} entries named from comment records")  # fmt: skip
+            f"{s.get('organizations', 0)} organizations named")  # fmt: skip
 
 
 def spent(docket: str) -> float:
