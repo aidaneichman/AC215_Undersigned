@@ -31,6 +31,11 @@ html:not([data-theme="light"]) .sf-page { color-scheme: dark; }
 .ws-tabs a:hover { color: var(--sf-ink); }
 .ws-tabs a.on { color: var(--sf-ink); border-bottom-color: var(--sf-em); }
 
+#answered { margin-top: 10px; color: var(--sf-ink2); font-size: 13px; }
+#answered p { margin: 0; }
+#answered ul { margin: 6px 0 0; padding-left: 18px; }
+#answered a { color: var(--sf-ink); }
+
 /* the queue */
 .ws-qbar { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 12px; }
 .ws-qbar h2 { margin: 0; }

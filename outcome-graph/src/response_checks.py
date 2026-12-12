@@ -167,9 +167,9 @@ def sections(body: str, f: Facts) -> dict:
 
 
 # ------------------------------------------------------------------ "the agency revised ..."
-DONE = r"(?:revised|amended|changed|modified|updated|added|removed|deleted|struck|replaced|lowered|raised|extended|shortened|expanded|narrowed|clarified|reworded|reduced|increased|eliminated|inserted|incorporated)"
-NOW = r"(?:revises|amends|changes|modifies|updates|adds|removes|deletes|strikes|replaces|lowers|raises|extends|shortens|expands|narrows|clarifies|eliminates|inserts|incorporates)"
-DOING = r"(?:revising|amending|changing|modifying|updating|adding|removing|deleting|striking|replacing|lowering|raising|extending|shortening|expanding|narrowing|clarifying|eliminating|inserting|incorporating)"
+DONE = r"(?:revised|amended|changed|modified|updated|added|removed|deleted|struck|replaced|lowered|raised|extended|shortened|expanded|narrowed|reworded|reduced|increased|eliminated|inserted|incorporated)"
+NOW = r"(?:revises|amends|changes|modifies|updates|adds|removes|deletes|strikes|replaces|lowers|raises|extends|shortens|expands|narrows|eliminates|inserts|incorporates)"
+DOING = r"(?:revising|amending|changing|modifying|updating|adding|removing|deleting|striking|replacing|lowering|raising|extending|shortening|expanding|narrowing|eliminating|inserting|incorporating)"
 AUX = r"(?:\s+(?:has|have|had|is|are|also|now|therefore|accordingly|further|subsequently|then|partly|partially|accordingly,|therefore,))*"
 MADE = r"(?:made|makes|is making|finalized|adopted)\s+(?:(?:a|an|the|this|that|these|two|three|several|some|corresponding|conforming|minor|further)\s+)*(?:change|revision|edit|amendment|modification)s?"
 RULE = r"(?:final (?:rule|LCRI|LCRR|regulation)s?|final text|final regulatory text)"
@@ -181,7 +181,7 @@ def _claim_patterns(agency: str) -> list[re.Pattern]:
     thing = r"(?:§+\s*[\d.]+\S*|[Ss]ections?\s+[\d.]+\S*|paragraphs?|sections?|text|provisions?|language|requirements?|definitions?|rule)"
     return [re.compile(p) for p in (
         rf"{who}{AUX}\s+(?:{DONE}|{NOW}|{DOING}|{MADE})\b",
-        rf"{thing}[^.;]{{0,60}}?\s(?:has|have|was|were|is|are)(?:\s+(?:been|being|also|now|therefore|accordingly|further))*\s+{DONE}\b",
+        rf"{thing}[^.;]{{0,60}}?\s(?:has|have|was|were|is|are)(?:\s+(?:been|being|also|now|therefore|accordingly|further))*\s+(?:{DONE}|clarified)\b",
         rf"{thing}[^.;]{{0,40}}?\s(?:now|no longer)\s+(?:requires?|includes?|contains?|states?|provides?|specif(?:y|ies)|allows?|prohibits?|reads?|says?|applies|apply)\b",
         r"\b(?:[Rr]evisions?|[Cc]hanges?|[Aa]mendments?) (?:to|in) §",
     )]  # fmt: skip

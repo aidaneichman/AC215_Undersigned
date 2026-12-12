@@ -4,7 +4,7 @@ import { $, $$, boot, api, esc, fmt, toast, day, ago } from "./ui.js";
 import { onMe } from "./auth.js";
 import { beat } from "./team-client.js";
 import { editDialogs } from "./issue-edits.js";
-import { mountQueue, assigneeSelect, STATUS_LABEL, plural, refused, download } from "./queue.js";
+import { mountQueue, assigneeSelect, issueHref, STATUS_LABEL, plural, refused, download } from "./queue.js";
 
 const KEY = decodeURIComponent(location.pathname.split("/")[2]);
 const BASE = `/rule/${encodeURIComponent(KEY)}/workspace`;
@@ -41,7 +41,18 @@ function drawPlan(editing = false) {
   $(".ws-dl")?.addEventListener("submit", (e) => { e.preventDefault(); const v = e.target.date.value; if (v) save(v); });
 }
 
-const refresh = async () => { const r = await api(API); if (!r._err) { D = r; drawPlan(); } };
+/** How many issues have a response, and which final ones are not ready (src/copilot.py). A count for the
+ *  team, not a gate. */
+async function drawAnswered() {
+  const r = await api(`${API}/progress`), el = $("#answered");
+  if (!el || r._err) return;
+  const links = (rows, why) => rows.slice(0, 5).map((x) => `<li><a href="${issueHref(KEY, x.issue_id)}">${esc(x.label)}</a> <span class="sf-muted">${esc(why(x))}</span></li>`).join("") + (rows.length > 5 ? `<li class="sf-muted">and ${fmt(rows.length - 5)} more</li>` : "");
+  const bad = r.failing.length + r.empty.length;
+  el.innerHTML = `<p><b>${fmt(r.with_response)}</b> of ${plural(r.issues, "issue")} ${r.with_response === 1 ? "has" : "have"} a response.${r.final ? ` ${bad ? `${plural(bad, "final response")} ${bad === 1 ? "needs" : "need"} another look:` : `${r.final === 1 ? "The final one passes" : `All ${fmt(r.final)} final ones pass`} the checks.`}` : ""}</p>
+    ${bad ? `<ul>${links(r.failing, (x) => `Failed: ${x.failed.join(", ").toLowerCase()}`)}${links(r.empty, () => "Marked final with no response")}</ul>` : ""}`;
+}
+
+const refresh = async () => { const r = await api(API); if (!r._err) { D = r; drawPlan(); drawAnswered(); } };
 
 const edits = editDialogs(API);
 
@@ -112,10 +123,11 @@ function draw() {
   const on = VIEW[view] ? view : "queue";
   main.innerHTML = `<div class="crumb"><a href="/rules">Rules</a> / <a href="/rule/${esc(KEY)}/overview">${esc(D.rule.key)}</a> / Responses</div>
     <div class="ws-head"><h1 class="sf-h1">Response queue</h1><button type="button" class="sf-btn sm" id="word">Download responses for Word</button></div><p class="ws-lede">What the letters on the ${esc(D.rule.title)} ask for, most independent backers first. Shared with ${esc(D.team.name)} only.</p>
-    <section class="sf-card ws-plan" id="plan"></section>
+    <section class="sf-card ws-plan" id="plan"></section><div id="answered"></div>
     <nav class="ws-tabs" aria-label="Views">${TABS.map(([k, l]) => `<a href="${BASE}?view=${k}" class="${k === on ? "on" : ""}" ${k === on ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav><div id="view"></div>`;
   $("#word").addEventListener("click", () => download(`${API}/responses.docx`));
   drawPlan();
+  drawAnswered();
   VIEW[on]($("#view"));
   $$(".ws-tabs a").forEach((a) => a.addEventListener("click", (e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); history.pushState(null, "", a.href); draw(); }));
 }
