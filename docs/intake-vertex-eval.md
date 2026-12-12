@@ -45,6 +45,18 @@ If a line fails, `cli` (Opus through `claude -p`) stays the default for laptop r
 Gemini only with the gap written next to its output. The copper smelting numbers are reported but do
 not decide the switch. These numbers are not changed after the runs.
 
+## Changes made while running
+
+The threshold above did not change. Two things about the runs did, and both were written here before the
+runs they affect.
+
+- **assign runs on a sample.** The first 14 batches cost $0.046 each, mostly thinking tokens, so all 268
+  would have cost about $12 of the $15 set aside. By then extract had already missed the threshold (44% of
+  Opus asks matched on 133 topics), so the full run could not change the decision. Assign is scored on 60
+  batches from 38 topics, drawn at random (seed 0).
+- **A second model.** `gemini-4-hydrogen` runs extract too, at twice the price, to see whether a larger
+  model closes the gap. It is held to the same threshold.
+
 ## Results
 
 Filled in after the runs.
