@@ -1,0 +1,51 @@
+$ pulumi stack --stack dev
+Current stack is dev:
+    Last updated: 34 seconds ago (2026-12-04 10:33:08.205457 -0500 EST)
+    Pulumi version used: v3.275.0
+    Secrets provider: passphrase
+Current stack resources (4):
+    TYPE                                   NAME
+    pulumi:pulumi:Stack                    undersigned-dev
+    ├─ gcp:serviceaccount/account:Account  runtime
+    ├─ gcp:cloudrunv2/service:Service      app
+    └─ pulumi:providers:gcp                default_9_37_7
+
+Current stack outputs (2):
+    OUTPUT           VALUE
+    service_account  outcome-graph-dev@ac215-undersigned.iam.gserviceaccount.com
+    url              https://outcome-graph-dev-ia6aogqvuq-uc.a.run.app
+
+
+$ pulumi preview --stack dev
+Previewing update (dev):
+
+    pulumi:pulumi:Stack undersigned-dev  
+Resources:
+    3 unchanged
+
+
+# signed out, then as a member of the project
+GET /api/health  403
+GET /api/health  200  {"ok":true,"agent":false,"accounts":false,"rules":3}
+
+
+# GKE, 11 December 2026
+$ pulumi stack output --stack dev
+Current stack outputs (5):
+    OUTPUT           VALUE
+    cluster          undersigned-dev
+    oversight_ip     136.69.75.199
+    oversight_url    http://136.69.75.199/
+    service_account  outcome-graph-dev@ac215-undersigned.iam.gserviceaccount.com
+    url              https://outcome-graph-dev-ia6aogqvuq-uc.a.run.app
+
+$ kubectl -n oversight get deploy,pods
+NAME                        READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/oversight   2/2     2            2           7m38s
+
+NAME                            READY   STATUS    RESTARTS   AGE
+pod/oversight-768c9bd55-cl4j8   1/1     Running   0          7m36s
+pod/oversight-768c9bd55-mdkbp   1/1     Running   0          7m36s
+
+GET http://136.69.75.199/api/health  200
+{"ok":true,"agent":false,"accounts":false,"rules":3}
