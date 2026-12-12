@@ -112,3 +112,19 @@ def test_giant_issue_flag_needs_a_section_with_enough_claims():
     built, _, review = issues.build(many, edges, CAMPAIGNS, vecs, DOCKET)
     assert built.iloc[0]["n_claims"] == 6 and built.iloc[0]["giant_issue"]
     assert [r["reason"] for r in review] == ["giant_issue"]
+
+
+def test_one_wrong_link_does_not_join_two_groups():
+    """The chaining that put a third of lead and copper in one issue."""
+    left, right = [f"L{i}" for i in range(6)], [f"R{i}" for i in range(6)]
+    same = [(a, b) for side in (left, right) for i, a in enumerate(side) for b in side[i + 1 :]]
+    same.append(("L0", "R0"))
+    different = [("L1", "R1"), ("L2", "R2"), ("L3", "R3")]
+    groups = issues.group(left + right, same, different)
+    assert len({groups[x] for x in left}) == 1 and len({groups[x] for x in right}) == 1
+    assert groups["L0"] != groups["R0"]
+    assert groups == issues.group(left + right, same, different), "same verdicts, same groups"
+
+
+def test_claims_with_no_pairs_stay_alone():
+    assert len(set(issues.group(["a", "b", "c"], [("a", "b")], []).values())) == 2
