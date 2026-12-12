@@ -144,11 +144,20 @@ start = (
     f"exec uvicorn server:app --app-dir src --host 0.0.0.0 --port {PORT}"
 )
 
+# Autoscaling on the app container's CPU. The pod's total includes the proxy sidecar, so the target is
+# set on the `oversight` container alone. The ceiling is kept low because every pod holds at least
+# one connection to the live db-f1-micro Cloud SQL instance, which allows about 25.
+autoscale = config.get_bool("autoscale") is not False
+min_replicas = config.get_int("minReplicas") or 2
+max_replicas = config.get_int("maxReplicas") or 6
+cpu_target = config.get_int("cpuTarget") or 60
+
 deployment = k8s.apps.v1.Deployment(
     "oversight",
     metadata={"name": APP, "namespace": namespace.metadata.name, "labels": labels},
     spec={
-        "replicas": config.get_int("replicas") or 2,
+        # With the autoscaler on, the HPA owns the replica count and Pulumi leaves it alone.
+        **({} if autoscale else {"replicas": config.get_int("replicas") or 2}),
         "selector": {"match_labels": labels},
         "template": {
             "metadata": {"labels": labels},
@@ -202,6 +211,33 @@ deployment = k8s.apps.v1.Deployment(
     },
     opts=pulumi.ResourceOptions(provider=k8s_provider, depends_on=[secret_class]),
 )  # fmt: skip
+
+if autoscale:
+    hpa = k8s.autoscaling.v2.HorizontalPodAutoscaler(
+        "oversight",
+        metadata={"name": APP, "namespace": namespace.metadata.name},
+        spec={
+            "scale_target_ref": {"api_version": "apps/v1", "kind": "Deployment", "name": APP},
+            "min_replicas": min_replicas,
+            "max_replicas": max_replicas,
+            "metrics": [{
+                "type": "ContainerResource",
+                "container_resource": {
+                    "name": "cpu",
+                    "container": APP,
+                    "target": {"type": "Utilization", "average_utilization": cpu_target},
+                },
+            }],
+            # Scale up fast for the demo; scale down after 2 quiet minutes instead of the default 5.
+            "behavior": {
+                "scale_up": {"stabilization_window_seconds": 0,
+                             "policies": [{"type": "Pods", "value": 2, "period_seconds": 30}]},
+                "scale_down": {"stabilization_window_seconds": 120,
+                               "policies": [{"type": "Pods", "value": 2, "period_seconds": 60}]},
+            },
+        },
+        opts=pulumi.ResourceOptions(provider=k8s_provider, depends_on=[deployment]),
+    )  # fmt: skip
 
 # Iris streams answers for longer than the load balancer's 30 second default. Cloud Run allows 300.
 backend_config = k8s.apiextensions.CustomResource(

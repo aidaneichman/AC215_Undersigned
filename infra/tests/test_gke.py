@@ -47,7 +47,11 @@ def program():
 
     @pulumi.runtime.test
     def run():
+        import importlib
+
         import gke
+
+        importlib.reload(gke)  # tests/test_api.py may have imported it under other mocks
 
         return pulumi.Output.all(gke.cluster.name, gke.address.address)
 
@@ -80,7 +84,7 @@ def test_autopilot_cluster_in_us_central1():
 
 
 def test_two_copies_from_the_pinned_image():
-    assert one("kubernetes:apps/v1:Deployment")["spec"]["replicas"] == 2
+    assert "replicas" not in one("kubernetes:apps/v1:Deployment")["spec"]  # the HPA owns it
     assert pod()["image"] == IMAGE
 
 
@@ -160,3 +164,12 @@ def test_https_redirect_is_off_until_switched_on():
     assert fc["spec"]["redirectToHttps"]["enabled"] is False
     notes = one("kubernetes:networking.k8s.io/v1:Ingress")["metadata"]["annotations"]
     assert notes["networking.gke.io/v1beta1.FrontendConfig"] == fc["metadata"]["name"]
+
+
+def test_hpa_scales_the_app_container_on_cpu_within_the_database_limit():
+    hpa = one("kubernetes:autoscaling/v2:HorizontalPodAutoscaler")["spec"]
+    assert hpa["scaleTargetRef"]["name"] == "oversight"
+    assert (hpa["minReplicas"], hpa["maxReplicas"]) == (2, 6)
+    (m,) = hpa["metrics"]
+    assert m["containerResource"]["container"] == "oversight"
+    assert m["containerResource"]["target"]["averageUtilization"] == 60
