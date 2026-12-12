@@ -33,6 +33,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+import privacy
+
 ROOT = Path(__file__).resolve().parents[2]
 
 # One entry per rulemaking: how the page names it, and short chapter names from each response
@@ -146,6 +148,8 @@ STAKEHOLDER_RE = [(k, re.compile(p, re.IGNORECASE)) for k, p in STAKEHOLDERS]
 def stakeholder(org: str) -> str:
     if not org or org.strip().lower() in {"unknown", "anonymous", "anonymous public comment"}:
         return "unknown"
+    if privacy.is_person(org):
+        return "individual"
     clean = re.sub(r"\(.*?\)|\bet al\.?", "", org).strip(" ,.-")
     for kind, rx in STAKEHOLDER_RE:
         if rx.search(clean) or rx.search(org):
