@@ -60,7 +60,7 @@ With 150 asks, a 95% interval on agreement is about 8 points each way, and wider
 | A second run of both picks, to see how stable they are | 300 | $0.02 | $6.00 |
 | **Total** | 780 | | **$18.00** |
 
-The options and draft prices are from 14 runs of the panel on 12 December 2026 through `claude -p`. The others are estimates. Set a cap of $25. At about 12 seconds for options and 8 for the rest, one at a time, the calls take about 2 hours.
+The options and draft prices are from 19 calls the panel made on 12 December 2026 through `claude -p`. The others are estimates. Set a cap of $25. At about 12 seconds for options and 8 for the rest, one at a time, the calls take about 2 hours.
 
 People's time is the larger cost: about 4 hours each for two people to check matches and points, and 3 hours each to read 60 texts.
 

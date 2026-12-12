@@ -9,7 +9,7 @@ import { mountQueue, assigneeSelect, issueHref, STATUS_LABEL, plural, refused, d
 const KEY = decodeURIComponent(location.pathname.split("/")[2]);
 const BASE = `/rule/${encodeURIComponent(KEY)}/workspace`;
 const API = `/api/workspace/${encodeURIComponent(KEY)}`;
-const TABS = [["queue", "Issues"], ["sections", "Sections"], ["themes", "Themes"], ["edits", "Edits"]];
+const TABS = [["queue", "Issues"], ["sections", "Sections"], ["themes", "Themes"], ["candidates", "Candidates"], ["edits", "Edits"]];
 const main = $("#main");
 main.className = "sf-page";
 let D = null;
@@ -83,6 +83,34 @@ const VIEW = {
       $("[data-merge]", bulk)?.addEventListener("click", () => edits.mergeThemes(picked(), r.built_at, redraw));
     });
     $$("[data-rename]", el).forEach((b) => b.addEventListener("click", () => edits.renameTheme(r.themes.find((t) => t.theme_id === b.closest("[data-t]").dataset.t), r.built_at, redraw)));
+  },
+  /** Comments that may be significant (src/candidates.py). The order is a guess, the answer is a person's. */
+  async candidates(el) {
+    const at = { state: "open", kind: "", offset: 0 }, size = 25;
+    const states = { open: "To look at", confirmed: "Confirmed", dismissed: "Dismissed" };
+    const show = async () => {
+      const r = await api(`${API}/candidates?${new URLSearchParams({ ...at, limit: size })}`);
+      if (r._err) { el.innerHTML = `<p class="sf-muted">${esc(r._err)}</p>`; return; }
+      if (!r.items.length && at.offset) { at.offset = 0; return show(); }
+      el.innerHTML = `<p class="ws-hint">Comments that may be significant, for a person to confirm. They are ordered by what a model read in each one: data, law, costs, feasibility, then alternatives and experience. An early test found that reading unreliable, so it only sets the order.</p>
+        <div class="ws-cand-f"><select class="sf-input" data-c="state" aria-label="Show">${Object.entries(states).map(([k, l]) => `<option value="${k}" ${k === at.state ? "selected" : ""}>${l} (${fmt(r.counts[k])})</option>`).join("")}</select>
+          <select class="sf-input" data-c="kind" aria-label="Kind"><option value="">Any kind</option>${r.kinds.map(([k, l]) => `<option value="${k}" ${k === at.kind ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
+        <div class="ws-list">${r.items.map((c) => `<div class="ws-cand" data-id="${esc(c.id)}"><div><p>“${esc(c.quote)}”</p><small>${esc(c.who)} · <a href="https://www.regulations.gov/comment/${encodeURIComponent(c.letter_id)}" target="_blank" rel="noopener">${esc(c.letter_id)}</a>. May bring: ${esc(c.kinds.join(", ").toLowerCase())}</small>
+            <small>${c.label === c.quote ? "" : "Issue: "}<a href="${issueHref(KEY, c.issue_id)}">${c.label === c.quote ? "Open its issue" : esc(c.label)}</a>${c.by ? `. ${states[c.state]} by ${esc(c.by)}, ${ago(c.at)}` : ""}</small></div>
+          <div class="row-btns">${c.state ? `<button type="button" class="sf-btn sm" data-say="">Take back</button>` : `<button type="button" class="sf-btn sm" data-say="confirmed">Confirm</button><button type="button" class="sf-btn sm ghost" data-say="dismissed">Dismiss</button>`}</div></div>`).join("") || `<p class="ws-empty">Nothing here.</p>`}</div>
+        ${r.total > size ? `<div class="ws-cand-p"><button type="button" class="sf-btn sm" data-go="-1" ${at.offset ? "" : "disabled"}>Previous</button><span>${fmt(at.offset + 1)} to ${fmt(at.offset + r.items.length)} of ${fmt(r.total)}</span><button type="button" class="sf-btn sm" data-go="1" ${at.offset + size < r.total ? "" : "disabled"}>Next</button></div>` : ""}`;
+    };
+    el.addEventListener("change", (e) => { if (e.target.dataset.c) { at[e.target.dataset.c] = e.target.value; at.offset = 0; show(); } });
+    el.addEventListener("click", async (e) => {
+      const b = e.target.closest("button");
+      if (b?.dataset.go) { at.offset += size * b.dataset.go; await show(); el.scrollIntoView(); } else if (b && "say" in b.dataset) {
+        b.disabled = true;
+        const r = await api(`${API}/candidates/${b.closest("[data-id]").dataset.id}`, { method: "PUT", json: { state: b.dataset.say || null } });
+        if (r._err) toast(r._err);
+        show();
+      }
+    });
+    await show();
   },
   async edits(el) {
     const show = (r) => {

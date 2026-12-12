@@ -8,7 +8,7 @@ Everything is private to one team. The server takes the team from the sign-in, s
 
 | Page | What it is |
 |---|---|
-| `/rule/LCRI/workspace` | The queue. Tabs: Issues, Sections, Themes, Edits |
+| `/rule/LCRI/workspace` | The queue. Tabs: Issues, Sections, Themes, Candidates, Edits |
 | `/rule/LCRI/workspace/issue/I004421` | One issue: evidence on the left, the response in the middle, the Copilot on the right |
 | `/teams` | Lists the team's response queues and how far each one is |
 
@@ -60,6 +60,7 @@ Rows live in the existing `platform_items` table. There is no new table.
 | `ws_issue` | issue | assignee, status, `covers` |
 | `ws_response` | issue | text, decision, `version`, `covers` |
 | `ws_copilot` | issue | the options and drafts the Copilot wrote |
+| `ws_candidate` | candidate | confirmed or dismissed, and by whom |
 | `ws_edit` | edit | what was renamed, merged or split, and who undid it |
 
 Statuses are unassigned, drafting, in review and final. An issue is unassigned exactly when nobody has it. A section's owner has all its issues unless an issue has its own assignee.
@@ -186,6 +187,19 @@ What was written is kept per team and issue in `platform_items`, kind `ws_copilo
 | `ws.on("change" \| "saved", fn)` | Listen. Returns a function that stops it |
 
 On the server, `workspace_api.member(request)` gives the person and team, or raises 401 or 403. Put new routes behind `Depends(workspace_api.staff)`, so they see the team's edits.
+
+## Candidates for significant comments
+
+The Candidates tab of the queue (`src/candidates.py`) lists comments that may bring data, legal arguments, cost or feasibility evidence, or an alternative. A person confirms or dismisses each one.
+
+The argument-graph's `evidence_type` sets the order and nothing else, because its pilot found the mark unreliable. Data, law, cost and feasibility count 1 each. Alternatives and experience count one half. Ties go to the issue with more independent backers. The same words in a campaign count once, and quotes that are not word for word in the letter are left out.
+
+| Route | What it does |
+|---|---|
+| `GET /candidates` | `kind`, `state` (`open`, `confirmed`, `dismissed`), `limit`, `offset` |
+| `PUT /candidates/<id>` | `{state: "confirmed"}`, `{state: "dismissed"}` or `{state: null}` |
+
+Answers are kept in `platform_items`, kind `ws_candidate`, under the letter and the quote, so they survive a rebuild.
 
 ## Word and Google Docs
 
