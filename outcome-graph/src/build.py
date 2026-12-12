@@ -148,6 +148,8 @@ STAKEHOLDER_RE = [(k, re.compile(p, re.IGNORECASE)) for k, p in STAKEHOLDERS]
 def stakeholder(org: str) -> str:
     if not org or org.strip().lower() in {"unknown", "anonymous", "anonymous public comment"}:
         return "unknown"
+    if kind := privacy.organization_kind(org):
+        return kind
     if privacy.is_person(org):
         return "individual"
     clean = re.sub(r"\(.*?\)|\bet al\.?", "", org).strip(" ,.-")
@@ -157,7 +159,7 @@ def stakeholder(org: str) -> str:
     words = org.replace(",", " ").split()
     if 2 <= len(words) <= 4 and all(w[:1].isupper() for w in words):
         return "individual"
-    return "other"
+    return "individual" if privacy.is_person(org, "other") else "other"
 
 
 def chapter_of(code: str) -> str:

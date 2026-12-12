@@ -36,6 +36,25 @@ def test_a_surname_is_not_a_chamber_of_commerce():
     assert stakeholder("Individual commenter 12") == "individual"
 
 
+def test_organizations_that_look_like_names_keep_their_names():
+    nodes = [_org(1, "Ecology Center", "individual"), _org(2, "Defend Our Health", "individual")]
+    assert privacy.hide_people(nodes) == {}
+    assert [(n["label"], n["stakeholder"]) for n in nodes] == [
+        ("Ecology Center", "advocacy"),
+        ("Defend Our Health", "advocacy"),
+    ]
+    assert stakeholder("RTI International") == "academic"
+
+
+def test_people_the_classifier_could_not_place():
+    for label in ["pat example", "Pat example", "Pat (no surname provided)", "P. (surname not provided)", "Pat Q. example",
+                  "Pat and Jo Example", "Pat Q. and Jo Example", "Pat Example and Jo Sample", "Pat Example - resident"]:  # fmt: skip
+        assert stakeholder(label) == "individual", label
+    for label in ["Heal the Bay", "Save the Dunes", "First Focus on Children", "Tighe and Bond", "McKim & Creed", "LifeStraw",
+                  "Rio Grande Waterkeeper and WildEarth Guardians"]:  # fmt: skip
+        assert stakeholder(label) == "other", label
+
+
 def test_masks_keep_length_and_meaning():
     t = "Replace all lead pipes by 2037. Write to pat@example.org or 555-010-1234, 12 Example Street."
     out = privacy.mask_text(t)
