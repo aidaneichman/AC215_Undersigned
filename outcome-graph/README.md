@@ -46,7 +46,9 @@ uv run python src/jobs/watch_rules.py      # one watcher pass
 the emulator serves. `LLM_BACKEND=vertex` is the real model path. Until the project's Vertex quota
 for Claude is raised, `LLM_BACKEND=cli` uses the laptop's Claude Code login instead, with the same
 tools and the same events on the page. `AGENT=0` turns Iris and the coach off, as on the current
-hosted copy. Without `DATABASE_URL` the page runs signed-out only.
+hosted copy. The Copilot beside the response workspace follows the same two settings, with its own
+daily limits (`COPILOT_USER_DAY`, `COPILOT_DAY`); see `docs/response-workspace.md`. Without
+`DATABASE_URL` the page runs signed-out only.
 
 For front-end work, run `npx vite` in `web/` (port 5177, proxies `/api` to 8077).
 

@@ -221,7 +221,7 @@ export async function mountCopilot(panel, ws) {
     else if (b.dataset.draft) writeDraft(b.dataset.draft);
     else if (b.hasAttribute("data-stop")) stop?.abort();
     else if (b.hasAttribute("data-copytext")) copy(d.written.drafts[S.pick].text, b);
-    else if (b.hasAttribute("data-insert")) { ws.append(d.written.drafts[S.pick].text); S.inserted = true; draw(); check(); }
+    else if (b.hasAttribute("data-insert")) { ws.append(d.written.drafts[S.pick].text); S.inserted = true; draw(); body.scrollTop = body.scrollHeight; check(); }
     else if (b.hasAttribute("data-set")) { ws.setOption(S.pick); draw(); }
   });
   panel.addEventListener("input", (e) => { if (e.target.closest(".cp-note")) S.note = e.target.value; });
