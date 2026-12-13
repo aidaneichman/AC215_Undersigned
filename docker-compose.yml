@@ -134,6 +134,8 @@ services:
       rule-passages:
         condition: service_completed_successfully
 
+  # Old MS2 rule page. Oversight on port 8080 is the application. This container stays so CI
+  # can check that nginx forwards /api to api-service.
   frontend:
     image: frontend
     build: ./frontend

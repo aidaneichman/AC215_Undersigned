@@ -1,5 +1,5 @@
 # docker compose -f docker-compose.yml -f docker-compose.ci.yml up ...
-# Only what the integration test needs: ChromaDB, rule-passages to fill it, the API, the frontend.
+# Only what the integration test needs: ChromaDB, rule-passages to fill it, the API, the old rule page.
 # No secrets mount, no .env. The rule text is a committed copy (rule-passages/tests/fixtures).
 services:
   rule-passages:

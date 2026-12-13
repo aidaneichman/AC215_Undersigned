@@ -146,7 +146,7 @@ jobs:
           done
           docker compose logs oversight oversight-auth oversight-db
           exit 1
-      - name: Frontend answers on 3000 and proxies /api
+      - name: Old rule page answers on 3000 and proxies /api
         run: |
           curl -sf http://localhost:3000/ | grep -q "<div id=\"root\""
           curl -sf http://localhost:3000/api/health | grep -q '"status":"ok"'
