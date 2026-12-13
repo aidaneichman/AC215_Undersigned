@@ -58,12 +58,37 @@ Complex.
 <figcaption class="figure-caption">One of 9.2 million: the Hooker Street service line, near Harvard's engineering building. The city replaced its half; the half under the lawn is still lead.</figcaption></figure>
 ```
 
-When EPA proposed replacing nearly all of these pipes, almost 200,000 comments poured in. The law
-obliges the agency to consider every relevant comment and answer the significant ones
+Congress passes laws, and agencies like EPA write the detailed rules that carry them out. An agency
+publishes a draft and anyone can comment on it. The law obliges the agency to consider every relevant
+comment and answer the significant ones before the rule is final
 ([5 U.S.C. 553(c)](https://www.law.cornell.edu/uscode/text/5/553);
-[ACUS](https://www.govinfo.gov/content/pkg/FR-2021-07-08/pdf/2021-14597.pdf)). An agency's answer can run to thousands of pages, and whether any single voice was heard is buried
-inside. Undersigned is built to find
-it.
+[ACUS](https://www.govinfo.gov/content/pkg/FR-2021-07-08/pdf/2021-14597.pdf)).
+
+```{=html}
+<figure class="steps">
+<style>
+.steps ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
+.steps li { position: relative; margin: 0; padding: 12px 13px; border: 1px solid rgba(15,23,42,.16); border-radius: 10px; font-size: 14px; line-height: 1.4; color: #3b4658; }
+.steps li b { display: block; font-size: 15.5px; color: #0f1726; margin-bottom: 3px; }
+.steps li small { display: block; margin-top: 8px; font-size: 12.5px; color: #5f6b7e; }
+.steps li.ours { border: 2px solid #0b7f58; padding: 11px 12px; background: #f1f8f5; }
+.steps li.ours b { color: #0b7f58; }
+.steps li + li::before { content: "\2192"; position: absolute; left: -20px; top: 50%; transform: translateY(-50%); color: #5f6b7e; font-size: 16px; }
+@media (max-width: 640px) { .steps ol { grid-template-columns: 1fr; } .steps li + li::before { content: "\2193"; left: 50%; top: -12px; transform: translate(-50%, -50%); } .steps li small { margin-top: 3px; } }
+</style>
+<ol>
+<li><b>Proposed rule</b>The agency publishes a draft.<small>Lead rule: Dec 2023</small></li>
+<li class="ours"><b>Public comments</b>Anyone can write in and ask for changes.<small>Lead rule: 60 days</small></li>
+<li class="ours"><b>Agency response</b>The agency answers the significant comments.<small>Lead rule: 3,529 pages</small></li>
+<li><b>Final rule</b>The agency publishes the binding version.<small>Lead rule: Oct 2024</small></li>
+</ol>
+<figcaption class="figure-caption" style="margin-top:8px">How a federal rule gets made. Undersigned works on the two green steps.</figcaption>
+</figure>
+```
+
+When EPA proposed replacing nearly all of these pipes, almost 200,000 comments poured in. An agency's
+answer can run to thousands of pages, and whether any single voice was heard is buried inside.
+Undersigned is built to find it.
 
 Each of these five requests has an answer somewhere in EPA's 3,529-page response. Can you guess what EPA
 decided?
@@ -75,11 +100,7 @@ decided?
 ## The problem Undersigned solves
 
 **Agency staff** must consider every letter, and many are copies of a few form letters: on the lead
-rule, 469 of the 1,553 letters belong to 51 campaigns. Volume alone causes "processing or cataloging
-challenges" ([ACUS](https://www.govinfo.gov/content/pkg/FR-2021-07-08/pdf/2021-14597.pdf)), and at
-its extreme it hides fraud: of the more than 22 million comments on the FCC's 2017 net neutrality
-repeal, nearly 18 million were fake
-([New York Attorney General](https://ag.ny.gov/sites/default/files/oag-fakecommentsreport.pdf)).
+rule, 469 of the 1,553 letters belong to 51 campaigns.
 
 **Advocacy and grassroots groups** spend weeks writing comments, then search thousands of pages of
 prose to learn what happened.
@@ -215,10 +236,21 @@ The record also offers a new view of American democracy at work: which voices mo
 Across 1,021 EPA decisions in two 2024 drinking water
 rules, EPA adopted about one in three, fully or in part. Among requests on the same topic, those
 backed by an advocacy group were adopted about 19 percentage points more often (95% interval 8 to
-30). [Who gets heard](https://undersigned.me/heard) has the
+30). That is a pattern, not proof of cause. [Who gets heard](https://undersigned.me/heard) has the
 full analysis.
 
 A letter goes in. Now anyone can see what came out.
+
+## Glossary
+
+| Term | What it means |
+|:---|:-------|
+| Rule | A regulation written by a federal agency to carry out a law. It is binding, like the law itself. |
+| Docket | The public online folder for one rule, with its drafts, comments and the agency's response. |
+| Comment, or letter | What a person or group sends the agency about a proposed rule. |
+| Request | One specific change a comment asks for. A single letter can make several. |
+| Campaign | A set of letters copied from the same form letter. One rule can draw dozens of campaigns. |
+| Verdict | Whether the agency adopted a request, adopted part of it or declined it, as our model reads the response. |
 
 ## Acknowledgments
 
