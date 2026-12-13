@@ -28,7 +28,10 @@ include-in-header:
       <style>
         /* This page only: the cover above the title. */
         #title-block-header { display: flex; flex-direction: column; }
-        #title-block-header .project-cover { order: -1; margin: 0 0 1.75rem; width: 100%; height: 340px; object-fit: cover; object-position: center center; }
+        /* The listing card uses cover.jpg; this page shows its own banner, hero.jpg, cropped to a band. */
+        #title-block-header .project-cover { display: none; }
+        #title-block-header::before { content: ""; order: -1; display: block; width: 100%; height: 340px; margin: 0 0 1.75rem;
+          border-radius: 0.75rem; background: url("hero.jpg") center center / cover no-repeat; }
         /* Section titles in the cover's navy; subsection titles in Undersigned's green (its light-theme shade). */
         #quarto-document-content h2 { color: #222d46; }
         #quarto-document-content h4 { color: #0f9e6e; }
@@ -36,6 +39,7 @@ include-in-header:
         #quarto-document-content p > strong:first-child, #quarto-document-content thead th { color: #0f9e6e; }
       </style>
 resources:
+  - hero.jpg
   - widget-guess.html
   - widget-loudest.html
   - widget-follow-letter.html
