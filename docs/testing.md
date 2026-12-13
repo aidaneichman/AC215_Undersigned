@@ -41,9 +41,9 @@ Each Python container has a `tests/` folder next to its `src/`. They run offline
 | `infra` | 26 | the Pulumi programs against fake cloud calls: the cluster, Oversight's Deployment and its autoscaler, api-service on the cluster, the Cloud Run dev copy, and the load test's guard |
 | `frontend` | 21 | the rule page in jsdom: sections listed in reading order, loading and error states, the docket picked from the address or from `/health`, the section panel and its passages; `fetch` is faked per route |
 
-Counts are from Dec 12, 2026. One of `data-processor`'s tests is skipped there (`test_downstream`, which needs `campaign-builder` installed). 42 of `outcome-graph`'s are the intake job's, which run on a real Postgres on Python 3.12 only.
+Counts are from Dec 12, 2026. One of `data-processor`'s tests is skipped there (`test_downstream`, which needs `campaign-builder` installed). 42 of `outcome-graph`'s are skipped: 32 are the response workspace's Postgres cases, which run only when `TEST_DATABASE_URL` points at a database (the in-memory store covers the same routes), and 10 are the intake job's, which need `pgserver` and run on Python 3.12 only.
 
-**Oversight's 172 tests** run on a small made-up rule (`tests/fakedata.py`), with no database, no model and no network:
+**Oversight's 285 tests** run on a small made-up rule (`tests/fakedata.py`), with no database, no model and no network:
 
 | Area | Files | What they check |
 |---|---|---|
