@@ -1,6 +1,7 @@
 """Vertex AI pipeline: train the linker, score it against every saved method, and promote it to the
 serving folder only if it passes the gate (beats hybrid search on the frozen test set and is no
-worse than the model now served).
+worse than the model now served). The train step uses the served recipe, `in-pre`: every docket's
+training comments plus each rule's preamble paragraphs from gs://BUCKET/linking-extra.
 
     uv run --group pipeline python vertex/pipeline.py --image IMAGE_URI            # compile and run
     uv run --group pipeline python vertex/pipeline.py --image IMAGE_URI --compile-only
@@ -24,19 +25,22 @@ IMAGE = "linker-train"  # replaced by --image before compiling
 
 def build(image: str, gpu: bool):
     data = f"gs://{BUCKET}/linking"
+    extras = f"gs://{BUCKET}/linking-extra"
     runs = f"/gcs/{BUCKET}/linker-runs"
 
     @dsl.container_component
-    def train(run_name: str, epochs: int, wandb_key: str):
+    def train(run_name: str, epochs: int, wandb_key: str, commit: str):
         return dsl.ContainerSpec(
             image=image,
             command=["sh", "-c"],
             args=[
-                f'WANDB_API_KEY="$2" python src/main.py --data {data} train --mode in '
+                f'WANDB_API_KEY="$2" GIT_COMMIT="$3" python src/main.py --data {data} train --mode in '
+                f"--extras {extras} --set preamble_queries=true "
                 f'--out {runs}/"$0" --name "$0" --set epochs="$1" --tag pipeline',
                 run_name,
                 epochs,
                 wandb_key,
+                commit,
             ],
         )
 
@@ -64,8 +68,8 @@ def build(image: str, gpu: bool):
         )
 
     @dsl.pipeline(name="undersigned-linker", description="Train, score and gate the section linker")
-    def pipeline(run_name: str, epochs: int = 4, wandb_key: str = ""):
-        t = train(run_name=run_name, epochs=epochs, wandb_key=wandb_key)
+    def pipeline(run_name: str, epochs: int = 4, wandb_key: str = "", commit: str = ""):
+        t = train(run_name=run_name, epochs=epochs, wandb_key=wandb_key, commit=commit)
         t.set_display_name("train").set_cpu_limit("16").set_memory_limit("60G")
         if gpu:
             t.set_accelerator_type("NVIDIA_TESLA_T4").set_accelerator_limit(1)
@@ -101,6 +105,7 @@ def main() -> None:
             "run_name": name,
             "epochs": args.epochs,
             "wandb_key": os.environ.get("WANDB_API_KEY", ""),
+            "commit": args.image.rsplit(":", 1)[-1],  # build.sh tags the image with the commit
         },
         enable_caching=False,
     )
