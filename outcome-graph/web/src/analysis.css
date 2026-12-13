@@ -149,3 +149,4 @@ a.an-node:hover, button.an-node:hover { border-color: var(--sf-em); }
   button.an-node { width: calc(100% - 18px) !important; }
 }
 html:has(.an-head), body:has(.an-head) { overflow-x: clip; }  /* the rosette behind the header runs past the window */
+.an-graph path.model { stroke-dasharray: 5 5; }
