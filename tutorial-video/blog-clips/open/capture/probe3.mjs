@@ -1,0 +1,22 @@
+// Interactive probe: follow toast, search palette, ask grid filter.
+import path from "node:path";
+import { openTake, SITE } from "./lib.mjs";
+const T = await openTake("survey-blog2");
+const { page } = T;
+const shot = async (n) => { await page.screenshot({ path: path.join(T.dir, n + ".jpg"), type: "jpeg", quality: 70 }); console.log("shot", n); };
+const go = async (p) => { await page.goto(SITE + p, { waitUntil: "networkidle2", timeout: 60000 }); for (let i = 0; i < 3; i++) await T.settle(500); await T.skip(3); await T.settle(300); };
+await go("/rule/LCRI/overview");
+await page.click("#follow"); await T.settle(300); await T.skip(.4); await shot("follow1"); await T.skip(1.5); await shot("follow2");
+console.log(await page.evaluate(() => document.body.innerText.match(/Sign in[^\n]*/g)));
+await page.keyboard.down("Control"); await page.keyboard.press("k"); await page.keyboard.up("Control"); await T.settle(400); await T.skip(.5);
+await page.keyboard.type("American Water Works"); await T.settle(1500); await T.skip(.6); await T.settle(800); await T.skip(.3); await shot("palette");
+console.log(await page.evaluate(() => [...document.querySelectorAll("dialog *, [class*=pal] a, [class*=pal] button, [role=option]")].slice(0, 40).map((e) => e.tagName + "." + e.className + " | " + e.textContent.trim().slice(0, 70)).join("\n")));
+await go("/rules/LCRI");
+console.log(await page.evaluate(() => [...document.querySelectorAll("select")].map((s) => s.className + ":" + s.options.length).join(", ")));
+const keys = await page.$$(".lg-k"); await keys[0].click(); await T.settle(400); await T.skip(.6); await shot("grid-adopted");
+await page.click(".gp-filter input, input.inp[placeholder^='Filter']").catch(async () => { const i = await page.$$("input.inp"); await i[1].click(); });
+await page.keyboard.type("service line"); await T.settle(600); await T.skip(.8); await shot("grid-typed");
+const rows = await page.$$("a.gr"); console.log("rows", rows.length); await rows[0].click(); await T.settle(1000); await T.skip(1); await shot("grid-row"); console.log(page.url());
+await go("/rules/LCRI?sec=141.84"); await shot("grid-sec");
+await go("/rules?q=lead"); await shot("results");
+await T.done();

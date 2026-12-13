@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>EPA response to comments</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #e8ebef; font: 15px/1.4 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .bar { position: fixed; top: 0; left: 0; right: 0; height: 58px; background: #2b3038; color: #e6e9ee; display: flex; align-items: center; gap: 18px; padding: 0 26px; z-index: 5; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+  .bar .file { font-weight: 600; } .bar .sep { flex: 1; }
+  .bar .count { font-variant-numeric: tabular-nums; background: #3a414b; padding: 6px 14px; border-radius: 6px; min-width: 210px; text-align: center; }
+  .view { position: absolute; top: 58px; left: 0; right: 0; bottom: 0; overflow: hidden; }
+  .strip { position: absolute; left: 50%; top: 0; transform: translateX(-50%); will-change: transform; }
+  .page { position: relative; width: 1100px; height: 1424px; margin: 0 0 26px; background: #fff; box-shadow: 0 3px 14px rgba(0,0,0,.18); }
+  .page img { width: 100%; height: 100%; display: block; }
+  .hl { position: absolute; background: rgba(255, 214, 10, .45); border-radius: 3px; opacity: 0; mix-blend-mode: multiply; }
+</style></head>
+<body>
+<div class="bar"><span class="file">Response to Comments · Lead and Copper Rule Improvements (EPA, 2024).pdf</span><span class="sep"></span><span class="count" id="count"></span></div>
+<div class="view" id="view"><div class="strip" id="strip"></div></div>
+<script>
+// Pages in the strip, the sentence's position on page 1786 (PDF points) and the timeline.
+const P = new URLSearchParams(location.search), DIR = P.get("pages"), HL = JSON.parse(decodeURIComponent(P.get("hl")));
+const NUMS = P.get("nums").split(",").map(Number), TOTAL = 3529, PAGE_H = 1424 + 26, SCALE = 1100 / HL.page[0];
+const strip = document.getElementById("strip"), view = document.getElementById("view"), count = document.getElementById("count");
+for (const n of NUMS) {
+  const d = document.createElement("div"); d.className = "page"; d.dataset.n = n;
+  const img = document.createElement("img"); img.src = `${DIR}/page-${String(n).padStart(4, "0")}.png`; d.append(img);
+  if (n === 1786) for (const [x0, y0, x1, y1] of HL.lines) {
+    const h = document.createElement("div"); h.className = "hl";
+    Object.assign(h.style, { left: (x0 * SCALE - 4) + "px", top: (y0 * SCALE - 3) + "px", width: ((x1 - x0) * SCALE + 8) + "px", height: ((y1 - y0) * SCALE + 6) + "px" });
+    d.append(h);
+  }
+  strip.append(d);
+}
+const last = NUMS.indexOf(1786), sentenceY = HL.lines[0][1] * SCALE;
+const endY = last * PAGE_H + sentenceY - view.clientHeight * 0.42;     // the sentence a little above the middle
+const ease = (t) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const clamp = (x) => Math.max(0, Math.min(1, x));
+window.allLoaded = () => [...document.images].every((i) => i.complete && i.naturalWidth);
+window.frame = (t) => {   // t in seconds
+  const y = endY * ease(clamp((t - 1.0) / 6.2));
+  strip.style.transform = `translateX(-50%) translateY(${-y}px)`;
+  const idx = Math.min(NUMS.length - 1, Math.max(0, Math.round((y + view.clientHeight * 0.42) / PAGE_H - 0.5)));
+  count.textContent = `Page ${NUMS[idx].toLocaleString()} of ${TOTAL.toLocaleString()}`;
+  document.querySelectorAll(".hl").forEach((h) => { h.style.opacity = clamp((t - 8.0) / 0.8); });
+  // as the scroll settles, zoom gently onto the sentence so it is readable on screen
+  const z = 1 + 0.4 * ease(clamp((t - 7.0) / 1.2));
+  const hx = view.clientWidth / 2 - 550 + ((HL.lines[0][0] + HL.lines[0][2]) / 2) * SCALE;
+  view.style.transformOrigin = `${hx}px ${view.clientHeight * 0.42}px`;
+  view.style.transform = `scale(${z})`;
+};
+frame(0);
+</script>
+</body></html>
