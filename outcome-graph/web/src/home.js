@@ -8,7 +8,6 @@ const VERB = { stand: "stood with", note: "noted", draft: "shared a draft", find
 
 function render(d) {
   const r = d.record, n = d.counts;
-  const outcomes = d.feed.filter((f) => f.kind === "outcome").length;
   const first = d.deadlines.find((x) => x.followed) || d.deadlines[0];
   document.title = "Your desk · Undersigned";
   $("#main").innerHTML = `

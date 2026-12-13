@@ -17,7 +17,7 @@ const st = { w: null, rows: [], sel: new URLSearchParams(location.search).get("d
 function tracker(q) {
   const at = ORDER.indexOf(q.state);
   const bad = q.state === "rejected" || q.state === "failed";
-  return `<div class="sf-tracker">${STAGES.map(([k, label, note], i) => {
+  return `<div class="sf-tracker">${STAGES.map(([, label, note], i) => {
     // "waiting" is the first stage's own state: it is done once the request moves on, and "now" while it waits.
     const cls = bad ? (i === 0 ? "bad" : "") : i < at || q.state === "ready" ? "done" : i === at ? "now" : "";
     const mark = cls === "done" ? "✓" : cls === "bad" ? "×" : cls === "now" ? "" : i + 1;

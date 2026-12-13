@@ -37,7 +37,7 @@ if (d._err) {
   const open = d.rules.filter((r) => r.status === "summary" && r.stage === "open").slice(0, 4);
   const asks = ready.reduce((s, r) => s + (r.asks || 0), 0), changed = ready.reduce((s, r) => s + (r.changed || 0), 0);
   $("#stats").innerHTML = `<span><b>${fmt(asks)}</b>asks traced</span><span><b style="color:var(--sf-em)">${fmt(changed)}</b>changed a rule's text, as asked</span>
-    <span><b>${ready.length}</b>rules with a full record</span><span><b>${building.length}</b>being built now</span>`;
+    <span><b>${fmt(ready.length)}</b>rules with a full record</span><span><b>${fmt(building.length)}</b>being built now</span>`;
   ringHero($("#art"), ready);
   $("#ready").innerHTML = ready.map(tile).join("");
   if (building.length) { $("#building").innerHTML = building.slice(0, 4).map(tile).join(""); $("#building-sec").hidden = false; }

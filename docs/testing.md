@@ -196,9 +196,9 @@ npm test             # vitest run
 npm run build
 ```
 
-The pages build HTML as strings, so ESLint fails on an `innerHTML` whose values don't go through `esc()`. It only recognizes a direct `esc()` call, so it also flags safe code such as `rows.map(tile).join("")`.
+The pages build HTML as strings, so ESLint fails on an `innerHTML` whose values don't go through `esc()`, or `fmt()` for numbers. It only recognizes a direct call to one of them, so it also flags safe code such as `rows.map(tile).join("")`.
 
-The problems that were there when ESLint was added (236 HTML assignments, not yet reviewed one by one, and 22 unused variables or empty blocks) are counted per file in `eslint-suppressions.json`. Going over a file's count fails. Because it is a count, replacing an old problem with a new one in the same file is not caught. After fixing some, run `npm run lint:prune` and commit the lower counts; `npm run lint` fails until you do. Don't raise the counts to get a new problem through.
+The HTML assignments from before ESLint that it can't tell are safe (222, mostly HTML built by another function or a list) are counted per file in `eslint-suppressions.json`. Going over a file's count fails. Because it is a count, replacing an old problem with a new one in the same file is not caught. After fixing some, run `npm run lint:prune` and commit the lower counts; `npm run lint` fails until you do. Don't raise the counts to get a new problem through.
 
 **Browser tests** (needs Docker and Node 22):
 

@@ -262,7 +262,8 @@ function tug(t, moved = false, instant = false) {
   $("#askn").textContent = `${list.indexOf(t) + 1} / ${list.length}`;
   $("#verdict").innerHTML = `<div class="tp">${esc(t.rule)} · ${esc(t.topic)}</div><div class="al-ask">${esc(t.label)}</div>
     <div class="vd" style="--vc:${v.c}"><i></i>EPA: ${esc(v.l)}</div><div class="won">${WON[t.verdict] || ""}</div>`;
-  $("#quote").innerHTML = t.quote ? `<b>EPA's words</b>“${esc(t.quote)}”` : "";
+  if (t.quote) $("#quote").innerHTML = `<b>EPA's words</b>“${esc(t.quote)}”`;
+  else $("#quote").textContent = "";
   const pull = PULL[t.verdict] ?? 0;
   const hd = (el, cx, n, win, r) => { el.style.left = cx + "px"; el.style.top = Math.max(ph ? 150 : 124, cy - r - 96) + "px"; $("strong", el).textContent = n; el.classList.toggle("win", win > 0.5); el.classList.toggle("lose", win < -0.5); };
   hd($("#hd-a"), cxA, t.against.length, -pull, rA); hd($("#hd-f"), cxF, t.for.length, pull, rF);

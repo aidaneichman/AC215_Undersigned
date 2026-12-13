@@ -7,7 +7,7 @@
 // Options: title (text before the count), onChange (called after a status or assignee was saved), actions (an
 // array of { label, min, run(ids, issues) } buttons shown while issues are picked). Returns { reload }.
 // It needs a signed-in team member; anyone else sees why it is empty.
-import { $, $$, api, esc, fmt, toast, gate, modal } from "./ui.js";
+import { $, api, esc, fmt, toast, gate, modal } from "./ui.js";
 import { teamFetch } from "./team-client.js";
 import "./workspace.css";
 

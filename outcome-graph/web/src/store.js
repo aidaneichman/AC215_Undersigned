@@ -247,7 +247,7 @@ export function irisFab({ scope = "any rule", docket = null, ruleKey = "", conte
           if (ev.type === "tool") {
             steps.querySelectorAll(".run").forEach((s) => s.classList.remove("run"));
             const arg = ev.input?.query || ev.input?.id || ev.input?.ids?.join?.(", ") || "";
-            steps.insertAdjacentHTML("beforeend", `<div class="run">${esc(TOOL_LABEL[ev.name] || ev.name)}${arg ? `(${esc(String(arg).slice(0, 60))})` : ""}</div>`);
+            steps.insertAdjacentHTML("beforeend", `<div class="run">${esc(TOOL_LABEL[ev.name] || ev.name)}${esc(arg ? `(${String(arg).slice(0, 60)})` : "")}</div>`);
           } else if (ev.type === "text") {
             steps.querySelectorAll(".run").forEach((s) => s.classList.remove("run"));
             text += ev.delta;

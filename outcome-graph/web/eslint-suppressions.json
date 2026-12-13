@@ -1,12 +1,12 @@
 {
   "src/admin.js": {
     "no-unsanitized/property": {
-      "count": 3
+      "count": 2
     }
   },
   "src/alliances.js": {
     "no-unsanitized/property": {
-      "count": 10
+      "count": 9
     }
   },
   "src/analysis-graph.js": {
@@ -22,17 +22,11 @@
   "src/chrome.js": {
     "no-unsanitized/property": {
       "count": 9
-    },
-    "no-unused-vars": {
-      "count": 1
     }
   },
   "src/comments.js": {
     "no-unsanitized/property": {
       "count": 2
-    },
-    "no-unused-vars": {
-      "count": 1
     }
   },
   "src/connect.js": {
@@ -63,31 +57,19 @@
   "src/home.js": {
     "no-unsanitized/property": {
       "count": 1
-    },
-    "no-unused-vars": {
-      "count": 1
     }
   },
   "src/landing.js": {
     "no-unsanitized/property": {
       "count": 6
-    },
-    "no-unused-vars": {
-      "count": 1
     }
   },
   "src/main.js": {
-    "no-empty": {
-      "count": 3
-    },
     "no-unsanitized/method": {
-      "count": 2
+      "count": 1
     },
     "no-unsanitized/property": {
-      "count": 27
-    },
-    "no-unused-vars": {
-      "count": 3
+      "count": 26
     }
   },
   "src/map.js": {
@@ -98,9 +80,6 @@
   "src/methods.js": {
     "no-unsanitized/property": {
       "count": 2
-    },
-    "no-unused-vars": {
-      "count": 1
     }
   },
   "src/nav.js": {
@@ -115,30 +94,27 @@
   },
   "src/org.js": {
     "no-unsanitized/property": {
-      "count": 6
+      "count": 4
     }
   },
   "src/page-analysis.js": {
     "no-unsanitized/property": {
-      "count": 13
+      "count": 12
     }
   },
   "src/page-ask.js": {
     "no-unsanitized/property": {
-      "count": 2
+      "count": 1
     }
   },
   "src/page-draft.js": {
     "no-unsanitized/property": {
       "count": 6
-    },
-    "no-unused-vars": {
-      "count": 1
     }
   },
   "src/page-grid.js": {
     "no-unsanitized/property": {
-      "count": 5
+      "count": 4
     }
   },
   "src/page-inbox.js": {
@@ -153,7 +129,7 @@
   },
   "src/page-org.js": {
     "no-unsanitized/property": {
-      "count": 3
+      "count": 2
     }
   },
   "src/page-raised.js": {
@@ -164,9 +140,6 @@
   "src/page-requests.js": {
     "no-unsanitized/property": {
       "count": 3
-    },
-    "no-unused-vars": {
-      "count": 1
     }
   },
   "src/page-response.js": {
@@ -181,7 +154,7 @@
   },
   "src/page-start.js": {
     "no-unsanitized/property": {
-      "count": 5
+      "count": 4
     }
   },
   "src/page-workspace.js": {
@@ -191,26 +164,17 @@
   },
   "src/prepare.js": {
     "no-unsanitized/property": {
-      "count": 2
-    },
-    "no-unused-vars": {
       "count": 1
     }
   },
   "src/profile.js": {
     "no-unsanitized/property": {
       "count": 3
-    },
-    "no-unused-vars": {
-      "count": 1
     }
   },
   "src/queue.js": {
     "no-unsanitized/property": {
       "count": 6
-    },
-    "no-unused-vars": {
-      "count": 1
     }
   },
   "src/rematch.js": {
@@ -221,9 +185,6 @@
   "src/rewrite.js": {
     "no-unsanitized/property": {
       "count": 3
-    },
-    "no-unused-vars": {
-      "count": 1
     }
   },
   "src/rulehub.js": {
@@ -240,27 +201,18 @@
     }
   },
   "src/store.js": {
-    "no-unsanitized/method": {
-      "count": 1
-    },
     "no-unsanitized/property": {
       "count": 8
     }
   },
   "src/team.js": {
     "no-unsanitized/property": {
-      "count": 9
-    },
-    "no-unused-vars": {
-      "count": 2
+      "count": 8
     }
   },
   "src/teams.js": {
     "no-unsanitized/property": {
       "count": 3
-    },
-    "no-unused-vars": {
-      "count": 2
     }
   },
   "src/tour.js": {
@@ -281,9 +233,6 @@
   "src/watchlist.js": {
     "no-unsanitized/property": {
       "count": 2
-    },
-    "no-unused-vars": {
-      "count": 1
     }
   }
 }

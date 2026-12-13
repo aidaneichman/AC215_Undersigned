@@ -282,7 +282,7 @@ function createWorld(host, onSelect, { onMove = () => {}, onEmote = () => {} } =
   const labels = $(".tw-labels", host);
   const promptEl = $(".tw-prompt", host), cardEl = $(".tm-card", host);
   const stationEls = Object.values(STATIONS).filter((s) => s.label).map((s) => { const el = document.createElement("div"); el.className = "tw-st"; el.textContent = s.name; labels.append(el); return { el, p: new THREE.Vector3(s.label[0], 0, s.label[1]) }; });
-  let selected = null, W = 1, H = 1, me = null, meId = null, zoom = 0.97, zoomS = 0.97, t0 = 0, now = 0, glideOff = false;
+  let selected = null, W = 1, H = 1, me = null, zoom = 0.97, zoomS = 0.97, t0 = 0, now = 0, glideOff = false;
   const focus = new THREE.Vector3(0, 0.7, 0.2);
   const keys = {};
   const world = { dist: 20 };
@@ -303,7 +303,6 @@ function createWorld(host, onSelect, { onMove = () => {}, onEmote = () => {} } =
   }
 
   function sync(members, myId) {
-    meId = myId;
     const byStation = {};
     [...members].sort((a, b) => (a.id < b.id ? -1 : 1)).forEach((m) => { (byStation[m.id === myId ? "me" : stationOf(m)] ||= []).push(m); });
     const seenIds = new Set();
@@ -528,7 +527,7 @@ function createWorld(host, onSelect, { onMove = () => {}, onEmote = () => {} } =
 }
 
 // ------------------------------------------------------------------ page states
-let data = null, world = null, selectedId = null, feedSeen = null, pollTimer = 0;
+let data = null, world = null, selectedId = null, feedSeen = null;
 const joinToken = new URLSearchParams(location.search).get("join");
 
 const api = async (url, json) => {
@@ -621,7 +620,7 @@ function renderInvite(res) {
   }
   const url = `${location.origin}${location.pathname}?join=${encodeURIComponent(res.token)}`;
   const mail = `mailto:${encodeURIComponent(res.email || "")}?subject=${encodeURIComponent(`Join ${name} on Oversight`)}&body=${encodeURIComponent(`Hi,\n\nI set up ${name} on Oversight so we can work on EPA comments together. Join with this link:\n\n${url}\n\n${first(data.me.name)}`)}`;
-  p.innerHTML = `<h3>Invite link${res.email ? ` for ${esc(res.email)}` : ""}</h3><p>Anyone with this link can join ${esc(name)}.</p>
+  p.innerHTML = `<h3>Invite link${esc(res.email ? ` for ${res.email}` : "")}</h3><p>Anyone with this link can join ${esc(name)}.</p>
     <div class="tm-compose"><input id="tm-url" readonly value="${esc(url)}"><button type="button" class="tm-btn pri" id="tm-copy">Copy</button></div>
     <div class="row-btns"><a class="tm-btn" href="${esc(mail)}">Email it</a><button type="button" class="tm-btn" id="tm-again">Another</button></div>`;
   $("#tm-url").addEventListener("focus", (e) => e.target.select());
@@ -698,7 +697,7 @@ onMe(() => poll()); // signing in (or out) on this page re-checks at once
 beat(ROOM);
 await new Promise((r) => setTimeout(r, 150)); // let the first heartbeat land so we show up online
 try { apply(await api("/api/team")); } catch { main.innerHTML = `<section class="tm-empty"><div class="tm-hero"><h1>Can't reach the team service</h1><p>Try again in a moment.</p></div></section>`; }
-pollTimer = setInterval(poll, 1000);
+setInterval(poll, 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
 if (DEV) { // screenshot hooks: ?select=Name opens a card, ?keys=d:1200,w:600 holds keys in turn, ?emote=idea
   const q = new URLSearchParams(location.search);

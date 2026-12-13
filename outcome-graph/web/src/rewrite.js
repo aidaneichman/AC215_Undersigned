@@ -253,7 +253,6 @@ function askCard(ai, sim, i) {
   </article>`;
 }
 function opsBar(s) {
-  const tot = s.n;
   return `<div class="ops"><div class="ops-b">${OPS.map(([k, , c]) => (s.ops[k] ? `<i style="flex:${s.ops[k]};background:${c}"></i>` : "")).join("")}</div>
     <div class="ops-l">${OPS.map(([k, l, c]) => (s.ops[k] ? `<span><i style="background:${c}"></i>${s.ops[k]} ${l}</span>` : "")).join("")}</div></div>`;
 }
