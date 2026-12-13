@@ -144,6 +144,11 @@ export function slotsFull(w) {
   return true;
 }
 
+/** Request button text: signed-out users go through sign-in before a request is sent. */
+export function requestButtonLabel(w, label) {
+  return w?.me ? label : "Sign in to request";
+}
+
 /** "N of 3 requests left" for a signed-in account. Empty when signed out. At zero, a warning notice. */
 export function slotsNote(w) {
   const left = slotsLeft(w);
