@@ -127,9 +127,9 @@ jobs:
           mkdir -p data/raw/federal_register
           cp -r rule-passages/tests/fixtures/federal_register/EPA-HQ-OW-2022-0801 data/raw/federal_register/
       - run: touch .env   # compose validates env_file for every service, even ones not started
-      - name: Bring up ChromaDB, fill it, start the API and frontend
+      - name: Bring up ChromaDB, fill it, start the API, the frontend and Oversight
         run: |
-          docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build chromadb rule-passages api-service frontend
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build chromadb rule-passages api-service frontend oversight-db oversight-auth oversight
       - name: Wait for the API
         run: |
           for i in $(seq 1 60); do
@@ -137,6 +137,14 @@ jobs:
             sleep 5
           done
           docker compose logs api-service rule-passages
+          exit 1
+      - name: Wait for Oversight
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8080/api/health | grep -q '"rules":3' && exit 0
+            sleep 5
+          done
+          docker compose logs oversight oversight-auth oversight-db
           exit 1
       - name: Frontend answers on 3000 and proxies /api
         run: |
