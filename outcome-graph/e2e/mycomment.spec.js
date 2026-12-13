@@ -8,7 +8,7 @@ test("a comment ID lists EPA's answers to it", async ({ page }) => {
   await page.locator("#q").fill("EPA-HQ-OW-2022-0801-0716");
   await page.getByRole("button", { name: "Find" }).click();
   await expect(page).toHaveURL(/q=EPA-HQ-OW-2022-0801-0716/);
-  await expect(page.locator(".mc-who")).toContainText("Michael Ravnitzky");
+  await expect(page.locator(".mc-who")).toContainText("Individual commenter");
   await expect(page.locator(".mc-g")).toHaveCount(5);
   await expect(page.locator(".mc-g a[href^='/ask/']").first()).toBeVisible();
 });
