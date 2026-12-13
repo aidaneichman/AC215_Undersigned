@@ -127,9 +127,9 @@ jobs:
           mkdir -p data/raw/federal_register
           cp -r rule-passages/tests/fixtures/federal_register/EPA-HQ-OW-2022-0801 data/raw/federal_register/
       - run: touch .env   # compose validates env_file for every service, even ones not started
-      - name: Bring up ChromaDB, fill it, start the API and frontend
+      - name: Bring up ChromaDB, fill it, start the API, the frontend and Oversight
         run: |
-          docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build chromadb rule-passages api-service frontend
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build chromadb rule-passages api-service frontend oversight-db oversight-auth oversight
       - name: Wait for the API
         run: |
           for i in $(seq 1 60); do
@@ -138,21 +138,38 @@ jobs:
           done
           docker compose logs api-service rule-passages
           exit 1
+      - name: Wait for Oversight
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8080/api/health | grep -q '"rules":3' && exit 0
+            sleep 5
+          done
+          docker compose logs oversight oversight-auth oversight-db
+          exit 1
       - name: Frontend answers on 3000 and proxies /api
         run: |
           curl -sf http://localhost:3000/ | grep -q "<div id=\"root\""
           curl -sf http://localhost:3000/api/health | grep -q '"status":"ok"'
       - run: uv sync --frozen
         working-directory: api-service
-      - run: uv run pytest tests/integration -v --junitxml=junit-integration.xml
-        working-directory: api-service
+      - run: uv sync --frozen
+        working-directory: outcome-graph
+      - name: Integration tests for both APIs
+        run: |
+          set +e
+          (cd api-service && uv run pytest tests/integration -v --junitxml=junit-integration.xml)
+          api=$?
+          (cd outcome-graph && uv run pytest tests/integration -v --junitxml=junit-integration.xml)
+          over=$?
+          test "$api" -eq 0 && test "$over" -eq 0
         env:
           API_URL: http://localhost:8000
+          OVERSIGHT_URL: http://localhost:8080
       - uses: dorny/test-reporter@v1
         if: always()
         with:
           name: integration
-          path: api-service/junit-integration.xml
+          path: api-service/junit-integration.xml,outcome-graph/junit-integration.xml
           reporter: java-junit
       - if: always()
         run: docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v
