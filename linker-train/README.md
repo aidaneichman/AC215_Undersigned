@@ -47,6 +47,18 @@ with no training, and also to rerank the linker's top 10. Results, cost and how 
 
 Commands and the bucket layout: [setup, section 2b](../docs/setup.md#2b-the-linker-milestone-3).
 
+## Several sections per passage
+
+```bash
+uv run python src/main.py multilabel --passages ../data/derived/passages/EPA-HQ-OW-2022-0801   # several sections per passage
+```
+
+`multilabel` scores the read-out that returns several sections per passage
+([results](../docs/evidence/linker-train/multi-label/README.md)). `agreement-sample` and `agreement-score` are the
+kit for two people to label the same passages ([what they do](agreement/README.md)).
+
+## The hill
+
 `hill/` sets the trainer up as an Autolab task, with the held-out letters kept out of the agent's
 workspace. Its run records live in the Autolab project, not here.
 

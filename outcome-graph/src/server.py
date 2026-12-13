@@ -45,6 +45,7 @@ import mcp_remote
 import mycomment
 import platform_api
 import report_api
+import section_links
 import teams
 import workspace_api
 from auth import Caller, caller, require_user
@@ -681,6 +682,7 @@ app.include_router(teams.router)
 app.include_router(platform_api.router)
 app.include_router(asks_api.router)
 app.include_router(draft_api.router)
+app.include_router(section_links.router)
 app.include_router(report_api.router)
 app.include_router(workspace_api.router)
 app.include_router(workspace_api.pages)

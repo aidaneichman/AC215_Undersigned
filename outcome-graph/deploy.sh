@@ -58,6 +58,7 @@ for G in $DATA/derived/outcomes/*/graph.json; do
   for SUB in campaigns letters passages analysis; do
     [ -d "$DATA/derived/$SUB/$D" ] && mkdir -p "$CTX/data/$SUB" && cp -R "$DATA/derived/$SUB/$D" "$CTX/data/$SUB/"
   done
+  [ -d "$DATA/derived/model_links/$D" ] && mkdir -p "$CTX/data/model_links" && cp -R "$DATA/derived/model_links/$D" "$CTX/data/model_links/"
   [ -d "$DATA/raw/federal_register/$D" ] && cp -R "$DATA/raw/federal_register/$D" "$CTX/raw/federal_register/"
   echo "packed $D"
 done
