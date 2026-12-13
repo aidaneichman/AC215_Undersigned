@@ -1,0 +1,2 @@
+   JOB              EXECUTION              REGION       RUNNING  COMPLETE  CREATED                  RUN BY
+✔  oversight-build  oversight-build-llg6s  us-central1  0        1 / 1     2026-12-13 18:02:16 UTC  oversight-scheduler@ac215-undersigned.iam.gserviceaccount.com
