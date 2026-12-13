@@ -82,25 +82,22 @@ def test_missing_pair_defaults_to_different_and_unsure_is_logged(tmp_path):
     assert set(judged["tag"]) == {"judge_141.84_000", "judge_141.85_000"}
 
 
-def test_union_find_and_transitivity_flag():
+def test_union_find():
     roots = issues.union_find(["a", "b", "c", "d"], [("a", "b"), ("b", "c")])
     assert roots["a"] == roots["b"] == roots["c"] != roots["d"]
-    pairs_df = pd.DataFrame(
-        {
-            "pair_id": ["P1", "P2", "P3"],
-            "claim_a": ["C000001", "C000002", "C000001"],
-            "claim_b": ["C000002", "C000003", "C000003"],
-            "section_ref": [S84] * 3,
-            "cosine": [0.9, 0.8, 0.7],
-            "verdict": ["same_ask", "same_ask", "different"],
-            "tag": ["t"] * 3,
-        }
+
+
+def test_an_issue_with_many_pairs_judged_different_is_flagged():
+    ids = [f"C00000{i}" for i in range(1, 6)]
+    both = [(a, b) for i, a in enumerate(ids) for b in ids[i + 1 :]]
+    apart = [("C000001", "C000002"), ("C000003", "C000004")]
+    pairs_df = pd.DataFrame(both, columns=["claim_a", "claim_b"]).assign(
+        section_ref=S84, cosine=0.9, tag="t", pair_id=[f"P{i}" for i in range(len(both))]
     )
+    pairs_df["verdict"] = ["different" if p in apart else "same_ask" for p in both]
     campaigns = pd.DataFrame({"campaign_id": ["L2"], "n_letters": [3]})
     vecs = np.eye(5, dtype=np.float32)
-    built, edges, review = issues.build(CLAIMS, pairs_df, campaigns, vecs, DOCKET)
-    merged = built[built["n_claims"] == 3].iloc[0]
-    assert merged["contested_merge"]
-    assert [r["reason"] for r in review] == ["contested_merge"]
-    assert review[0]["detail"]["pairs_different"] == [["C000001", "C000003"]]
-    assert len(built) == 3  # the merged one plus two singletons in 141.85
+    built, _, review = issues.build(CLAIMS, pairs_df, campaigns, vecs, DOCKET)
+    assert len(built) == 1 and built.iloc[0]["contested_merge"]
+    contested = next(r for r in review if r["reason"] == "contested_merge")
+    assert contested["detail"]["pairs_different"] == [list(p) for p in apart]
