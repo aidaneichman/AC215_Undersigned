@@ -2,7 +2,7 @@
 #
 # Runs after ci.yml succeeds on main. Builds a code-only image from the one now serving
 # (outcome-graph/Dockerfile.update), pushes it to Artifact Registry tagged with the commit, then
-# runs `pulumi up` with that image as the stack's `undersigned:oversightImage`, so Pulumi stays the owner of
+# runs `pulumi up` with that image as the stack's `oversightImage`, so Pulumi stays the owner of
 # the Deployment and the next `pulumi up` from a laptop does not roll the image back. Pulumi's
 # state is in gs://ac215-undersigned-pulumi (docs/k8s.md). The runner authenticates with Workload
 # Identity Federation: no key file in the repository.
@@ -18,7 +18,7 @@
 #   GKE_LOCATION         us-central1
 #
 # A full rebuild with new rule data is still infra/scripts/build-oversight.sh by hand, followed by
-# `pulumi config set undersigned:oversightImage ...` and `pulumi up`; the next merge then builds from it.
+# `pulumi config set oversightImage ...` and `pulumi up`; the next merge then builds from it.
 name: deploy
 
 on:
@@ -84,16 +84,18 @@ jobs:
           echo "SHA=$SHA" >> "$GITHUB_ENV"
           echo "DIGEST=$DIGEST" >> "$GITHUB_ENV"
 
-      - name: Install Pulumi and the infra program
+      - name: Install the infra program (Pulumi.yaml uses the uv toolchain)
+        uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+        working-directory: infra
+
+      - name: Preview with Pulumi
         uses: pulumi/actions@v6
         with:
           command: preview
           stack-name: ${{ vars.PULUMI_STACK }}
           work-dir: infra
           config-map: '{"undersigned:oversightImage": {"value": "${{ env.IMAGE }}@${{ env.DIGEST }}", "secret": false}}'
-      - uses: astral-sh/setup-uv@v5
-      - run: uv sync --frozen
-        working-directory: infra
 
       - name: Roll out with Pulumi
         uses: pulumi/actions@v6
