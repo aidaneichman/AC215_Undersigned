@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who is loudest?</title>
+<style>
+  :root {
+    --bg: #ffffff; --surface: #f6f7f9; --line: rgba(15, 23, 42, 0.10);
+    --ink: #0f1726; --ink2: #3b4658; --ink3: #5f6b7e; --ink4: #98a2b3;
+    --em: #0b7f58; --em-soft: rgba(15, 158, 110, 0.12); --copy: #c48a0c; --copy-soft: rgba(196, 138, 12, 0.18);
+    --ease: cubic-bezier(0.16, 1, 0.3, 1); --row: 46px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 14px; }
+  h2 { margin: 0 0 2px; font-size: 17px; color: #0b7f58; }
+  .lede { margin: 0 0 12px; color: var(--ink2); }
+  .switch { display: inline-flex; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 3px; margin-bottom: 12px; }
+  .switch button { border: 0; background: transparent; padding: 7px 14px; border-radius: 999px; font: inherit; color: var(--ink2); cursor: pointer; }
+  .switch button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .switch button:focus-visible { outline: 2px solid var(--em); outline-offset: 2px; }
+  .board { position: relative; height: calc(var(--row) * 10); }
+  .row { position: absolute; left: 0; right: 0; height: calc(var(--row) - 6px); display: grid;
+         grid-template-columns: 38px minmax(0, 1fr) 46px; gap: 10px; align-items: center;
+         transition: transform 700ms var(--ease), opacity 500ms var(--ease); }
+  .rank { color: var(--ink4); font-variant-numeric: tabular-nums; text-align: right; }
+  .body { min-width: 0; }
+  .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .label small { color: var(--ink3); margin-left: 6px; }
+  .bar { position: relative; height: 8px; margin-top: 4px; background: var(--surface); border-radius: 4px; overflow: hidden; }
+  .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; transition: width 700ms var(--ease), background 300ms; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .epa { display: none; margin-top: 2px; font-size: 13px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .epa b { font-weight: 600; }
+  .board.said .epa { display: block; } .board.said .bar { display: none; }
+  .foot { margin: 10px 0 0; color: var(--ink3); font-size: 12px; }
+  .key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+  @media (max-width: 520px) {
+    :root { --row: 68px; }
+    .label { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
+    .label small { display: none; }
+    .epa { white-space: normal; }
+    .row { grid-template-columns: 30px minmax(0, 1fr) 34px; gap: 8px; }
+    .switch { display: flex; flex-direction: column; } .switch button { text-align: left; min-height: 40px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .row, .bar i { transition: none; } }
+  .switch button { display: inline-flex; align-items: center; gap: 6px; }
+  .switch svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .bar { position: relative; }
+  .bar .ghost { position: absolute; inset: 0 auto 0 0; border-radius: 4px; transition: width 700ms var(--ease);
+    background: repeating-linear-gradient(135deg, rgba(196,138,12,.35) 0 4px, rgba(196,138,12,.12) 4px 8px); }
+  .bar i { z-index: 1; }
+  .rank em { display: block; font-style: normal; font-size: 10px; line-height: 1; margin-top: 1px; }
+  .rank em.up { color: var(--em); } .rank em.down { color: #c0343c; }
+  .chip { display: inline-block; color: #fff; background: var(--c); border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 600; margin-right: 4px; }
+  .ghostkey { background: repeating-linear-gradient(135deg, rgba(196,138,12,.45) 0 3px, rgba(196,138,12,.15) 3px 6px); margin-left: 10px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h2>Who is loudest?</h2>
+  <p class="lede">The ten points raised most often in comments on the lead pipe rule.</p>
+  <div class="switch" role="group" aria-label="How to count">
+    <button type="button" data-mode="copies" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="12" height="15" rx="2"/><path d="M5 6v14h11"/></svg>Every letter</button>
+    <button type="button" data-mode="independent" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Each campaign once</button>
+    <button type="button" data-mode="epa" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 10h14M12 3l8 5H4z"/><path d="M6 10v8M10 10v8M14 10v8M18 10v8"/></svg>EPA's answer</button>
+  </div>
+  <div class="board" id="board" aria-live="polite"></div>
+  <p class="foot" id="foot"></p>
+</div>
+<script>
+const DATA = {"rows": [{"id": "I004353", "label": "Have lead pipes removed as soon as safely possible.", "section": "§ 141.84", "section_title": "Service line inventory and replacement requirements", "copies": 442, "independent": 138, "campaigns": 15, "epa": null}, {"id": "I000049", "label": "Remove lead from drinking water to protect human health.", "section": "§ 141.154", "section_title": "Required additional health information", "copies": 384, "independent": 77, "campaigns": 8, "epa": null}, {"id": "I000963", "label": "Adopt a strong lead and copper rule to stop lead contamination of drinking water.", "section": "§ 141.202", "section_title": "Tier 1 Public Notice--Form, manner, and frequency of …", "copies": 384, "independent": 72, "campaigns": 11, "epa": null}, {"id": "I012017", "label": "Thank you for proposing stronger regulations to protect people from lead in drinking water.", "section": "§ 141.85", "section_title": "Public education and supplemental monitoring and …", "copies": 345, "independent": 55, "campaigns": 8, "epa": null}, {"id": "I012015", "label": "Keep lead and other dangerous substances out of drinking water.", "section": "§ 141.85", "section_title": "Public education and supplemental monitoring and …", "copies": 330, "independent": 55, "campaigns": 4, "epa": null}, {"id": "I004223", "label": "In California, we would derive $5,557,500,000 in public health cost savings from full lead service line replacement and $239,400,000 for Hawaii.", "section": "§ 141.84", "section_title": "Service line inventory and replacement requirements", "copies": 317, "independent": 23, "campaigns": 7, "epa": null}, {"id": "I001377", "label": "Lower the lead action level as proposed.", "section": "§ 141.80", "section_title": "General requirements and action level", "copies": 309, "independent": 78, "campaigns": 9, "epa": {"label": "Keep the proposed lead action level of 0.010 mg/L.", "verdict": "adopted", "page": 1090}}, {"id": "I004197", "label": "Ensure that water utilities complete lead service line removal within ten years.", "section": "§ 141.84", "section_title": "Service line inventory and replacement requirements", "copies": 286, "independent": 115, "campaigns": 18, "epa": null}, {"id": "I004293", "label": "Ensure that lead pipes are not replaced with PVC or chlorinated PVC pipes.", "section": "§ 141.84", "section_title": "Service line inventory and replacement requirements", "copies": 284, "independent": 108, "campaigns": 5, "epa": {"label": "Require copper piping instead of plastic when replacing lead service lines.", "verdict": "declined", "page": 1439}}, {"id": "I001025", "label": "Lead is especially dangerous for children. We need safe water.", "section": "§ 141.202", "section_title": "Tier 1 Public Notice--Form, manner, and frequency of …", "copies": 282, "independent": 13, "campaigns": 3, "epa": null}, {"id": "I004189", "label": "Require water utilities to cover the full cost of lead service line replacement.", "section": "§ 141.84", "section_title": "Service line inventory and replacement requirements", "copies": 196, "independent": 88, "campaigns": 13, "epa": {"label": "Require water systems to pay for full service line replacement, or prohibit cost sharing with customers", "verdict": "declined", "page": 1786}}, {"id": "I001363", "label": "Lower the lead action level to 5 ppb.", "section": "§ 141.80", "section_title": "General requirements and action level", "copies": 250, "independent": 63, "campaigns": 10, "epa": {"label": "Lower the lead action level to 0.005 mg/L or below.", "verdict": "declined", "page": 1096}}, {"id": "I004225", "label": "Mandate the removal of lead service lines.", "section": "§ 141.84", "section_title": "Service line inventory and replacement requirements", "copies": 277, "independent": 62, "campaigns": 8, "epa": null}, {"id": "I004236", "label": "Ensure that individual households do not pay for lead service line replacement.", "section": "§ 141.84", "section_title": "Service line inventory and replacement requirements", "copies": 214, "independent": 61, "campaigns": 9, "epa": {"label": "Prohibit charging customers for replacing their portion of the lead service line.", "verdict": "declined", "page": 3413}}], "letters": 1553};
+const board = document.getElementById("board");
+const foot = document.getElementById("foot");
+
+const VERDICT = { adopted: ["Adopted", "#0b7f58", "✓"], partly_adopted: ["Partly adopted", "#8a5f00", "½"],
+  already_required: ["Already in the rule", "#6b4fc0", "="], clarified: ["Explained, no change", "#5f6b7e", "="], declined: ["Declined", "#c0343c", "✕"] };
+const MAX = Math.max(...DATA.rows.map((r) => r.copies));  // one scale for both counts, so the drop is visible
+const RANK0 = new Map([...DATA.rows].sort((a, b) => b.copies - a.copies).map((r, i) => [r.id, i]));
+const rows = DATA.rows.map((r) => {
+  const el = document.createElement("div");
+  el.className = "row";
+  el.innerHTML = `<span class="rank"></span>
+    <div class="body"><div class="label" title=""></div><div class="bar"><b class="ghost"></b><i></i></div><div class="epa"></div></div>
+    <span class="num"></span>`;
+  el.querySelector(".label").textContent = r.label;
+  const sec = document.createElement("small");
+  sec.textContent = r.section;
+  sec.title = r.section_title;
+  el.querySelector(".label").appendChild(sec);
+  el.querySelector(".label").title = `${r.label} (${r.section}, ${r.section_title})`;
+  const said = el.querySelector(".epa");
+  if (r.epa) {
+    const [word, color, mark] = VERDICT[r.epa.verdict];
+    const b = document.createElement("b"); b.className = "chip"; b.textContent = `${mark} ${word}`; b.style.setProperty("--c", color);
+    said.append(b, ` p. ${r.epa.page.toLocaleString()}`);
+    said.title = `${word}: ${r.epa.label}`;
+  } else said.textContent = "No single matching request";
+  board.appendChild(el);
+  return { ...r, el };
+});
+
+function show(mode) {
+  const key = mode === "copies" ? "copies" : "independent";
+  board.classList.toggle("said", mode === "epa");
+  const order = [...rows].sort((a, b) => b[key] - a[key]);
+
+  order.forEach((r, i) => {
+    const visible = i < 10;
+    r.el.style.transform = `translateY(calc(var(--row) * ${visible ? i : 10}))`;
+    r.el.style.opacity = visible ? 1 : 0;
+    r.el.setAttribute("aria-hidden", visible ? "false" : "true");
+    const moved = RANK0.get(r.id) - i;
+    r.el.querySelector(".rank").innerHTML = !visible ? "" : key === "copies" || moved === 0 ? String(i + 1)
+      : `${i + 1}<em class="${moved > 0 ? "up" : "down"}">${moved > 0 ? "▲" : "▼"}${Math.abs(moved) > 9 ? "" : Math.abs(moved)}</em>`;
+    r.el.querySelector(".num").textContent = r[key].toLocaleString();
+    const bar = r.el.querySelector(".bar i");
+    bar.style.width = `${(100 * r[key]) / MAX}%`;
+    r.el.querySelector(".bar .ghost").style.width = key === "copies" ? "0%" : `${(100 * r.copies) / MAX}%`;
+    bar.style.background = key === "copies" ? "var(--copy)" : "var(--em)";
+  });
+  foot.innerHTML = mode === "epa"
+    ? "EPA's verdict on the matching request, with the page of its response. The matches were made by a model."
+    : key === "copies"
+    ? `<span class="key" style="background:var(--copy)"></span>Letters raising the point, copies included. Out of ${DATA.letters.toLocaleString()} letters on the Lead and Copper Rule Improvements (2024).`
+    : `<span class="key" style="background:var(--em)"></span>Distinct letters, each campaign counted once <span class="key ghostkey"></span>copies of form letters`;
+  document.querySelectorAll(".switch button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+}
+
+document.querySelectorAll(".switch button").forEach((b) => b.addEventListener("click", () => show(b.dataset.mode)));
+show(location.hash === "#independent" ? "independent" : "copies");
+</script>
+<script>
+// Tell the page how tall this widget is, so its frame fits it exactly (index.qmd listens).
+(function () {
+  const send = () => parent.postMessage({ undersignedWidget: location.pathname.split("/").pop(), height: Math.ceil(document.querySelector(".card").getBoundingClientRect().bottom) + 2 }, "*");
+  addEventListener("load", send); addEventListener("resize", send); addEventListener("click", () => setTimeout(send, 50)); addEventListener("keydown", () => setTimeout(send, 50));
+  new ResizeObserver(send).observe(document.querySelector(".card"));
+})();
+</script>
+</body>
+</html>

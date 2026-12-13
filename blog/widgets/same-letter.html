@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Is this the same letter?</title>
+<style>
+  :root {
+    --bg: #ffffff; --surface: #f6f7f9; --line: rgba(15, 23, 42, 0.10);
+    --ink: #0f1726; --ink2: #3b4658; --ink3: #5f6b7e; --ink4: #98a2b3;
+    --em: #0f9e6e; --em-soft: rgba(15, 158, 110, 0.14); --hl: rgba(196, 138, 12, 0.28); --no: #dc4646;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 14px; }
+  h2 { margin: 0 0 2px; font-size: 17px; }
+  .lede { margin: 0 0 12px; color: var(--ink2); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .chips button { border: 1px solid var(--line); background: var(--surface); padding: 6px 12px; border-radius: 999px; font: inherit; color: var(--ink2); cursor: pointer; }
+  .chips button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--em); outline-offset: 2px; }
+  .letters { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .letters { grid-template-columns: 1fr; } }
+  .letter { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; height: 230px; overflow-y: auto; font-size: 13px; color: var(--ink2); }
+  .letter h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink3); }
+  mark { background: var(--hl); color: var(--ink); border-radius: 2px; }
+  .note { margin: 8px 0 0; color: var(--ink3); font-size: 12px; min-height: 1.4em; }
+  .result { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; margin-top: 12px; }
+  .meter { position: relative; height: 12px; background: var(--surface); border-radius: 6px; }
+  .meter i { position: absolute; inset: 0 auto 0 0; background: var(--ink2); border-radius: 6px; transition: width 600ms var(--ease); }
+  .meter b { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); transition: left 200ms; }
+  .verdict { font-weight: 700; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+  .verdict.yes { background: var(--em-soft); color: var(--em); }
+  .verdict.no { background: rgba(220, 70, 70, 0.10); color: var(--no); }
+  .numbers { color: var(--ink2); font-size: 13px; }
+  .slider { display: flex; align-items: center; gap: 10px; color: var(--ink3); font-size: 12px; margin-top: 6px; }
+  .slider input { flex: 1; accent-color: var(--ink); }
+  @media (prefers-reduced-motion: reduce) { .meter i { transition: none; } }
+</style>
+</head>
+<body>
+<div class="card">
+  <h2>Is this the same letter?</h2>
+  <p class="lede">Undersigned groups copies of a form letter into one campaign by counting the five-word phrases two letters share. Pick a letter to compare with the first one.</p>
+  <div class="chips" role="group" aria-label="Letter to compare" id="chips"></div>
+  <div class="letters">
+    <div class="letter" tabindex="0" aria-label="First letter"><h3>Form letter, one copy</h3><div id="a"></div></div>
+    <div class="letter" tabindex="0" aria-label="Letter to compare"><h3 id="b-title"></h3><div id="b"></div></div>
+  </div>
+  <p class="note" id="note"></p>
+  <div class="result">
+    <div>
+      <div class="numbers" id="numbers"></div>
+      <div class="meter" aria-hidden="true"><i id="fill"></i><b id="mark"></b></div>
+      <label class="slider">Group as one campaign at
+        <input type="range" id="threshold" min="10" max="90" step="5" value="50" aria-describedby="numbers">
+        <span id="threshold-value">50%</span></label>
+    </div>
+    <span class="verdict" id="verdict" aria-live="polite"></span>
+  </div>
+</div>
+<script>
+const DATA = /*DATA*/;
+const SIZE = 5;
+
+// Words as written, and the form the grouper compares: lower case, letters and digits only.
+function words(text) {
+  return text.split(/\s+/).filter(Boolean).map((w) => ({ raw: w, norm: w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "") }));
+}
+function phrases(ws) {
+  const norm = ws.map((w) => w.norm).filter(Boolean);
+  const set = new Set();
+  for (let i = 0; i + SIZE <= norm.length; i++) set.add(norm.slice(i, i + SIZE).join(" "));
+  return set;
+}
+// Each word is highlighted when it belongs to a five-word phrase the other letter also has.
+function render(ws, shared) {
+  const idx = [];
+  ws.forEach((w, i) => { if (w.norm) idx.push(i); });
+  const marked = new Set();
+  for (let k = 0; k + SIZE <= idx.length; k++) {
+    const phrase = idx.slice(k, k + SIZE).map((i) => ws[i].norm).join(" ");
+    if (shared.has(phrase)) for (let j = k; j < k + SIZE; j++) marked.add(idx[j]);
+  }
+  const frag = document.createDocumentFragment();
+  ws.forEach((w, i) => {
+    const node = marked.has(i) ? document.createElement("mark") : document.createElement("span");
+    // The space after a word stays inside the highlight when the next word is highlighted too.
+    node.textContent = marked.has(i) && marked.has(i + 1) ? w.raw + " " : w.raw;
+    frag.appendChild(node);
+    if (!(marked.has(i) && marked.has(i + 1))) frag.appendChild(document.createTextNode(" "));
+  });
+  return frag;
+}
+
+const A = words(DATA.a);
+const PA = phrases(A);
+let current = DATA.choices.find((c) => "#" + c.key === location.hash) || DATA.choices[0];
+const chips = document.getElementById("chips");
+DATA.choices.forEach((c) => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = c.label;
+  b.addEventListener("click", () => { current = c; update(); });
+  c.button = b;
+  chips.appendChild(b);
+});
+const slider = document.getElementById("threshold");
+slider.addEventListener("input", update);
+
+function update() {
+  const B = words(current.text);
+  const PB = phrases(B);
+  const shared = new Set([...PA].filter((p) => PB.has(p)));
+  const score = shared.size / Math.min(PA.size, PB.size);
+  const threshold = Number(slider.value) / 100;
+  document.getElementById("a").replaceChildren(render(A, shared));
+  document.getElementById("b").replaceChildren(render(B, shared));
+  document.getElementById("b-title").textContent = current.label;
+  document.getElementById("note").textContent = current.note;
+  document.getElementById("numbers").textContent =
+    `${Math.round(score * 100)}% of the shorter letter's five-word phrases appear in the other (${shared.size} shared phrases).`;
+  document.getElementById("fill").style.width = `${score * 100}%`;
+  document.getElementById("mark").style.left = `calc(${threshold * 100}% - 1px)`;
+  document.getElementById("threshold-value").textContent = `${slider.value}%`;
+  const same = score >= threshold;
+  const v = document.getElementById("verdict");
+  v.textContent = same ? "Same campaign" : "Counted separately";
+  v.className = `verdict ${same ? "yes" : "no"}`;
+  DATA.choices.forEach((c) => c.button.setAttribute("aria-pressed", String(c === current)));
+}
+update();
+</script>
+</body>
+</html>

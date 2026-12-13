@@ -1,0 +1,15 @@
+/* The MS3 deck's "near" slide on a white page, for the blog: light colours, and only the drawing,
+   the map and the pipe labels (no kicker, headline, building name, note or source line). */
+:root{--bg:#ffffff;--panel:#f3f5f9;--panel-2:#eef1f6;--line:rgba(15,23,42,.16);--line-soft:rgba(15,23,42,.08);
+--glow-a:transparent;--glow-b:transparent;--ink-hi:#0f1726;--ink:#1f2937;--ink-2:#475569;--ink-3:#64748b;
+--asked:#94a3b8;--waiting:#94a3b8;--unlit:#d5dbe5;--ours:#0e8fa8;--accent:#2f6fdb}
+html,body,#stage,.stage{background:#fff !important}
+section.slide::before{display:none !important}
+[data-id="near"] .nr-white{fill:#f8fafc}
+[data-id="near"] .nr-glass{fill:#e6ebf2}
+[data-id="near"] .nr-scr{fill:rgba(71,85,105,.10)}
+[data-id="near"] .nr-band{fill:#d5dbe5}
+[data-id="near"] .nr-win{fill:#e6ebf2}
+[data-id="near"] .nr-hkdot{filter:none}
+[data-id="near"] .kicker,[data-id="near"] .nr-name,[data-id="near"] .nr-h,[data-id="near"] .nr-coop,[data-id="near"] .nr-src{display:none !important}
+#pg,#notes,.pg,.progress{display:none !important}

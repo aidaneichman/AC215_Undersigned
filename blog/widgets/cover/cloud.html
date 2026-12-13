@@ -1,0 +1,160 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Undersigned</title><link rel="stylesheet" href="fonts.css"><style>html,body{margin:0;width:2400px;height:1350px;overflow:hidden}#stage{position:relative;width:2400px;height:1350px;overflow:hidden}svg{position:absolute;left:0;top:0}</style><script src="lib.js"></script></head><body><div id="stage"><canvas id="c"></canvas><svg id="S" width="2400" height="1350" viewBox="0 0 2400 1350"><defs><clipPath id="lens"><circle id="lc"/></clipPath></defs><g id="cloud"></g><g id="glass"></g></svg></div><script>
+// Design 4 (page pulled from the stack) with:
+//  - the cloud of people replaced by design 2's verdict documents, shuffled across the cloud in the real split
+//  - several red highlighted lines on the page; straight lines branch from them to the marks, coloured by verdict
+//  - a navy ground
+//  - a magnifying glass showing that each mark is a person with a comment
+// Design 11 laid out as a 4:1 banner: text, stack, then a wide cloud
+const LINES=[['Millions of comments.',0],['How many',1],['changed the law?',1]];
+const NAVY=C.navy, PAPER='#FFFBF1', GREEN='#2E9461', OCHRE='#E3A92B', SLATE='#8C97B0', RED='#E2492D', INK='#141B2E';
+const DARKER={[GREEN]:'#1F7A4C',[OCHRE]:'#C68D12',[SLATE]:'#727E99',[RED]:'#C4361C'};
+// real split of 2,720 asks: adopted 468, partly 178, no change 775, declined 1,299
+const SPLIT=[['adopted',468,GREEN],['partly',178,OCHRE],['nochange',775,SLATE],['declined',1299,RED]];
+const NS='http://www.w3.org/2000/svg';
+function E(par,tag,at){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);(typeof par=='string'?document.getElementById(par):par).appendChild(e);return e}
+
+document.fonts.load("800 70px Inter").then(()=>{seed(7);const g=hi('c');
+
+// ---- the stack and the pulled page (same drawing as design 4, on navy)
+const T={bg:NAVY,s1:'#E2DAC8',s2:'#CEC5B0',s3:'#B9AF99',s4:'#A59B85',sh:'#141C30'};
+g.fillStyle=T.bg;g.fillRect(0,0,2400,1350);
+// the stack keeps design 11's coordinates and is drawn smaller: K is the scale, (KX, KY) the shift
+const K=.85,KX=150,KY=395;g.save();g.translate(KX,KY);g.scale(K,K);const out=p=>[KX+p[0]*K,KY+p[1]*K];
+const ex=[.95,.20], ey=[-.60,.30];
+const O=[172,812]; const W=350,D=250,H=730;
+const pt=(x,y,z)=>[O[0]+x*ex[0]+y*ey[0], O[1]+x*ex[1]+y*ey[1]-z];
+const poly=(pts,fill)=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.fillStyle=fill;g.fill()};
+function bars(o,w,rows,skip=[]){g.save();g.transform(ex[0],ex[1],ey[0],ey[1],o[0],o[1]);
+ g.fillStyle=C.gray;for(let r=0;r<rows;r++){if(skip.includes(r))continue;let y=30+r*27;let x=28;while(x<w-40){let ww=R(34,90);if(x+ww>w-26)ww=w-26-x;g.fillRect(x,y,ww,12);x+=ww+11}}
+ g.restore()}
+function block(z0,z1,top){
+ const t=3.4;let z=z0;while(z<z1-.1){const zz=Math.min(z+t,z1);const big=rnd()<.07;const j=big?R(-9,12):R(-2.5,2.5),k=big?R(-9,12):R(-2.5,2.5);
+  const lite=rnd()<.5;
+  poly([pt(0,D+k,z),pt(W+j,D+k,z),pt(W+j,D+k,zz),pt(0,D+k,zz)],lite?T.s1:T.s2);
+  poly([pt(W+j,D+k,z),pt(W+j,0,z),pt(W+j,0,zz),pt(W+j,D+k,zz)],lite?T.s3:T.s4);
+  poly([pt(0,0,zz),pt(W+j,0,zz),pt(W+j,D+k,zz),pt(0,D+k,zz)],rnd()<.3?'#4A4638':'#8F8672');
+  z=zz}
+ poly([pt(0,0,z1),pt(W,0,z1),pt(W,D,z1),pt(0,D,z1)],C.paper);
+ if(top){g.save();g.transform(ex[0],ex[1],ey[0],ey[1],pt(0,0,z1)[0],pt(0,0,z1)[1]);g.fillStyle=NAVY;g.fillRect(28,28,W-56,26);g.restore();bars(pt(0,40,z1),W,7)}
+}
+const zp=H*(1-1786/3529);
+poly([pt(-6,D+16,0),pt(W+26,D+16,0),pt(W+26,-6,0),pt(-6,-6,0)],T.sh);
+block(0,zp,false);
+const S=262,zq=zp+3;
+// ---- the cloud: hex lattice cells inside a rough outline of the contiguous United States (lon, lat).
+// The map runs off the right edge, so the East Coast is cut; it sits below the headline.
+const US=[[-124.7,48.4],[-123.9,46.2],[-124.2,42],[-122.4,37.8],[-120.6,34.6],[-117.1,32.5],[-114.7,32.7],[-111,31.3],
+ [-108.2,31.3],[-106.5,31.8],[-104.5,29.6],[-103,29],[-101.4,29.8],[-99.5,27.5],[-97.4,25.9],[-97.3,27.8],[-95,29.3],
+ [-93.8,29.7],[-91,29.2],[-89.5,30.2],[-88,30.4],[-85,29.7],[-83.6,29.9],[-82.6,27.9],[-81.4,25.2],[-80.1,25.8],
+ [-80.6,28.4],[-81.4,30.7],[-79.9,32.9],[-77.9,34.2],[-75.5,35.3],[-76.3,37],[-75,38.9],[-74,40.6],[-71.9,41.3],
+ [-70,41.7],[-70.6,43],[-67,44.8],[-67.8,47.1],[-69.2,47.4],[-71.5,45],[-75,45],[-76.8,43.6],[-79,43.3],[-79.2,42.4],
+ [-82.5,41.7],[-82.4,43],[-82.5,45.3],[-84.6,46.5],[-88,48],[-89.6,48],[-95.2,49],[-123,49]];
+const MAPX=950,MAPY=487,PX=34,COSL=.777;            // west edge and top of the map, pixels per degree, cos(39 deg)
+const proj=([lon,lat])=>[MAPX+(lon+124.7)*PX*COSL, MAPY+(49-lat)*PX];
+const poly2=US.map(proj);
+const inside=(x,y)=>{let c=false;for(let i=0,j=poly2.length-1;i<poly2.length;j=i++){const[xi,yi]=poly2[i],[xj,yj]=poly2[j];
+ if((yi>y)!=(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c};
+const s=37;const cells=[];
+for(let r=0;r*s*.866<900;r++)for(let q=0;q*s<1500;q++){const x=MAPX+(q+(r&1)*.5)*s,y=MAPY+r*s*.866;
+ if(inside(x,y)&&!(x<1470&&y<440))cells.push({x,y})}
+const N=cells.length;
+const total=SPLIT.reduce((t,v)=>t+v[1],0);
+let bag=[];
+SPLIT.forEach((v,i)=>{let n=Math.round(N*v[1]/total);if(i==SPLIT.length-1)n=N-bag.length;for(let k=0;k<n;k++)bag.push(v[0])});
+seed(11);for(let i=bag.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));const t=bag[i];bag[i]=bag[j];bag[j]=t}
+cells.forEach((c,i)=>c.v=bag[i]);
+const colOf={};SPLIT.forEach(v=>colOf[v[0]]=v[2]);
+
+// ---- the pulled page, with a few lines highlighted in red (like design 4's one red line)
+poly([pt(S,0,zq-9),pt(S+W,0,zq-9),pt(S+W,D,zq-9),pt(S,D,zq-9)],T.sh);
+poly([pt(S,0,zq),pt(S+W,0,zq),pt(S+W,D,zq),pt(S,D,zq)],C.paper);
+// short highlights on a few rows, like someone marked passages: row, start x and width in page coordinates
+const HIGHLIGHT=[{r:0,x:170,w:72},{r:2,x:120,w:96},{r:3,x:196,w:76},{r:5,x:150,w:84},{r:7,x:186,w:80}];
+function marked(){g.save();g.transform(ex[0],ex[1],ey[0],ey[1],pt(S,0,zq)[0],pt(S,0,zq)[1]);
+ g.fillStyle=RED;for(const h of HIGHLIGHT)g.fillRect(h.x,30+h.r*27-5,h.w,22);g.restore()}
+marked();
+seed(21);bars(pt(S,0,zq),W,8);
+
+// ---- lines: from the end of a highlight straight to each mark, in that mark's verdict colour.
+// Each mark is tied to one highlight at random.
+const ends=HIGHLIGHT.map(h=>out(pt(S+h.x+h.w,30+h.r*27+6,zq)));
+g.restore();
+seed(5);
+g.globalAlpha=.75;g.lineWidth=1.5;
+for(const c of cells){const a=ends[Math.floor(rnd()*ends.length)];
+ g.strokeStyle=colOf[c.v];g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(c.x,c.y);g.stroke()}
+g.globalAlpha=1;
+g.save();g.translate(KX,KY);g.scale(K,K);
+// highlights and text again, on top of where the lines leave the page
+marked();seed(21);bars(pt(S,0,zq),W,8);
+block(zp+7,H,true);
+g.restore();
+// headline: two lines at the top left of the band; the question has a soft glow
+g.font='800 100px Inter';g.textAlign='left';
+[['Millions of comments.',0],['How many changed the law?',1]].forEach(([t,e],k)=>{const y=293+k*112;
+ if(e){g.save();g.fillStyle='#F45534';g.shadowColor='rgba(255,90,54,.6)';g.shadowBlur=22;g.fillText(t,96,y);g.restore()}
+ else{g.fillStyle=PAPER;g.fillText(t,96,y)}});
+// ---- verdict marks: design 2's documents. A page in the verdict's colour with a folded corner, a few lines of
+// text in a darker shade, and the verdict sign in white (x declined, = no change, check adopted, half check partly)
+const DOCDARK={[GREEN]:'#1F7549',[OCHRE]:'#BE8612',[SLATE]:'#6F7A95',[RED]:'#B93419'};
+const dw=24,dh=30,fold=dw*.26;
+function doc(par,v,x,y,col){
+ const dk=DOCDARK[col];
+ const gd=E(par,'g',{transform:`translate(${(x-dw/2).toFixed(1)},${(y-dh/2).toFixed(1)}) rotate(${((rnd()-.5)*3.4).toFixed(1)} ${dw/2} ${dh/2})`});
+ const outline=`M0,0 H${dw-fold} L${dw},${fold} V${dh} H0 Z`;
+ E(gd,'path',{d:outline,fill:'#060A16',opacity:.55,transform:'translate(1.5,2)'});
+ E(gd,'path',{d:outline,fill:col});
+ E(gd,'path',{d:`M${dw-fold},0 L${dw},${fold} H${dw-fold} Z`,fill:dk});
+ E(gd,'rect',{x:3,y:3,width:dw-fold-5,height:1.6,fill:dk});
+ E(gd,'rect',{x:3,y:dh-5,width:dw-6,height:1.6,fill:dk});
+ const mx=dw/2,my=dh/2+1,k=dw*.52,sw=3.6;
+ let d;
+ if(v=='declined')d=`M${mx-k*.4},${my-k*.4} L${mx+k*.4},${my+k*.4} M${mx+k*.4},${my-k*.4} L${mx-k*.4},${my+k*.4}`;
+ else if(v=='nochange')d=`M${mx-k*.4},${my-k*.2} h${k*.8} M${mx-k*.4},${my+k*.2} h${k*.8}`;
+ else if(v=='adopted')d=`M${mx-k*.46},${my+k*.02} L${mx-k*.14},${my+k*.32} L${mx+k*.46},${my-k*.36}`;
+ else d=`M${mx-k*.46},${my+k*.02} L${mx-k*.14},${my+k*.32} L${mx+k*.14},${my}`;
+ E(gd,'path',{d,stroke:PAPER,'stroke-width':sw,fill:'none'});
+}
+seed(31);
+for(const c of cells)doc('cloud',c.v,c.x,c.y,colOf[c.v]);
+
+// ---- magnifying glass: under the lens, a mark is a person with something to say
+const [lx,ly]=proj([-95.6,47.4]),lr=185,ang=-62;  // the lens sits on the Canadian border, over North Dakota and Minnesota
+const glass=document.getElementById('glass');
+document.getElementById('lc').setAttribute('cx',lx);document.getElementById('lc').setAttribute('cy',ly);document.getElementById('lc').setAttribute('r',lr);
+const hx=lx+Math.cos(ang*Math.PI/180)*(lr+14),hy=ly+Math.sin(ang*Math.PI/180)*(lr+14);
+const hd=`M0,-15 H34 V-22 H62 V-27 L520,-38 V38 L62,27 V22 H34 V15 H0 Z`;
+E(glass,'circle',{cx:lx+10,cy:ly+16,r:lr+22,fill:'#060A16',opacity:.5});
+E(glass,'path',{d:hd,fill:'#060A16',opacity:.5,transform:`translate(${hx+10},${hy+16}) rotate(${ang})`});
+const Lg=E(glass,'g',{'clip-path':'url(#lens)'});
+E(Lg,'rect',{x:lx-lr,y:ly-lr,width:2*lr,height:2*lr,fill:PAPER});
+// the person and bubble were drawn for a 124px lens; scale them with the lens
+const In=E(Lg,'g',{transform:`translate(${lx},${ly}) scale(${lr/124*.9}) translate(${-lx},${-ly})`});
+// person (head and shoulders), lower left
+// under the lens: three commenters at different depths, each with a speech bubble centred over
+// their own head, its tail pointing straight down at them
+function person(x,y,k,fill){
+ E(In,'circle',{cx:x,cy:y-58*k,r:34*k,fill});
+ E(In,'path',{d:`M${x-70*k},${y+90*k} Q${x-70*k},${y-14*k} ${x},${y-14*k} Q${x+70*k},${y-14*k} ${x+70*k},${y+90*k} Z`,fill})}
+function bubble(cx,headTop,w,h,col){
+ const r=Math.round(h*.22),t=Math.round(h*.28),bx=cx-w/2,by=headTop-10-t-h;
+ E(In,'path',{d:`M${bx+r},${by} h${w-2*r} a${r} ${r} 0 0 1 ${r} ${r} v${h-2*r} a${r} ${r} 0 0 1 ${-r} ${r} h${-(w/2-r-t*.7)} l${-t*.7},${t} l${-t*.7},${-t} h${-(w/2-r-t*.7)} a${r} ${r} 0 0 1 ${-r} ${-r} v${-(h-2*r)} a${r} ${r} 0 0 1 ${r} ${-r} z`,fill:col});
+ const lh=Math.round(h*.16),gap=Math.round(h*.28);
+ for(let j=0;j<2;j++)E(In,'rect',{x:bx+w*.17,y:by+h*.27+j*gap,width:(j==1?.55:1)*w*.66,height:lh,rx:lh/2,fill:PAPER})}
+// [x offset, feet y offset, size, body colour, bubble width, bubble colour]
+[[-86,64,.62,'#3A4766',74,'#2E9461'],[88,98,.7,'#2B3757',82,'#E3A92B'],[-2,158,.95,NAVY,104,RED]].forEach(([dx,dy,k,body,w,col])=>{
+ person(lx+dx,ly+dy,k,body);
+ bubble(lx+dx,ly+dy-92*k,w,Math.round(w*.64),col)});
+const Hg=E(glass,'g',{transform:`translate(${hx},${hy}) rotate(${ang})`});
+E(Hg,'path',{d:hd,fill:PAPER});
+E(Hg,'path',{d:'M0,-15 H34 V15 H0 Z',fill:'#CFC8B6'});
+E(Hg,'path',{d:'M62,9 L520,15 V38 L62,27 Z',fill:'#CFC8B6',opacity:.6});
+E(Hg,'rect',{x:40,y:-22,width:4,height:44,fill:INK,opacity:.8});
+E(Hg,'rect',{x:52,y:-22,width:4,height:44,fill:INK,opacity:.8});
+E(glass,'circle',{cx:lx,cy:ly,r:lr+11,fill:'none',stroke:PAPER,'stroke-width':22});
+E(glass,'circle',{cx:lx,cy:ly,r:lr+2,fill:'none',stroke:'#CFC8B6','stroke-width':5});
+E(glass,'circle',{cx:lx,cy:ly,r:lr+22,fill:'none',stroke:INK,'stroke-width':2,opacity:.55});
+
+document.title="ok";
+grain(.05);});
+</script></body></html>

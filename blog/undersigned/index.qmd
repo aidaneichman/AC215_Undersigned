@@ -1,0 +1,277 @@
+---
+title: "Undersigned"
+subtitle: "Who was heard? Public comments on federal rules, traced from the letter to the final rule"
+description: "Federal agencies must answer the public's comments on new rules, but their answers run to thousands of pages. Undersigned turns the comments and the agency's response into one searchable record, for the groups who write comments, the analysts who study them and the staff who answer them."
+author:
+  - name: Aidan Eichman
+    github: aidaneichman
+  - name: Rishi Jain
+    github: jainrishi2001
+  - name: Aadil Jamari
+    github: aadiljam
+  - name: Livia Jonnatan
+    github: LiviaJonnatan
+  - name: Andrew Yuan
+    github: andrewtuna05
+categories: [LLM, Fine-tuning, RAG, Kubernetes]
+image: cover.jpg
+image-alt: "Illustration: a tall stack of comment letters feeds hundreds of small verdict cards, marked adopted, declined or unchanged, arranged in the shape of the United States, while a magnifying glass over the northern border shows three commenters, each with a speech bubble in a verdict color. The headline reads: Millions of comments. How many changed the law?"
+other-links:
+  - text: Code on GitHub
+    icon: github
+    href: https://github.com/aidaneichman/ac215_Undersigned
+  - text: Demo video
+    icon: play-btn
+    href: https://www.youtube.com/watch?v=TBD  # replace with the demo video before the course PR
+include-in-header:
+  - text: |
+      <style>
+        /* This page only: the cover above the title. */
+        #title-block-header { display: flex; flex-direction: column; }
+        /* The listing card uses cover.jpg; this page shows its own banner, hero.jpg, cropped to a band. */
+        #title-block-header .project-cover { display: none; }
+        #title-block-header::before { content: ""; order: -1; display: block; width: 100%; height: 340px; margin: 0 0 1.75rem;
+          border-radius: 0.75rem; background: url("hero.jpg") center center / cover no-repeat; }
+        /* Section titles in the cover's navy; subsection titles in Undersigned's green (its light-theme shade). */
+        #quarto-document-content h2 { color: #222d46; }
+        #quarto-document-content h4 { color: #0f9e6e; }
+        /* Bold run-in headings and table headings in the same green. */
+        #quarto-document-content p > strong:first-child, #quarto-document-content thead th { color: #0f9e6e; }
+      </style>
+resources:
+  - hero.jpg
+  - widget-guess.html
+  - widget-loudest.html
+  - widget-follow-letter.html
+  - widget-architecture.html
+  - iris.webp
+  - clip-*.mp4
+  - map/**
+---
+
+## A letter goes in. What comes out?
+
+There is no safe level of lead in drinking water, yet 9.2 million lead pipes still carry water into
+American homes
+([EPA](https://www.epa.gov/ground-water-and-drinking-water/basic-information-about-lead-drinking-water)).
+One runs under a front lawn on Hooker Street, 470 meters from Harvard's Science and Engineering
+Complex.
+
+```{=html}
+<figure class="clip"><video data-src="clip-sec.mp4" autoplay muted loop playsinline preload="none" aria-label="A line drawing of Harvard's Science and Engineering Complex draws itself, then shrinks beside a street map. A line 470 meters long runs to Hooker Street, where a cutaway of the house's water line shows the public side replaced and the private side, under the lawn, still lead." style="width:100%;border-radius:8px"></video>
+<figcaption class="figure-caption">One of 9.2 million: the Hooker Street service line, near Harvard's engineering building. The city replaced its half; the half under the lawn is still lead.</figcaption></figure>
+```
+
+Congress passes laws, and agencies like EPA write the detailed rules that carry them out. An agency
+publishes a draft and anyone can comment on it. The law obliges the agency to consider every relevant
+comment and answer the significant ones before the rule is final
+([5 U.S.C. 553(c)](https://www.law.cornell.edu/uscode/text/5/553);
+[ACUS](https://www.govinfo.gov/content/pkg/FR-2021-07-08/pdf/2021-14597.pdf)).
+
+```{=html}
+<figure class="steps">
+<style>
+.steps ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
+.steps li { position: relative; margin: 0; padding: 12px 13px; border: 1px solid rgba(15,23,42,.16); border-radius: 10px; font-size: 14px; line-height: 1.4; color: #3b4658; }
+.steps li b { display: block; font-size: 15.5px; color: #0f1726; margin-bottom: 3px; }
+.steps li small { display: block; margin-top: 8px; font-size: 12.5px; color: #5f6b7e; }
+.steps li.ours { border: 2px solid #0b7f58; padding: 11px 12px; background: #f1f8f5; }
+.steps li.ours b { color: #0b7f58; }
+.steps li + li::before { content: "\2192"; position: absolute; left: -20px; top: 50%; transform: translateY(-50%); color: #5f6b7e; font-size: 16px; }
+@media (max-width: 640px) { .steps ol { grid-template-columns: 1fr; } .steps li + li::before { content: "\2193"; left: 50%; top: -12px; transform: translate(-50%, -50%); } .steps li small { margin-top: 3px; } }
+</style>
+<ol>
+<li><b>Proposed rule</b>The agency publishes a draft.<small>Lead rule: Dec 2023</small></li>
+<li class="ours"><b>Public comments</b>Anyone can write in and ask for changes.<small>Lead rule: 60 days</small></li>
+<li class="ours"><b>Agency response</b>The agency answers the significant comments.<small>Lead rule: 3,529 pages</small></li>
+<li><b>Final rule</b>The agency publishes the binding version.<small>Lead rule: Oct 2024</small></li>
+</ol>
+<figcaption class="figure-caption" style="margin-top:8px">How a federal rule gets made. Undersigned works on the two green steps.</figcaption>
+</figure>
+```
+
+When EPA proposed replacing nearly all of these pipes, almost 200,000 comments poured in. An agency's
+answer can run to thousands of pages, and whether any single voice was heard is buried inside.
+Undersigned is built to find it.
+
+Each of these five requests has an answer somewhere in EPA's 3,529-page response. Can you guess what EPA
+decided?
+
+```{=html}
+<iframe src="widget-guess.html" title="Did EPA say yes? Guess EPA's decision on five real requests, then read its answer" loading="lazy" style="width:100%;height:290px;border:0"></iframe>
+```
+
+## The problem Undersigned solves
+
+**Agency staff** must consider every letter, and many are copies of a few form letters: on the lead
+rule, 469 of the 1,553 letters belong to 51 campaigns.
+
+**Advocacy and grassroots groups** spend weeks writing comments, then search thousands of pages of
+prose to learn what happened.
+
+**Analysts** who study whose comments change rules have coded them by hand
+([Yackee, 2006](https://academic.oup.com/jpart/article-abstract/16/1/103/938149)).
+
+Volume also distorts what counts as popular. A claim about California's health-cost savings appears
+in 317 letters, but most are copies of seven form letters, so only 23 distinct letters raise it.
+Switch the count below to see the ranking change, then see what EPA said.
+
+```{=html}
+<iframe src="widget-loudest.html" title="Who is loudest? The ten points made most often on the lead pipe rule, counted two ways" loading="lazy" style="width:100%;height:675px;border:0"></iframe>
+```
+
+To show who was heard, every letter has to be traced from its words to the agency's verdict. A
+Florida utility council was one of the 43 commenters who asked for more time to send lead test
+results. EPA had proposed three calendar days, the council suggested five, and the final rule says
+three business days. No single letter can take the credit, but the council can now see EPA's answer.
+
+```{=html}
+<iframe src="widget-follow-letter.html#4" title="Follow one letter: a utility council's comment split into passages, linked to rule sections and to EPA's verdicts" loading="lazy" style="width:100%;height:618px;border:0"></iframe>
+```
+
+## One platform, three uses
+
+Undersigned builds one record of each rule: every letter, each request in it, the section it concerns
+and the agency's verdict. The same record serves all three groups.
+
+::: {.panel-tabset}
+### Analyzing a final rule
+
+#### Find my comment
+
+Look up a comment by its author and read EPA's answer to each request it made.
+
+```{=html}
+<figure class="clip"><video data-src="clip-find-my-comment.mp4" autoplay muted loop playsinline controls preload="none" aria-label="Using Find my comment on the lead pipe rule to look up the American Water Works Association and read EPA's answer and verdict for each thing it asked for." style="width:100%;border-radius:8px"></video>
+<figcaption class="figure-caption">Find your comment and read EPA's answer to each request.</figcaption></figure>
+```
+
+#### The outcome map
+
+Each dot is one of the lead rule's 832 requests, colored by EPA's verdict and ringed if it changed the
+rule's text. Click any dot to read EPA's own words. On a phone, use the filters and the list.
+
+```{=html}
+<iframe src="map/index.html?n=org:0" title="Undersigned's outcome map of the Lead and Copper Rule Improvements, opened on the Natural Resources Defense Council and the requests it took a side on" loading="lazy" style="width:100%;height:1180px;border:1px solid #e3e7ee;border-radius:12px"></iframe>
+```
+
+#### <img src="iris.webp" alt="Iris, Undersigned's assistant, an animated water drop with one eye" width="64" height="64" style="vertical-align:middle;margin:-12px 4px -12px -6px"> Ask Iris
+
+Iris answers questions from the record, and every claim links to its source.
+
+```{=html}
+<figure class="clip"><video data-src="clip-iris.mp4" autoplay muted loop playsinline controls preload="none" aria-label="Iris answers a question about service line replacement; the requests she reads light up on the map, and each claim in her answer links to the request it cites." style="width:100%;border-radius:8px"></video>
+<figcaption class="figure-caption">Ask Iris, and watch her sources light up on the map. A real reply, sped up.</figcaption></figure>
+```
+
+### Commenting on an open rule
+
+#### See what is contested
+
+Search any federal rule and open it on the sections commenters argue most, with the campaigns behind
+them.
+
+#### Check a draft with Coach
+
+Coach sets each point of a draft against how EPA answered similar requests before. It suggests edits;
+it does not predict success.
+
+```{=html}
+<video data-src="clip-coach.mp4" autoplay muted loop controls playsinline preload="none" aria-label="Coach checks a draft comment on the PFAS rule against past requests on the map, then shows the draft rewritten with suggested edits." style="width:100%;border-radius:8px"></video>
+<p class="figure-caption" style="margin-top:4px">Coach checks a draft against how EPA answered similar requests. A real check, sped up.</p>
+```
+
+### For agency staff
+
+#### Sort the letters into issues
+
+Undersigned groups the 18,230 claims in the lead rule's letters into issues, and a campaign of 300
+copies counts once. The groupings are model output, not yet checked by agency staff.
+
+```{=html}
+<figure class="clip"><video data-src="clip-staff-issues.mp4" autoplay muted loop playsinline controls preload="none" aria-label="The lead pipe rule's comment analysis page ranks issues by distinct letters under a coverage meter, then switches to a table of commenter types." style="width:100%;border-radius:8px"></video>
+<figcaption class="figure-caption">Issues ranked by distinct letters, for and against, then the same letters by commenter type.</figcaption></figure>
+```
+
+#### Draft the response with Copilot
+
+For each issue, Copilot lays out the options with their evidence and drafts the response a person
+picks. Code checks every quote against its letter.
+
+```{=html}
+<figure class="clip"><video data-src="clip-staff-copilot.mp4" autoplay muted loop playsinline controls preload="none" aria-label="The Copilot panel lists four response options with their evidence, then shows a draft response written by the model." style="width:100%;border-radius:8px"></video>
+<figcaption class="figure-caption">Copilot sets out the options and their evidence, and drafts a response for staff to edit.</figcaption></figure>
+```
+:::
+
+## How it works
+
+**Which letters are copies?** Two letters form a campaign when at least half of the shorter one's
+five-word phrases appear in the other.
+
+**Which part of the rule does a passage address?** We fine-tuned an embedding model on the section
+numbers commenters already cite, so a passage finds its section even when it names none.
+
+**What did the agency decide?** A language model lists each request with its verdict, and code checks
+every quotation against the agency's text word for word.
+
+**How does it stay reliable?** New versions of the matching model train on Vertex AI, and one goes
+live only if it beats standard search and does at least as well as the model in use. The site runs on
+Google Kubernetes Engine, which adds copies when traffic rises. Every change merged to the main
+branch is tested, then deployed automatically.
+
+```{=html}
+<iframe src="widget-architecture.html" title="How Undersigned fits together: an interactive diagram you can move through with the arrow keys" loading="lazy" style="width:100%;height:460px;border:0"></iframe>
+```
+
+| Measure | Baseline | Undersigned |
+|---|---|---|
+| Passages linked to the right rule section (490 held out) | 52.6% (hybrid search) | 65.5% |
+| Letters found in campaigns, lead rule | 26 (exact match) | 469 |
+| EPA quotations checked word for word, three rules | – | 2,720 of 2,720 |
+| Verdicts correct in a hand check, lead rule | – | 15 of 16 |
+
+## Impact
+
+We tested Undersigned at the Harvard Kennedy School and with researchers at the Computational Policy
+Lab, and built the agency tools in response to their feedback.
+
+The record also offers a new view of American democracy at work: which voices move a federal agency.
+Across 1,021 EPA decisions in two 2024 drinking water
+rules, EPA adopted about one in three, fully or in part. Among requests on the same topic, those
+backed by an advocacy group were adopted about 19 percentage points more often (95% interval 8 to
+30). That is a pattern, not proof of cause. [Who gets heard](https://undersigned.me/heard) has the
+full analysis.
+
+A letter goes in. Now anyone can see what came out.
+
+## Glossary
+
+| Term | What it means |
+|:---|:-------|
+| Rule | A regulation written by a federal agency to carry out a law. It is binding, like the law itself. |
+| Docket | The public online folder for one rule, with its drafts, comments and the agency's response. |
+| Comment, or letter | What a person or group sends the agency about a proposed rule. |
+| Request | One specific change a comment asks for. A single letter can make several. |
+| Campaign | A set of letters copied from the same form letter. One rule can draw dozens of campaigns. |
+| Verdict | Whether the agency adopted a request, adopted part of it or declined it, as our model reads the response. |
+
+## Acknowledgments
+
+We thank the AC215 teaching staff, the Harvard Kennedy School and the Computational Policy Lab.
+
+```{=html}
+<script>
+// Each widget reports its height; its frame is resized to fit, so no gap or clipping at any width.
+// Clips load only when they come near the screen, then play.
+const clips = new IntersectionObserver((seen) => {
+  for (const s of seen) if (s.isIntersecting) { const v = s.target; v.src = v.dataset.src; v.play().catch(() => {}); clips.unobserve(v); }
+}, { rootMargin: "300px" });
+document.querySelectorAll("video[data-src]").forEach((v) => clips.observe(v));
+addEventListener("message", (e) => {
+  const d = e.data || {};
+  if (!d.undersignedWidget || !d.height) return;
+  for (const f of document.querySelectorAll("iframe")) if (f.getAttribute("src").split("#")[0] === d.undersignedWidget) f.style.height = d.height + "px";
+});
+</script>
+```
