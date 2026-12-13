@@ -44,6 +44,8 @@ const prettyUrls = () => ({
 const API = process.env.OVERSIGHT_API || "http://127.0.0.1:8077";
 export default defineConfig({
   plugins: [prettyUrls()],
+  // npm test: pure render helpers in jsdom; pages are covered by outcome-graph/e2e.
+  test: { environment: "jsdom" },
   server: { host: "127.0.0.1", port: 5177, proxy: { "/api": API, "/calendar.ics": API, "/mcp": API, "/og": API, "/rtc": API } },
   build: {
     outDir: "dist", emptyOutDir: true, chunkSizeWarningLimit: 900,
