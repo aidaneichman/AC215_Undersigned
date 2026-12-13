@@ -37,7 +37,7 @@ for G in "$DATA"/derived/outcomes/*/graph.json; do
   cp "$DATA"/derived/responses/$D/entries.parquet "$CTX/data/responses/$D/"
   cp "$DATA"/derived/responses/$D/rule_diff.parquet "$CTX/data/responses/$D/" 2>/dev/null || true
   cp "$DATA"/derived/outcomes/$D/linker.json "$CTX/data/outcomes/$D/" 2>/dev/null || true
-  for SUB in campaigns letters passages; do
+  for SUB in campaigns letters passages analysis model_links; do
     [ -d "$DATA/derived/$SUB/$D" ] && mkdir -p "$CTX/data/$SUB" && cp -R "$DATA/derived/$SUB/$D" "$CTX/data/$SUB/"
   done
   [ -d "$DATA/raw/federal_register/$D" ] && cp -R "$DATA/raw/federal_register/$D" "$CTX/raw/federal_register/"
