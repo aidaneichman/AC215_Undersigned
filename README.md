@@ -8,7 +8,21 @@ The project started as campaign detection in MS1. Testing that plan on full dock
 
 MS2 docket: EPA-HQ-OW-2022-0801 (Lead and Copper Rule Improvements, 88 FR 84878). Development docket from MS1: EPA-HQ-OW-2018-0149 (2019 "waters of the United States" rule, 518,473 comments). Transfer docket: EPA-HQ-OAR-2017-0355 (Clean Power Plan repeal).
 
-## Milestone 4: the application
+**Oversight**, the application, is live at <https://undersigned.me> (Cloud Run) and <https://k8s.undersigned.me> (GKE).
+
+| Section | For |
+|---|---|
+| [Quick start](#quick-start) | Run Oversight locally in one command, no keys |
+| [Prerequisites](#prerequisites) and [Setup](#setup) | Tools, keys, and the full data path |
+| [Usage](#usage) | The application, the API, the pipeline, with examples |
+| [Deployment](#deployment) | GKE with Pulumi, CI/CD on merge to `main`, Cloud Run, monitoring, the scaling demonstration |
+| [Machine learning workflow](#machine-learning-workflow) | Training on Vertex AI, the pipeline and its gate |
+| [Testing](#testing) | Unit, integration and browser tests; coverage; what lacks tests |
+| [Known issues and limitations](#known-issues-and-limitations) | What does not work yet |
+| [Architecture](#architecture), [Repository layout](#repository-layout), [Containers](#containers) | Diagrams, where things live, each container in detail |
+| [History by milestone](#history-by-milestone) | MS1 to MS4 as submitted, with evidence |
+
+## Quick start
 
 **Oversight** is the app people use. Search federal rules, open one, and see what commenters asked for, how the agency answered each ask in its own words, and what changed in the final rule. Iris answers questions about the record and cites the asks it used.
 
@@ -19,7 +33,6 @@ Run it with Docker, no keys needed:
 ```bash
 git clone https://github.com/aidaneichman/AC215_Undersigned.git
 cd AC215_Undersigned
-git checkout milestone4
 touch .env
 docker compose up -d --build oversight-db oversight-auth oversight
 ```
@@ -35,126 +48,39 @@ Open http://localhost:8080. The three finished rules come with the repository. S
 
 The whole pipeline plus both web pages also starts with one command, `docker compose up --build`, after the [setup](#setup) below.
 
-Milestone 1 proposal: `main.tex` / `milestone1.tex`. MS1 application mock: `docs/mock.png`. MS2 wireframe: `docs/wireframe.png`.
+## Prerequisites
 
-## Milestone 3: the linker
+- Docker and Docker Compose
+- [uv](https://docs.astral.sh/uv/) (for local development outside containers)
+- A `data.gov` API key, free at https://api.data.gov/signup/ (covers both Regulations.gov and FCC ECFS, 1,000 requests/hour per key)
+- For the team data path only (`dvc pull`): access to the `ac215-undersigned` GCP project and its service-account key. The demo needs no GCP account or key
 
-New since MS2, all on the `milestone3` branch: a trained model that links a comment passage to the section of the rule it argues about, its training on Vertex AI tracked in W&B, a Vertex AI pipeline that only promotes a model that beats hybrid search and is no worse than the one served, the model behind a new `POST /link` endpoint, and the API on Cloud Run with request logging. The MS2 submission (`milestone2` branch) is unchanged. Also new: `argument-graph/`, the stage that
-turns cited passages into claims, issues and a review queue for the response-to-comments writer,
-with the final rule's preamble as its eval label (see [argument-graph](#argument-graph)).
+## Setup
 
-### The problem it solves
+The demo needs Docker and one free API key, nothing else:
 
-The MS2 rule page counts only passages that cite a section number, and 3.7% of substantive comments do. Linking the rest is the core of the project. The commenters who do cite give free training labels: hide the citation, and the model has to recover the section from what the passage argues. The frozen test set and eight methods' answers on it come from the 11 Oct linking test and were not changed for this milestone (`data/linking/`, in DVC).
+1. Clone the repo:
 
-The model is a contrastive fine-tune of `BAAI/bge-small-en-v1.5`, the encoder rule-passages already serves. No new service and no new model size: the tuned copy replaces the untuned one.
+   ```bash
+   git clone https://github.com/aidaneichman/AC215_Undersigned.git
+   cd AC215_Undersigned
+   ```
 
-| Choice | Why |
-|---|---|
-| Fine-tune the served encoder, not add a reranker | The 11 Oct feature reranker needs BM25, embeddings and a nearest-neighbour lookup stitched together. One encoder is simpler to serve, and it ties the reranker |
-| Hard negatives from the current model, mined again each epoch | The wrong sections the model ranks highest are the ones worth learning from |
-| Same-section passages masked out of the loss | Two passages citing one section are not negatives of each other. Leaving them out of batches instead broke the learning-rate schedule (below) |
-| Cached gradients | A batch of 32 passages with 3 negatives each is 128 texts; caching gradients keeps memory at one chunk, so the same batch trains on a 16 GB laptop and on Vertex |
-| Served through ONNX | The API image has no PyTorch. The exported model matches the trained one to a cosine gap of 6e-8 on 64 texts (`in-pre/linker.json`) |
+2. Create your environment file and fill in the keys:
 
-### Results on the frozen test set
+   ```bash
+   cp .env.example .env
+   ```
 
-All numbers from `python src/main.py report` in `linker-train/`, on passages no training comment shares text with. Intervals resample comments. Full tables: [`docs/evidence/linker-train/report.md`](docs/evidence/linker-train/report.md). Plain-language summary: [`docs/linker-results.md`](docs/linker-results.md).
+   Paste your data.gov key on `API_DATA_GOV_KEY`.
 
-| Method | Top-1, 490 cited passages | Top-1, 232 passages the LLMs answered | $ per 1,000 passages |
-|---|---|---|---|
-| bge-small, untuned (served in MS2) | 43.5% | 44.8% | 0 |
-| Hybrid search (BM25 + bge-small) | 52.6% (47.6 to 57.8) | 53.4% | 0 |
-| Feature reranker C (11 Oct) | 65.9% (60.9 to 70.5) | 68.1% | 0 |
-| Tuned bge-small (`in`, served until 29 Oct) | 64.9% (59.5 to 70.2) | 67.2% (60.4 to 73.5) | 0 |
-| Tuned with preamble pairs (`in-pre`, served) | 65.5% (60.8 to 70.2) | 68.5% (62.2 to 74.7) | 0 |
-| **`in-pre` + preamble and letter scores** | **66.7% (62.0 to 71.2)** | **69.8% (63.1 to 75.8)** | **0** |
-| Haiku | | 69.0% | 1.29 |
-| Sonnet | | 75.4% | 19.58 |
+`.env.example` defaults to the 40-record demo sample, so the whole chain takes about a minute on a laptop once the images are built, and about 16 minutes on a small VM including the build. Full instructions, the team path with the versioned data (`dvc pull`), every `.env` setting and a troubleshooting list are in [`docs/setup.md`](docs/setup.md).
 
-| Paired difference in top-1, same passages | Points (95% interval) |
-|---|---|
-| `in` minus untuned | +21.4 (+16.3 to +26.5) |
-| `in` minus hybrid search | +12.2 (+7.1 to +17.1) |
-| `in` minus feature reranker C | −1.0 (−5.3 to +3.2) |
-| `in` minus Haiku | −1.7 (−9.1 to +5.6) |
-| `in` minus Sonnet | −8.2 (−15.6 to −0.9) |
-| `in-pre` minus Sonnet | −6.9 (−13.5 to −0.4) |
-| `in-pre` + scores minus Haiku | +0.9 (−5.9 to +7.6) |
-| `in-pre` + scores minus Sonnet | −5.6 (−11.9 to +0.5) |
+## Usage
 
-**Preamble pairs (29 Oct).** A proposed rule opens with the agency's discussion of each section, in the language commenters argue in. Each preamble paragraph under a heading that names a section becomes a training pair for that section, with section numbers masked: 1,258 for ED, 564 HHS, 407 PHMSA, 200 MSHA, 97 lead and copper, 17 Clean Power Plan, and no human labels (`src/linker/extras.py`). At ranking time two more scores are added to the encoder's: the best preamble paragraph for each section, and whether the letter cites the section elsewhere. Their weights are chosen on half the test comments and scored on the other half, both ways (`src/linker/combine.py`). On rules the model has letters for, this closes about a third of the gap to Sonnet; the difference is no longer clear at 95%, but Sonnet's estimate is still 5.6 points higher. The larger gain is on rules with no letters, below.
+### Oversight, the application
 
-On the 40 uncited passages one of us labelled by hand on 11 Oct, the tuned model gets 35 right (87.5%, 75.0 to 97.5) and `in-pre` with the added scores 36 (90.0%, 80.0 to 97.5), against 47.5% untuned, 57.5% for hybrid search, 75.0% for reranker C and 87.5% for Sonnet. It was trained only on cited passages, so this is the property the plan rests on. One labeller and n=40, so it is a first reading.
-
-**Cascade.** The tuned model answers every passage and Sonnet answers the ones where the first two sections are closest. The share sent to Sonnet is chosen on half the comments and scored on the other half, both ways. With `in` first: 71.1% top-1 at $2.09 per 1,000 passages. With `in-pre` and the added scores first: **70.7% top-1 at $1.33 per 1,000 passages**, 94% of Sonnet's accuracy at 7% of its cost. The two halves chose different shares (15% and 0%), so the cutoff is not settled; the API flags the least sure 20%. For the seven test dockets' 721,203 passages that is about $960 instead of $14,121.
-
-### Where it fails
-
-| Case | Result |
-|---|---|
-| Small dockets | `in-pre` top-1 by docket: PHMSA 76%, ED 73%, HHS 72%, MSHA 60%, lead and copper 52.5%, Clean Power Plan 47%. The last three have the fewest training passages and the shortest preambles |
-| A rule it has never seen | Trained without any ED passages, `in` got 50.0% (39.6 to 59.4) on ED, below hybrid search (57%). Trained the same way but with ED's preamble pairs, and still no ED letters, it gets **67.0% (55.2 to 77.5)**: +17 points (+6.9 to +26.4) and above hybrid search by 10 (0 to +20). Evidence in `docs/evidence/linker-train/lodo-pre-ED/`. A new rule's preamble ships with the rule, so this needs no labels at all. All six held-out dockets have now run (`docs/evidence/linker-train/lodo-pre-*/`): each scored by a model that saw none of its letters, 283 of the 490 test passages are right (57.8%), against 52.6% for hybrid search and 65.5% for `in-pre`. The weakest is the Clean Power Plan, 20 of 60 (33%) |
-| Label noise | Some citation labels cannot be recovered from the passage alone. Reading the misses in October, our judgment (not a measurement) is that this puts the ceiling for any method scored this way in the low 80s. Picking the better of `in` and Sonnet on each of the 232 passages would score 84.5%, so the guess is rough |
-
-**A bug the training curves caught.** The first run kept two passages citing the same section out of one batch. ED has 387 training passages on § 106.44, so an epoch became 387 mostly tiny batches instead of 131. The learning-rate schedule assumed 131, reached zero halfway through epoch 2, and epochs 3 and 4 changed nothing: validation read 73.9% three times. The fix masks same-section passages in the loss and keeps full batches. The buggy run is kept as `in-v1` (64.3%) for comparison.
-
-### Reproduce training
-
-The frozen linking set is in DVC. Pulling it needs access to the bucket ([setup, section 2](docs/setup.md#2-the-full-data-team-members)). From the repo root:
-
-```bash
-uv run dvc pull data/linking.dvc data/linking-extra.dvc
-cd linker-train
-uv sync
-uv run wandb login --host https://api.forge.coreweave.com           # once
-uv run python src/main.py baseline                                  # untuned encoder, 44.7% top-1
-uv run python src/main.py train --mode in --out out/in              # `in`, about 45 min on an M2 Pro
-uv run python src/main.py train --mode in --set preamble_queries=true --combine --out out/in-pre
-                                                                    # `in-pre`, the served recipe, plus out/in-pre+ctx
-uv run python src/main.py train --mode lodo --out out/lodo          # one model per held-out docket
-uv run python src/main.py report --runs out/in out/in-pre out/in-pre+ctx --out out/report   # the tables above
-```
-
-The baseline's 44.7% is a fresh run with this repo's scorer. The table's 43.5% is the untuned model's saved 11 Oct answers, scored with the other saved methods.
-
-Settings are in `configs/bge-small.yaml`; any can be overridden with `--set key=value`. Runs are tracked in the W&B project `undersigned-linker` (loss, learning rate, validation accuracy per epoch, and a table of test predictions), and each run folder has its config, history, metrics and every prediction. The W&B project lives on the team's CoreWeave Forge host, so seeing it needs an invite; the screenshot below is the evidence.
-
-**On Vertex AI:** `vertex/submit.sh in` builds the image in Cloud Build (`vertex/build.sh`, tagged with the commit) and starts a custom job from `vertex/job.yaml` (one n1-standard-8 with one T4, stopped after 10 hours by default, `TIMEOUT_HOURS`). The job reads `gs://ac215-undersigned-data/linking` and writes `gs://ac215-undersigned-data/linker-runs/<run>/`. The project's T4 quota is 0 until Google grants the request, so `GPU=none vertex/submit.sh in` runs on a CPU machine (`MACHINE`, default e2-standard-16; n1-highcpu-16 had no capacity in us-central1 on 28 Oct). `vertex/submit.sh in --set preamble_queries=true --combine` trains `in-pre`. Multi-GPU training is not used: the model is small and the GPU quota is 0.
-
-![W&B run in-pre-us-east1-1029-1444: step, epoch, learning rate, loss, validation accuracy and the test predictions table](docs/evidence/linker-train/wandb-run.png)
-
-*The W&B run `in-pre-us-east1-1029-1444`: the Vertex AI training job (us-east1, n2-standard-16, job `6979369066280517632`) that produced `in-pre`, the model now served. Learning rate and loss per step, validation top-1, top-5 and MRR per epoch, and the table of all 490 test predictions.*
-
-`linker-train/hill/` sets the trainer up as an Autolab task: an agent tunes the training code against the same scoring the API serves, and its workspace never holds the held-out letters (`hill/build.py`). Its run records live in the Autolab project, not in this repo.
-
-### The pipeline
-
-`vertex/run_pipeline.sh` starts a Vertex AI pipeline (`vertex/pipeline.py`) with three steps, each the linker-train image:
-
-1. **train** on every docket's training comments, tracked in W&B.
-2. **evaluate**: the report above, against every saved method.
-3. **gate and promote**: export to `gs://ac215-undersigned-data/serving/linker/` only if the run beats hybrid search (lower end of the paired difference above zero) and is no worse than the served model. A rejected run writes `promotion.json` saying why. Checked on `in-v1`: it beats hybrid search by 11.6 (6.8 to 16.2) but scores 64.3% against 64.9% served, so it is not promoted.
-
-**First run, 28 to 29 Oct** (`undersigned-linker-20261028234305`, W&B run `zyqws7hu`, named `linker-1028-2343`, [evidence](docs/evidence/linker-train/vertex/)). All three steps succeeded in 4 hours 36 minutes (train 4 h 27 min, evaluate 4 min, gate 5 min) on 16 CPUs and 60 GB with no GPU, the limits in `vertex/pipeline.py`, 52 to 71 minutes an epoch against about 10 on the M2 Pro. The served model, `in-pre`, was not trained by the pipeline: it was its own Vertex AI custom job in us-east1, and it is the run in the screenshot above.
-
-![Vertex AI Pipelines: run undersigned-linker-20261028234305, train, evaluate, and gate and promote all succeeded](docs/evidence/linker-train/vertex/pipeline-graph.png)
-
-*The run in the Vertex AI console: 3 of 3 steps completed, with the gate step selected.*
-
-| | Laptop (MPS) | Vertex AI (CPU) |
-|---|---|---|
-| Validation top-1, epochs 0 to 4 | 48.8, 71.6, 72.9, 74.3, 74.3 | 48.8, 71.6, 72.9, 74.3, 74.3 |
-| Test top-1 | 64.9% (59.5 to 70.2) | 64.9% (59.5 to 70.2) |
-| Test passages given the same rank | | 490 of 490 |
-
-The two runs agree on every test passage, so the seed and the data version reproduce the model on different hardware.
-
-The gate rejected it, wrongly. The run gets 318 of 490 right, 0.64898, and the served model's `linker.json` stores the same score rounded to 0.649, so "at least as good" failed on rounding. The check now compares at the stored precision (`no_worse` in `src/linker/promote.py`, with tests), and the same decision rerun on this run promotes it. The run ranks every test passage the same as `in`, which was then served, so the API did not change. `in-pre` (65.5%, stored as 0.6551) replaced `in` on 29 Oct after passing the same gate (`docs/evidence/linker-train/in-pre/promotion.json`).
-
-One gap: the pipeline's train step (`vertex/pipeline.py`) still trains the plain `in` recipe, without `preamble_queries`, so a run today reproduces `in` (64.9% on both runs above) and the gate would refuse it against `in-pre` (65.5%). Updating the step is planned for MS5.
-
-The same gate is the retraining trigger MS5 needs: a new docket's citing letters come in, the pipeline trains, and the API only changes if the new model wins.
+Open the site, search for a rule by name or docket ID, and open it. The overview page lists what commenters asked for, grouped by topic, with the agency's answer to each ask in its own words and what changed between the proposed and the final rule. Inspect opens the passages behind an ask; the Sections tab lists the rule's sections with the comments on each. Iris, the assistant, answers questions about the record and cites the asks it used. Signed-in users can request a rule that is not built yet, follow rules, and work in teams. Every page, the comment coach, and how a rule is added are in [`outcome-graph/README.md`](outcome-graph/README.md); screenshots with the API calls behind them are in [`docs/evidence/oversight/`](docs/evidence/oversight/README.md).
 
 ### The API: `POST /link`
 
@@ -206,7 +132,108 @@ The example above against Cloud Run on `in-pre`, trimmed: evidence text is cut s
 
 Checked end to end: the 80 lead and copper test passages sent to the running API score 57.5% top-1 and 87.5% top-5 (55.0% and 88.8% in evaluation, which used slightly different rule windows), flag 21% for the reader, at 20 ms median and 35 ms at the 90th percentile on a laptop (`scripts/link_check.py`, [evidence](docs/evidence/linker-train/link-check-local.json)). Tests: `api-service/tests/test_link.py` (8 tests, fake embedder, offline).
 
-### Deployment and monitoring
+### Running the pipeline
+
+One command builds every container, runs the batch stages in order and starts the serving stack:
+
+```bash
+docker compose up --build
+```
+
+Stage order is enforced in `docker-compose.yml` with `depends_on` conditions: `data-collector` → `data-processor` → `campaign-builder` → `passage-stage`, with `rule-passages` (which needs ChromaDB) in parallel and finished before `passage-stage` starts; `api-service` starts once both chains have completed, then `frontend`. A batch stage that exits non-zero stops everything behind it.
+
+**A first run uses the fixed 40-record sample.** `.env.example` sets `DOCKET_IDS=EPA-HQ-OW-2022-0801` (Lead and Copper Rule Improvements) and `RECORD_IDS_FILE=/app/samples/ms2_ids.txt`, so the collector fetches exactly those 40 records and their attachments in about 40 API calls, and `rule-passages` indexes the proposal that docket's comments answered (88 FR 84878). The whole chain takes about a minute on a laptop once the images are built, and about 16 minutes on a small VM including the build. The sample is described in [`data-collector/samples/`](data-collector/samples/README.md).
+
+To pull more, empty `RECORD_IDS_FILE`. Then `MAX_RECORDS=50` takes the first 50 records of the docket, and an empty `MAX_RECORDS` takes all of it. A whole docket can take hours: the development docket (EPA-HQ-OW-2018-0149) needs about 11 on one key. Use `SHARD` (for example `2/5`) to split a full pull across containers with their own keys. Anything already on disk is skipped, so reruns are quick, and a capped run does not stop a later uncapped one from finishing the index. A key that another job is using is rested for an hour by the collector, so give the pipeline its own key.
+
+Once up:
+
+- Oversight, the application: http://localhost:8080
+- Rule page (MS2 and MS3): http://localhost:3000
+- API: http://localhost:8000 (`GET /health` returns `"status": "ok"` and how many rule passages it loaded; interactive docs at `/docs`)
+- ChromaDB: http://localhost:9000
+
+Stop everything with `docker compose down`.
+
+To run a single stage, e.g. while developing it:
+
+```bash
+docker compose run --rm data-processor
+```
+
+Each container mounts its own `src/` and the shared `data/` directory, so code edits take effect without a rebuild.
+
+### Data versions
+
+Raw data lives in `data/raw/`, tracked with DVC and stored in `gs://ac215-undersigned-data/dvc`. `dvc pull` restores exactly the version that the `.dvc` pointers in a commit name. Derived files are rebuilt by the pipeline, not stored. Each stage writes a summary that records the version of what it read, so any output traces back to a raw snapshot.
+
+| Container        | Reads                              | Writes                               | Data version |
+| ---------------- | ---------------------------------- | ------------------------------------ | ------------ |
+| data-collector   | Regulations.gov / ECFS APIs        | `data/raw/<docket>/`                 | `data/raw/EPA-HQ-OW-2018-0149.dvc`; 11,444 details, 4,009 attachment files, 1 failed (403 on a .jpg) |
+| | | | `data/raw/EPA-HQ-OAR-2017-0355.dvc` (26,206 details, 9,699 attachment files, 0 failed) |
+| | | | `data/raw/EPA-HQ-OW-2022-0801.dvc` (1,589 details, 482 attachment files, 0 failed, plus EPA's response-to-comments PDF in `rtc/`) |
+| data-processor   | `data/raw/<docket>/`               | `data/derived/letters/<docket>/`     | `processing_report.json` records the sha256 of the raw `.dvc` pointer it read, of the tokenizer, and of the plan |
+| campaign-builder | `data/derived/letters/<docket>/`   | `data/derived/campaigns/<docket>/`   | `summary.json` records the sha256 of the letters file it grouped |
+| response-index   | `data/raw/<docket>/rtc/rtc.pdf`, `data/derived/letters/<docket>/` | `data/derived/responses/<docket>/` | `summary.json` records the sha256 of the PDF and of the letters file |
+| passage-stage    | `data/derived/letters/`, `data/derived/campaigns/`, rule text | `data/derived/passages/<docket>/` | `summary.json` records the sha256 of the letters file and the rule documents it linked against |
+| rule-passages    | `data/raw/federal_register/<docket>/` | ChromaDB collection `rule_passages` | `data/raw/federal_register.dvc`. Chunk ids are `<document_number>:<index>` and each chunk carries a hash of its text, so a rerun re-embeds only what changed |
+
+The hand-check labels (30 passages, two readers) are in `docs/hand-check/` (#71). Both readers have confirmed 29; P132 has no agreed label (#85).
+
+## Deployment
+
+Oversight runs on a GKE Autopilot cluster, deployed by GitHub Actions on every merge to `main`.
+The same image also runs on Cloud Run at <https://undersigned.me>, the fallback. The API that serves
+the linker runs on Cloud Run, private behind IAM, and also inside the cluster.
+
+### Kubernetes (GKE)
+
+Pulumi creates the cluster and everything on it: the program is `infra/gke.py`, the resources it makes are listed in [`docs/k8s.md`](docs/k8s.md). In short: an Autopilot cluster `undersigned-dev` in `us-central1`; a namespace `oversight` with a Deployment of two pods, a Service, and an Ingress on a reserved IP with a Google-managed certificate for `k8s.undersigned.me`. Each pod runs the app next to the Cloud SQL Auth Proxy as a sidecar. The database URL and the model key are mounted from Secret Manager and never stored in Kubernetes or in Pulumi's state. The pods act as the Google
+service account `oversight-gke` through Workload Identity, which can reach Cloud SQL and read those two secrets and nothing else. HTTPS is on: a Google-managed certificate for `k8s.undersigned.me`, with http:// redirected to https://.
+
+The cluster also runs `api-service` from its Cloud Run image, with ChromaDB and the rule index inside it; it answers `/health`, `/link` and the sections route from inside the cluster. Oversight's Sections tab does not call it yet (#123). Both images are pinned by digest in the stack's config (`oversightImage`, `apiImage`).
+
+To create or change it by hand (needs the Pulumi CLI, `uv`, and `gcloud` with the `gke-gcloud-auth-plugin`; state is in `gs://ac215-undersigned-pulumi`):
+
+    cd infra && uv sync
+    pulumi login gs://ac215-undersigned-pulumi
+    pulumi stack select dev
+    pulumi preview
+    pulumi up
+
+To look at it:
+
+    gcloud container clusters get-credentials undersigned-dev --region us-central1 --project ac215-undersigned
+    kubectl -n oversight get deploy,pods,svc,ingress
+    kubectl -n oversight logs deploy/oversight -c oversight
+
+### Scaling
+
+Oversight's pods are stateless (state is in Cloud SQL), so copies can be added and removed freely. An autoscaler on the app container's CPU (target 60%) keeps between 2 and 6 pods. `infra/loadtest/run.sh` sends read-only load to the GKE site and stops if the live site slows down or fails. On 12 December it sent 21,175 requests with 0 failures, median 63 ms and 95th percentile 190 ms; the Deployment went from 2 pods to 4 and back to 2, and the live site answered all 58 of its checks, slowest 378 ms.
+
+By hand:
+
+    kubectl -n oversight scale deploy/oversight --replicas 4
+    kubectl -n oversight get pods -w          # four pods come up
+    kubectl -n oversight get hpa -w           # the autoscaler brings the count back to what load needs
+
+<#138: the recording and screenshots of the pods and the autoscaler during the load test>
+
+### CI/CD: deploy on merge to `main`
+
+`.github/workflows/ci.yml` runs on every push and pull request: lint and unit tests with coverage for every container, the React frontend's tests, Oversight's browser tests, and the integration tests against the compose stack ([`docs/testing.md`](docs/testing.md)).
+
+`.github/workflows/deploy.yml` runs after `ci` succeeds on `main`. It builds Oversight's page, builds a new image from the one now serving (`outcome-graph/Dockerfile.update`: the serving image plus this commit's `src/` and `web/dist`), pushes it to Artifact Registry tagged with the commit, and runs `pulumi up` with that image as the stack's `oversightImage`, so Pulumi stays the owner of the Deployment. It then waits for the rollout and moves the `live` tag to the new image. The runner authenticates with Workload Identity Federation as `github-deploy`, which can push images, read the project, and write Pulumi's state; there is no key file in the repository or its secrets.
+
+A rule added to Oversight needs a full image build, because the rule data is not in the repository: `infra/scripts/build-oversight.sh` copies it from the bucket and builds with Cloud Build, then `pulumi config set oversightImage <digest>` and `pulumi up`. The next merge builds from that image.
+
+### Cloud Run
+
+- `outcome-graph` (Oversight) at <https://undersigned.me> (the service's own address is <https://outcome-graph-658318685216.us-central1.run.app>), deployed by `outcome-graph/deploy.sh`. Public. The fallback for the showcase.
+- `undersigned-api` (`api-service`, the linker), deployed by `api-service/cloudrun/deploy.sh` with the promoted model, the rule index and passage data inside the image. Private: callers need an identity token from an account with `roles/run.invoker`. The teaching staff account has it. See [The API on Cloud Run: deployment and monitoring](#the-api-on-cloud-run-deployment-and-monitoring) for the calls.
+- `oversight-watcher`, a Cloud Run job on Cloud Scheduler, daily at 07:00 UTC, which pulls new Federal Register rules for the landing page.
+
+### The API on Cloud Run: deployment and monitoring
 
 `api-service/cloudrun/deploy.sh` builds the API image in Cloud Build with the rule index, the promoted linker, and passage-stage's parquet inside it (from `gs://ac215-undersigned-data/serving/`), so Cloud Run needs no ChromaDB server, and deploys it as `undersigned-api` (2 CPU, 4 GiB, scales to zero, at most 2 instances). The service is private: callers need an identity token from an account with the `run.invoker` role.
 
@@ -302,6 +329,99 @@ To check that the emails arrive, a one-off test alert was fired on purpose the s
 
 ![Google Cloud alert email for the test alert on undersigned-api](docs/evidence/cloud-run/monitoring-alert-email.png)
 
+## Machine learning workflow
+
+The linker is trained on Vertex AI, tracked in W&B, and promoted only through a gate. How to reproduce training, the pipeline, and the gate's thresholds:
+
+### Reproduce training
+
+The frozen linking set is in DVC. Pulling it needs access to the bucket ([setup, section 2](docs/setup.md#2-the-full-data-team-members)). From the repo root:
+
+```bash
+uv run dvc pull data/linking.dvc data/linking-extra.dvc
+cd linker-train
+uv sync
+uv run wandb login --host https://api.forge.coreweave.com           # once
+uv run python src/main.py baseline                                  # untuned encoder, 44.7% top-1
+uv run python src/main.py train --mode in --out out/in              # `in`, about 45 min on an M2 Pro
+uv run python src/main.py train --mode in --set preamble_queries=true --combine --out out/in-pre
+                                                                    # `in-pre`, the served recipe, plus out/in-pre+ctx
+uv run python src/main.py train --mode lodo --out out/lodo          # one model per held-out docket
+uv run python src/main.py report --runs out/in out/in-pre out/in-pre+ctx --out out/report   # the tables above
+```
+
+The baseline's 44.7% is a fresh run with this repo's scorer. The table's 43.5% is the untuned model's saved 11 Oct answers, scored with the other saved methods.
+
+Settings are in `configs/bge-small.yaml`; any can be overridden with `--set key=value`. Runs are tracked in the W&B project `undersigned-linker` (loss, learning rate, validation accuracy per epoch, and a table of test predictions), and each run folder has its config, history, metrics and every prediction. The W&B project lives on the team's CoreWeave Forge host, so seeing it needs an invite; the screenshot below is the evidence.
+
+**On Vertex AI:** `vertex/submit.sh in` builds the image in Cloud Build (`vertex/build.sh`, tagged with the commit) and starts a custom job from `vertex/job.yaml` (one n1-standard-8 with one T4, stopped after 10 hours by default, `TIMEOUT_HOURS`). The job reads `gs://ac215-undersigned-data/linking` and writes `gs://ac215-undersigned-data/linker-runs/<run>/`. The project's T4 quota is 0 until Google grants the request, so `GPU=none vertex/submit.sh in` runs on a CPU machine (`MACHINE`, default e2-standard-16; n1-highcpu-16 had no capacity in us-central1 on 28 Oct). `vertex/submit.sh in --set preamble_queries=true --combine` trains `in-pre`. Multi-GPU training is not used: the model is small and the GPU quota is 0.
+
+![W&B run in-pre-us-east1-1029-1444: step, epoch, learning rate, loss, validation accuracy and the test predictions table](docs/evidence/linker-train/wandb-run.png)
+
+*The W&B run `in-pre-us-east1-1029-1444`: the Vertex AI training job (us-east1, n2-standard-16, job `6979369066280517632`) that produced `in-pre`, the model now served. Learning rate and loss per step, validation top-1, top-5 and MRR per epoch, and the table of all 490 test predictions.*
+
+`linker-train/hill/` sets the trainer up as an Autolab task: an agent tunes the training code against the same scoring the API serves, and its workspace never holds the held-out letters (`hill/build.py`). Its run records live in the Autolab project, not in this repo.
+
+### The pipeline
+
+`vertex/run_pipeline.sh` starts a Vertex AI pipeline (`vertex/pipeline.py`) with three steps, each the linker-train image:
+
+1. **train** on every docket's training comments, tracked in W&B.
+2. **evaluate**: the report above, against every saved method.
+3. **gate and promote**: export to `gs://ac215-undersigned-data/serving/linker/` only if the run beats hybrid search (lower end of the paired difference above zero) and is no worse than the served model. A rejected run writes `promotion.json` saying why. Checked on `in-v1`: it beats hybrid search by 11.6 (6.8 to 16.2) but scores 64.3% against 64.9% served, so it is not promoted.
+
+**First run, 28 to 29 Oct** (`undersigned-linker-20261028234305`, W&B run `zyqws7hu`, named `linker-1028-2343`, [evidence](docs/evidence/linker-train/vertex/)). All three steps succeeded in 4 hours 36 minutes (train 4 h 27 min, evaluate 4 min, gate 5 min) on 16 CPUs and 60 GB with no GPU, the limits in `vertex/pipeline.py`, 52 to 71 minutes an epoch against about 10 on the M2 Pro. The served model, `in-pre`, was not trained by the pipeline: it was its own Vertex AI custom job in us-east1, and it is the run in the screenshot above.
+
+![Vertex AI Pipelines: run undersigned-linker-20261028234305, train, evaluate, and gate and promote all succeeded](docs/evidence/linker-train/vertex/pipeline-graph.png)
+
+*The run in the Vertex AI console: 3 of 3 steps completed, with the gate step selected.*
+
+| | Laptop (MPS) | Vertex AI (CPU) |
+|---|---|---|
+| Validation top-1, epochs 0 to 4 | 48.8, 71.6, 72.9, 74.3, 74.3 | 48.8, 71.6, 72.9, 74.3, 74.3 |
+| Test top-1 | 64.9% (59.5 to 70.2) | 64.9% (59.5 to 70.2) |
+| Test passages given the same rank | | 490 of 490 |
+
+The two runs agree on every test passage, so the seed and the data version reproduce the model on different hardware.
+
+The gate rejected it, wrongly. The run gets 318 of 490 right, 0.64898, and the served model's `linker.json` stores the same score rounded to 0.649, so "at least as good" failed on rounding. The check now compares at the stored precision (`no_worse` in `src/linker/promote.py`, with tests), and the same decision rerun on this run promotes it. The run ranks every test passage the same as `in`, which was then served, so the API did not change. `in-pre` (65.5%, stored as 0.6551) replaced `in` on 29 Oct after passing the same gate (`docs/evidence/linker-train/in-pre/promotion.json`).
+
+One gap: the pipeline's train step (`vertex/pipeline.py`) still trains the plain `in` recipe, without `preamble_queries`, so a run today reproduces `in` (64.9% on both runs above) and the gate would refuse it against `in-pre` (65.5%). Updating the step is planned for MS5.
+
+The same gate is the retraining trigger MS5 needs: a new docket's citing letters come in, the pipeline trains, and the API only changes if the new model wins.
+
+## Testing
+
+Every container has unit tests that run offline; the API has integration tests against a real ChromaDB and the real embedder; Oversight has Playwright tests that click through the running application. CI runs all of it on every push and pull request. Nine containers are held to a 70% line-coverage floor; `linker-train` and `infra` are reported without one. Tools, layers, how to run each, the coverage table and the list of what lacks tests: [`docs/testing.md`](docs/testing.md).
+
+## Known issues and limitations
+
+**Scope.** Oversight carries three finished EPA drinking-water rules (lead and copper, PFAS, and the 2017 lead and copper revisions). The pipeline is rule-agnostic, but each new rule needs a build run (`outcome-graph/src/jobs/process_request.py --build`) that calls a model and costs money, so requested rules are built by hand after an admin approves them. Rules from other agencies have not been tried end to end.
+
+**Linking accuracy.** The linker reaches 65.5% top-1 on the frozen test set of 490 passages, against hybrid search's lower baseline; a quarter of passages are linked to the wrong section. The least sure 20% are flagged (`needs_reader`), but the reader that would re-read them is not built, so flagged passages are shown with their flag and no second opinion. See [Where it fails](#where-it-fails).
+
+**One label per passage.** A passage that argues about two sections has one label in the linking set, so the model is scored, and shown, with a single section. Multi-label read-out is planned.
+
+**The pipeline trains the wrong recipe.** `linker-train/vertex/pipeline.py` trains `in`, while the served model is `in-pre` (with preamble queries), so a pipeline run today reproduces 64.9%, not 65.5%, and the gate refuses it against the served model. <remove this paragraph if Andrew's #142 lands>
+
+**Retraining is not triggered by new data.** The gate exists, but no step turns a new docket's citing letters into linking-set examples, and nothing starts the pipeline on a change. <update if #143 lands>
+
+**Rule data is not in the repository.** Oversight's built rules (`graph.json`, vectors, EPA's response document) live in `gs://ac215-undersigned-data/oversight/data/` and are baked into the image. An image built from the repository alone has no rules. CI deploys therefore start from the serving image and replace only the code; a new rule needs a full build by hand.
+
+**Iris uses the Anthropic API, not Vertex AI.** The project's Vertex AI quota for Claude was 0 when checked, so Iris and the comment coach run on an API key from Secret Manager. Iris's spoken answers (Text-to-Speech) run as the pods' service account, which has no role for it on GKE; check before a demo.
+
+**Sign-in on GKE is at `https://k8s.undersigned.me` only.** The bare IP has no certificate and is not an authorized domain. `ADMIN_EMAILS` is empty on GKE, so the request queue at `/admin` is on the Cloud Run copy only, unless `pulumi config set adminEmails` is run.
+
+**Two deployments share one database.** The GKE pods and the Cloud Run service both use Cloud SQL `oversight-db`, and both create missing tables at startup. Deploy only code whose schema matches.
+
+**Oversight does not call `api-service` yet.** The API runs on Cloud Run and, since 12 December, inside the cluster from the same image, but the Sections tab still reads its own data (#123). The API's image on the cluster is updated by hand (`pulumi config set apiImage`, `pulumi up`), and the rule index is inside it, so a new rule means a rebuild.
+
+**Pulumi state.** The `dev` stack's state is in a GCS bucket with an empty passphrase; the only encrypted value is the public Firebase web key.
+
+**Tests.** Nine containers are held to 70% line coverage in CI; `linker-train` (24%) and `infra` are reported without a floor because most of their code runs only in a training job or against GCP. The functions and modules without tests are listed in [`docs/testing.md`](docs/testing.md#what-lacks-tests).
+
+**Regulations.gov limits.** 1,000 requests per hour per key; a full docket of several hundred thousand comments takes days even with five keys in parallel. The WOTUS development docket was sampled, not collected in full.
+
 ## Architecture
 
 ![The design, and where each part stands](docs/architecture/design-and-status.png)
@@ -326,6 +446,7 @@ response-index/    Turn the agency's response-to-comments document into data
 argument-graph/    Claims, issues and a review queue from cited passages
 outcome-graph/     Oversight, the application: FastAPI backend, web pages, agent, rule watcher, browser tests
 frontend/          React rule page served by nginx; calls the API through /api
+infra/             Pulumi: the GKE cluster, Oversight and api-service on it (gke.py), the Cloud Run dev copy (app.py); loadtest/; see docs/k8s.md
 docs/              Setup, data and evidence; architecture diagrams; MS1 mock-up, MS2 wireframe and figures
 scripts/           Checks and evidence: link_check.py, retrieve_latency.py, miss_analysis.py, attachment audits
 status/            The team's live status page, built from this repository
@@ -347,83 +468,7 @@ Each Python container (data-collector, data-processor, campaign-builder, passage
 | `ml-workflow` | `linker-train/vertex/` (`pipeline.py`, `run_pipeline.sh`) |
 | `model-training` | `linker-train/src/`, with `vertex/job.yaml` and `vertex/submit.sh` for Vertex AI |
 | `model-deploy` | `api-service/cloudrun/`: the model is served inside the API on Cloud Run instead of a Vertex endpoint |
-| `deployment` | Not yet (MS5) |
-
-## Prerequisites
-
-- Docker and Docker Compose
-- [uv](https://docs.astral.sh/uv/) (for local development outside containers)
-- A `data.gov` API key, free at https://api.data.gov/signup/ (covers both Regulations.gov and FCC ECFS, 1,000 requests/hour per key)
-- For the team data path only (`dvc pull`): access to the `ac215-undersigned` GCP project and its service-account key. The demo needs no GCP account or key
-
-## Setup
-
-The demo needs Docker and one free API key, nothing else:
-
-1. Clone the repo:
-
-   ```bash
-   git clone https://github.com/aidaneichman/AC215_Undersigned.git
-   cd AC215_Undersigned
-   ```
-
-2. Create your environment file and fill in the keys:
-
-   ```bash
-   cp .env.example .env
-   ```
-
-   Paste your data.gov key on `API_DATA_GOV_KEY`.
-
-`.env.example` defaults to the 40-record demo sample, so the whole chain takes about a minute on a laptop once the images are built, and about 16 minutes on a small VM including the build. Full instructions, the team path with the versioned data (`dvc pull`), every `.env` setting and a troubleshooting list are in [`docs/setup.md`](docs/setup.md).
-
-## Running the pipeline
-
-One command builds every container, runs the batch stages in order and starts the serving stack:
-
-```bash
-docker compose up --build
-```
-
-Stage order is enforced in `docker-compose.yml` with `depends_on` conditions: `data-collector` → `data-processor` → `campaign-builder` → `passage-stage`, with `rule-passages` (which needs ChromaDB) in parallel and finished before `passage-stage` starts; `api-service` starts once both chains have completed, then `frontend`. A batch stage that exits non-zero stops everything behind it.
-
-**A first run uses the fixed 40-record sample.** `.env.example` sets `DOCKET_IDS=EPA-HQ-OW-2022-0801` (Lead and Copper Rule Improvements) and `RECORD_IDS_FILE=/app/samples/ms2_ids.txt`, so the collector fetches exactly those 40 records and their attachments in about 40 API calls, and `rule-passages` indexes the proposal that docket's comments answered (88 FR 84878). The whole chain takes about a minute on a laptop once the images are built, and about 16 minutes on a small VM including the build. The sample is described in [`data-collector/samples/`](data-collector/samples/README.md).
-
-To pull more, empty `RECORD_IDS_FILE`. Then `MAX_RECORDS=50` takes the first 50 records of the docket, and an empty `MAX_RECORDS` takes all of it. A whole docket can take hours: the development docket (EPA-HQ-OW-2018-0149) needs about 11 on one key. Use `SHARD` (for example `2/5`) to split a full pull across containers with their own keys. Anything already on disk is skipped, so reruns are quick, and a capped run does not stop a later uncapped one from finishing the index. A key that another job is using is rested for an hour by the collector, so give the pipeline its own key.
-
-Once up:
-
-- Oversight, the application: http://localhost:8080
-- Rule page (MS2 and MS3): http://localhost:3000
-- API: http://localhost:8000 (`GET /health` returns `"status": "ok"` and how many rule passages it loaded; interactive docs at `/docs`)
-- ChromaDB: http://localhost:9000
-
-Stop everything with `docker compose down`.
-
-To run a single stage, e.g. while developing it:
-
-```bash
-docker compose run --rm data-processor
-```
-
-Each container mounts its own `src/` and the shared `data/` directory, so code edits take effect without a rebuild.
-
-## Data versions
-
-Raw data lives in `data/raw/`, tracked with DVC and stored in `gs://ac215-undersigned-data/dvc`. `dvc pull` restores exactly the version that the `.dvc` pointers in a commit name. Derived files are rebuilt by the pipeline, not stored. Each stage writes a summary that records the version of what it read, so any output traces back to a raw snapshot.
-
-| Container        | Reads                              | Writes                               | Data version |
-| ---------------- | ---------------------------------- | ------------------------------------ | ------------ |
-| data-collector   | Regulations.gov / ECFS APIs        | `data/raw/<docket>/`                 | `data/raw/EPA-HQ-OW-2018-0149.dvc`; 11,444 details, 4,009 attachment files, 1 failed (403 on a .jpg) |
-| | | | `data/raw/EPA-HQ-OAR-2017-0355.dvc` (26,206 details, 9,699 attachment files, 0 failed) |
-| | | | `data/raw/EPA-HQ-OW-2022-0801.dvc` (1,589 details, 482 attachment files, 0 failed, plus EPA's response-to-comments PDF in `rtc/`) |
-| data-processor   | `data/raw/<docket>/`               | `data/derived/letters/<docket>/`     | `processing_report.json` records the sha256 of the raw `.dvc` pointer it read, of the tokenizer, and of the plan |
-| campaign-builder | `data/derived/letters/<docket>/`   | `data/derived/campaigns/<docket>/`   | `summary.json` records the sha256 of the letters file it grouped |
-| response-index   | `data/raw/<docket>/rtc/rtc.pdf`, `data/derived/letters/<docket>/` | `data/derived/responses/<docket>/` | `summary.json` records the sha256 of the PDF and of the letters file |
-| passage-stage    | `data/derived/letters/`, `data/derived/campaigns/`, rule text | `data/derived/passages/<docket>/` | `summary.json` records the sha256 of the letters file and the rule documents it linked against |
-| rule-passages    | `data/raw/federal_register/<docket>/` | ChromaDB collection `rule_passages` | `data/raw/federal_register.dvc`. Chunk ids are `<document_number>:<index>` and each chunk carries a hash of its text, so a rerun re-embeds only what changed |
-
-The hand-check labels (30 passages, two readers) are in `docs/hand-check/` (#71). Both readers have confirmed 29; P132 has no agreed label (#85).
+| `deployment` | `infra/` (Pulumi, GKE) and `.github/workflows/deploy.yml` (CI/CD on merge to `main`) |
 
 ## Containers
 
@@ -806,7 +851,79 @@ GRAPH_BACKEND=cli DATA_DIR=../data PYTHONPATH=../rule-passages/src uv run python
 docker compose run --rm argument-graph                          # after passage-stage; needs ANTHROPIC_API_KEY
 ```
 
-## Evidence (MS3)
+## History by milestone
+
+The milestones as they were submitted; each one's branch is unchanged.
+
+### Milestone 4: the application
+
+Milestone 1 proposal: `main.tex` / `milestone1.tex`. MS1 application mock: `docs/mock.png`. MS2 wireframe: `docs/wireframe.png`.
+
+Design document: [`docs/design.md`](docs/design.md). Evidence: [`docs/evidence/oversight/`](docs/evidence/oversight/README.md).
+
+### Milestone 3: the linker
+
+New since MS2, all on the `milestone3` branch: a trained model that links a comment passage to the section of the rule it argues about, its training on Vertex AI tracked in W&B, a Vertex AI pipeline that only promotes a model that beats hybrid search and is no worse than the one served, the model behind a new `POST /link` endpoint, and the API on Cloud Run with request logging. The MS2 submission (`milestone2` branch) is unchanged. Also new: `argument-graph/`, the stage that
+turns cited passages into claims, issues and a review queue for the response-to-comments writer,
+with the final rule's preamble as its eval label (see [argument-graph](#argument-graph)).
+
+#### The problem it solves
+
+The MS2 rule page counts only passages that cite a section number, and 3.7% of substantive comments do. Linking the rest is the core of the project. The commenters who do cite give free training labels: hide the citation, and the model has to recover the section from what the passage argues. The frozen test set and eight methods' answers on it come from the 11 Oct linking test and were not changed for this milestone (`data/linking/`, in DVC).
+
+The model is a contrastive fine-tune of `BAAI/bge-small-en-v1.5`, the encoder rule-passages already serves. No new service and no new model size: the tuned copy replaces the untuned one.
+
+| Choice | Why |
+|---|---|
+| Fine-tune the served encoder, not add a reranker | The 11 Oct feature reranker needs BM25, embeddings and a nearest-neighbour lookup stitched together. One encoder is simpler to serve, and it ties the reranker |
+| Hard negatives from the current model, mined again each epoch | The wrong sections the model ranks highest are the ones worth learning from |
+| Same-section passages masked out of the loss | Two passages citing one section are not negatives of each other. Leaving them out of batches instead broke the learning-rate schedule (below) |
+| Cached gradients | A batch of 32 passages with 3 negatives each is 128 texts; caching gradients keeps memory at one chunk, so the same batch trains on a 16 GB laptop and on Vertex |
+| Served through ONNX | The API image has no PyTorch. The exported model matches the trained one to a cosine gap of 6e-8 on 64 texts (`in-pre/linker.json`) |
+
+#### Results on the frozen test set
+
+All numbers from `python src/main.py report` in `linker-train/`, on passages no training comment shares text with. Intervals resample comments. Full tables: [`docs/evidence/linker-train/report.md`](docs/evidence/linker-train/report.md). Plain-language summary: [`docs/linker-results.md`](docs/linker-results.md).
+
+| Method | Top-1, 490 cited passages | Top-1, 232 passages the LLMs answered | $ per 1,000 passages |
+|---|---|---|---|
+| bge-small, untuned (served in MS2) | 43.5% | 44.8% | 0 |
+| Hybrid search (BM25 + bge-small) | 52.6% (47.6 to 57.8) | 53.4% | 0 |
+| Feature reranker C (11 Oct) | 65.9% (60.9 to 70.5) | 68.1% | 0 |
+| Tuned bge-small (`in`, served until 29 Oct) | 64.9% (59.5 to 70.2) | 67.2% (60.4 to 73.5) | 0 |
+| Tuned with preamble pairs (`in-pre`, served) | 65.5% (60.8 to 70.2) | 68.5% (62.2 to 74.7) | 0 |
+| **`in-pre` + preamble and letter scores** | **66.7% (62.0 to 71.2)** | **69.8% (63.1 to 75.8)** | **0** |
+| Haiku | | 69.0% | 1.29 |
+| Sonnet | | 75.4% | 19.58 |
+
+| Paired difference in top-1, same passages | Points (95% interval) |
+|---|---|
+| `in` minus untuned | +21.4 (+16.3 to +26.5) |
+| `in` minus hybrid search | +12.2 (+7.1 to +17.1) |
+| `in` minus feature reranker C | −1.0 (−5.3 to +3.2) |
+| `in` minus Haiku | −1.7 (−9.1 to +5.6) |
+| `in` minus Sonnet | −8.2 (−15.6 to −0.9) |
+| `in-pre` minus Sonnet | −6.9 (−13.5 to −0.4) |
+| `in-pre` + scores minus Haiku | +0.9 (−5.9 to +7.6) |
+| `in-pre` + scores minus Sonnet | −5.6 (−11.9 to +0.5) |
+
+**Preamble pairs (29 Oct).** A proposed rule opens with the agency's discussion of each section, in the language commenters argue in. Each preamble paragraph under a heading that names a section becomes a training pair for that section, with section numbers masked: 1,258 for ED, 564 HHS, 407 PHMSA, 200 MSHA, 97 lead and copper, 17 Clean Power Plan, and no human labels (`src/linker/extras.py`). At ranking time two more scores are added to the encoder's: the best preamble paragraph for each section, and whether the letter cites the section elsewhere. Their weights are chosen on half the test comments and scored on the other half, both ways (`src/linker/combine.py`). On rules the model has letters for, this closes about a third of the gap to Sonnet; the difference is no longer clear at 95%, but Sonnet's estimate is still 5.6 points higher. The larger gain is on rules with no letters, below.
+
+On the 40 uncited passages one of us labelled by hand on 11 Oct, the tuned model gets 35 right (87.5%, 75.0 to 97.5) and `in-pre` with the added scores 36 (90.0%, 80.0 to 97.5), against 47.5% untuned, 57.5% for hybrid search, 75.0% for reranker C and 87.5% for Sonnet. It was trained only on cited passages, so this is the property the plan rests on. One labeller and n=40, so it is a first reading.
+
+**Cascade.** The tuned model answers every passage and Sonnet answers the ones where the first two sections are closest. The share sent to Sonnet is chosen on half the comments and scored on the other half, both ways. With `in` first: 71.1% top-1 at $2.09 per 1,000 passages. With `in-pre` and the added scores first: **70.7% top-1 at $1.33 per 1,000 passages**, 94% of Sonnet's accuracy at 7% of its cost. The two halves chose different shares (15% and 0%), so the cutoff is not settled; the API flags the least sure 20%. For the seven test dockets' 721,203 passages that is about $960 instead of $14,121.
+
+#### Where it fails
+
+| Case | Result |
+|---|---|
+| Small dockets | `in-pre` top-1 by docket: PHMSA 76%, ED 73%, HHS 72%, MSHA 60%, lead and copper 52.5%, Clean Power Plan 47%. The last three have the fewest training passages and the shortest preambles |
+| A rule it has never seen | Trained without any ED passages, `in` got 50.0% (39.6 to 59.4) on ED, below hybrid search (57%). Trained the same way but with ED's preamble pairs, and still no ED letters, it gets **67.0% (55.2 to 77.5)**: +17 points (+6.9 to +26.4) and above hybrid search by 10 (0 to +20). Evidence in `docs/evidence/linker-train/lodo-pre-ED/`. A new rule's preamble ships with the rule, so this needs no labels at all. All six held-out dockets have now run (`docs/evidence/linker-train/lodo-pre-*/`): each scored by a model that saw none of its letters, 283 of the 490 test passages are right (57.8%), against 52.6% for hybrid search and 65.5% for `in-pre`. The weakest is the Clean Power Plan, 20 of 60 (33%) |
+| Label noise | Some citation labels cannot be recovered from the passage alone. Reading the misses in October, our judgment (not a measurement) is that this puts the ceiling for any method scored this way in the low 80s. Picking the better of `in` and Sonnet on each of the 232 passages would score 84.5%, so the guess is rough |
+
+**A bug the training curves caught.** The first run kept two passages citing the same section out of one batch. ED has 387 training passages on § 106.44, so an epoch became 387 mostly tiny batches instead of 131. The learning-rate schedule assumed 131, reached zero halfway through epoch 2, and epochs 3 and 4 changed nothing: validation read 73.9% three times. The fix masks same-section passages in the loss and keeps full batches. The buggy run is kept as `in-v1` (64.3%) for comparison.
+
+### Evidence (MS3)
 
 | MS3 item | Where |
 |---|---|
@@ -815,12 +932,12 @@ docker compose run --rm argument-graph                          # after passage-
 | Pipeline run and the promotion gate | [`pipeline-graph.png`](docs/evidence/linker-train/vertex/pipeline-graph.png), [`vertex/promotion.json`](docs/evidence/linker-train/vertex/promotion.json) (pipeline run, refused), [`in-pre/promotion.json`](docs/evidence/linker-train/in-pre/promotion.json) (promoted), [The pipeline](#the-pipeline) |
 | Model results | [`report-pre/report.md`](docs/evidence/linker-train/report-pre/report.md), [`docs/linker-results.md`](docs/linker-results.md) |
 | API on Cloud Run | [`link-curl.png`](docs/evidence/cloud-run/link-curl.png), [`link-check-in-pre.json`](docs/evidence/cloud-run/link-check-in-pre.json), [Staff access](#staff-access) |
-| Request logging | [`cloud-logging.png`](docs/evidence/cloud-run/cloud-logging.png), the `gcloud logging read` commands in [Deployment and monitoring](#deployment-and-monitoring) |
+| Request logging | [`cloud-logging.png`](docs/evidence/cloud-run/cloud-logging.png), the `gcloud logging read` commands in [The API on Cloud Run: deployment and monitoring](#the-api-on-cloud-run-deployment-and-monitoring) |
 | Alerts and dashboard | [`monitoring-dashboard.png`](docs/evidence/cloud-run/monitoring-dashboard.png), [`monitoring-alert-email.png`](docs/evidence/cloud-run/monitoring-alert-email.png), [`monitoring/`](monitoring/), [Alerts and dashboard](#alerts-and-dashboard) |
 | API docs | [The API: `POST /link`](#the-api-post-link), [api-service endpoints](#api-service) |
 | Tests | `api-service/tests/test_link.py` (8), `linker-train/tests/` (5); counts per container in each section above |
 
-## Evidence (MS2)
+### Evidence (MS2)
 
 Everything is indexed in [`docs/evidence/README.md`](docs/evidence/README.md).
 
@@ -835,7 +952,7 @@ Everything is indexed in [`docs/evidence/README.md`](docs/evidence/README.md).
 | Mock-up / wireframe | MS2 wireframe [`docs/wireframe.png`](docs/wireframe.png) (source [`wireframe.html`](docs/wireframe.html)), screenshot of the running page [`rule-page-section-open.png`](docs/evidence/rule-page-section-open.png), MS1 mock [`docs/mock.png`](docs/mock.png). What changed: [From the MS1 mock to the MS2 wireframe](#from-the-ms1-mock-to-the-ms2-wireframe) |
 | Data versions | [Data versions](#data-versions) above |
 
-## Changes since Milestone 1
+### Changes since Milestone 1
 
 After MS1 we ran the plan on full dockets: eight tests on seven dockets from five agencies.
 
@@ -850,7 +967,7 @@ After MS1 we ran the plan on full dockets: eight tests on seven dockets from fiv
 
 Dropped after testing: five role-playing agents forecasting which sections draw comment did no better than one model call and cost 4.7 times as much. The FCC case study is not in MS2.
 
-### From the MS1 mock to the MS2 wireframe
+#### From the MS1 mock to the MS2 wireframe
 
 ![MS2 wireframe](docs/wireframe.png)
 
@@ -863,13 +980,13 @@ The wireframe is the page the app skeleton serves now, with numbers from the run
 | 3. Campaign evidence: sponsor, signer checks | 2. One section: the passages that cite it, quoted word for word | One letter argues about many sections, so the passage is the unit |
 | | 3. The letter on regulations.gov, unhighlighted | We only open that page in a new tab |
 
-## Targets, uncertainty, scope and risks (MS2)
+### Targets, uncertainty, scope and risks (MS2)
 
 From the MS1 feedback: absolute targets next to the baselines, how uncertainty is reported, which goals
 are stretch, and the misuse and presentation risks. **The targets are proposals for the team to agree on
 before the MS2 presentation.**
 
-### Targets
+#### Targets
 
 | Measure | Target | Where we are |
 |---|---|---|
@@ -885,7 +1002,7 @@ For reference, two of us labeled the same 30 passages without seeing each other'
 label on 21 (95% interval 51% to 85%). A model scored against one reader cannot meaningfully beat the rate at
 which two readers agree.
 
-### How uncertainty is reported
+#### How uncertainty is reported
 
 - Every accuracy has a 95% interval from 2,000 bootstrap resamples of **organizations** within each docket.
   Passages from one letter are not independent, so resampling passages would make intervals too narrow.
@@ -896,7 +1013,7 @@ which two readers agree.
 - Small hand-checked sets get exact binomial intervals, as above.
 - A target counts as met when the lower end of the interval clears it, not the point estimate.
 
-### Core and stretch
+#### Core and stretch
 
 | Core: in scope for MS2 to MS5 | Stretch: only if the core is on time |
 |---|---|
@@ -908,7 +1025,7 @@ which two readers agree.
 | A Vertex AI training run tracked in W&B, Cloud Run, Kubernetes | Running every open rule |
 | | Analysts using it, with their corrections feeding training |
 
-### Risks and responsible use
+#### Risks and responsible use
 
 - **The paste-a-comment endpoint** (`POST /retrieve`) takes any text up to 50,000 characters and returns rule
   passages. It makes no claim about who wrote the text. Request bodies are not logged or stored: the server
@@ -923,7 +1040,7 @@ which two readers agree.
 - **Text in letters is data, not instructions.** Attachments can contain text aimed at a model. The reader
   treats them as evidence only, and a quote that is not in the source letter is dropped by code.
 
-## Milestones
+### Milestones
 
 | Milestone | Due    | Scope                                                                 |
 | --------- | ------ | --------------------------------------------------------------------- |
