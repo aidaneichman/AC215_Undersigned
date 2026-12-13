@@ -114,7 +114,11 @@ jobs:
       - run: kubectl -n oversight rollout status deployment/oversight --timeout=5m
 
       - name: Move the live tag to this image
-        run: gcloud artifacts docker tags add "$IMAGE@$DIGEST" "$IMAGE:live"
+        # A push, because `gcloud artifacts docker tags add` deletes the old tag first and the deploy
+        # account may only create and update tags.
+        run: |
+          docker tag "$IMAGE:$SHA" "$IMAGE:live"
+          docker push "$IMAGE:live"
 
       - name: Summary
         run: |
