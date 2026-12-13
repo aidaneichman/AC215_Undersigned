@@ -53,18 +53,16 @@ American homes
 One runs under a front lawn on Hooker Street, 470 meters from Harvard's Science and Engineering
 Complex.
 
-![One of 9.2 million: the Hooker Street service line, 470 meters from Harvard's Science and Engineering Complex. The city replaced its half; the half under the lawn is still lead.](gif-sec.gif){fig-alt="A line drawing of Harvard's Science and Engineering Complex draws itself, then shrinks beside a street map. A line 470 meters long runs to Hooker Street, where a cutaway of the house's water line shows the public side replaced and the private side, under the lawn, still lead."}
+![One of 9.2 million: the Hooker Street service line, near Harvard's engineering building. The city replaced its half; the half under the lawn is still lead.](gif-sec.gif){fig-alt="A line drawing of Harvard's Science and Engineering Complex draws itself, then shrinks beside a street map. A line 470 meters long runs to Hooker Street, where a cutaway of the house's water line shows the public side replaced and the private side, under the lawn, still lead."}
 
-When EPA proposed replacing nearly all of these pipes, almost 200,000 comments poured in from
-utilities, states, pediatricians, advocacy groups and parents. Public comments are how the people
-who will live with a rule get to shape it, and the law obliges the agency to consider every
-relevant comment and answer the significant ones
+When EPA proposed replacing nearly all of these pipes, almost 200,000 comments poured in. The law
+obliges the agency to consider every relevant comment and answer the significant ones
 ([5 U.S.C. 553(c)](https://www.law.cornell.edu/uscode/text/5/553);
-[ACUS](https://www.govinfo.gov/content/pkg/FR-2021-07-08/pdf/2021-14597.pdf)). EPA's answer runs
-to 3,529 pages. Whether any single voice was heard is buried somewhere inside. Undersigned is built
-to find it.
+[ACUS](https://www.govinfo.gov/content/pkg/FR-2021-07-08/pdf/2021-14597.pdf)). EPA's answer runs to
+3,529 pages, and whether any single voice was heard is buried inside. Undersigned is built to find
+it.
 
-Try it yourself first. Can you tell which requests EPA agreed to?
+Can you tell which requests EPA agreed to?
 
 ```{=html}
 <iframe src="widget-guess.html" title="Did EPA say yes? Guess EPA's decision on five real requests, then read its answer" loading="lazy" style="width:100%;height:290px;border:0"></iframe>
@@ -72,21 +70,14 @@ Try it yourself first. Can you tell which requests EPA agreed to?
 
 ## The problem Undersigned solves
 
-The problem is volume, on both sides.
-
-**Agency staff** must consider every letter, and many are copies. Mass comments bring "processing
-or cataloging challenges simply as a result of the volume"
-([ACUS](https://www.govinfo.gov/content/pkg/FR-2021-07-08/pdf/2021-14597.pdf)); of the more than
-22 million comments on the FCC's 2017 net neutrality repeal, nearly 18 million were fake
+**Agency staff** must consider every letter, and many are copies. Of the more than 22 million comments
+on the FCC's 2017 net neutrality repeal, nearly 18 million were fake
 ([New York Attorney General](https://ag.ny.gov/sites/default/files/oag-fakecommentsreport.pdf)).
 
-**Advocacy and grassroots groups** spend weeks finding the sections of a rule that matter to them
-and arguing them, then face the agency's response to learn what happened, with comments filed by
-document number and verdicts written in prose. Without a clear response, "the public does not
-know whether the agency considered their comments"
-([GAO-13-21](https://www.gao.gov/products/GAO-13-21)).
+**Advocacy and grassroots groups** spend weeks writing comments, then search thousands of pages of
+prose to learn what happened.
 
-**Analysts** who study whose comments change rules have coded comments and rules by hand
+**Analysts** who study whose comments change rules have coded them by hand
 ([Yackee, 2006](https://academic.oup.com/jpart/article-abstract/16/1/103/938149)).
 
 Volume also distorts what counts as popular. A claim about California's health-cost savings appears
@@ -97,13 +88,10 @@ Switch the count below to see the ranking change, then see what EPA said.
 <iframe src="widget-loudest.html" title="Who is loudest? The ten points made most often on the lead pipe rule, counted two ways" loading="lazy" style="width:100%;height:675px;border:0"></iframe>
 ```
 
-Counting is only the start. To show who was heard, every letter has to be traced from the words a
-commenter wrote to the part of the rule it concerns and the agency's verdict.
-
-Take the question about lead test results above. A Florida utility council was one of the 43
-commenters who asked for more time. EPA had proposed three calendar days, the council suggested
-five, and the final rule says three business days. No single letter can take the credit, but the
-council can now see EPA's answer. It is marked below. Step back to see how Undersigned found it.
+To show who was heard, every letter has to be traced from its words to the agency's verdict. A
+Florida utility council was one of the 43 commenters who asked for more time to send lead test
+results. EPA had proposed three calendar days, the council suggested five, and the final rule says
+three business days. No single letter can take the credit, but the council can now see EPA's answer.
 
 ```{=html}
 <iframe src="widget-follow-letter.html#4" title="Follow one letter: a utility council's comment split into passages, linked to rule sections and to EPA's verdicts" loading="lazy" style="width:100%;height:618px;border:0"></iframe>
@@ -111,26 +99,22 @@ council can now see EPA's answer. It is marked below. Step back to see how Under
 
 ## One platform, three uses
 
-Undersigned builds one record of each rule: every letter, each request in it, the section of the
-rule it concerns and the agency's verdict. The same record serves three kinds of user, and
-coalitions and agency offices can share the work on a rule as a team.
+Undersigned builds one record of each rule: every letter, each request in it, the section it concerns
+and the agency's verdict. The same record serves all three groups.
 
 ::: {.panel-tabset}
 ### Analyzing a final rule
 
 #### Find my comment
 
-Look up any comment by its author and read EPA's answer to each request it made, with the verdict on
-each.
+Look up a comment by its author and read EPA's answer to each request it made.
 
 ![Find your comment and read EPA's answer to each request.](gif-find-my-comment.gif){loading="lazy" fig-alt="Using Find my comment on the lead pipe rule to look up the American Water Works Association and read EPA's answer and verdict for each thing it asked for."}
 
 #### The outcome map
 
-EPA states its decisions in prose, topic by topic. The map turns them into one picture: each dot is
-one of the lead rule's 832 requests, colored by EPA's verdict and ringed if it changed the rule's
-text. It opens on the Natural Resources Defense Council, an environmental group; click any dot to read EPA's own words. On a
-phone, use the filters and the list.
+Each dot is one of the lead rule's 832 requests, colored by EPA's verdict and ringed if it changed the
+rule's text. Click any dot to read EPA's own words. On a phone, use the filters and the list.
 
 ```{=html}
 <iframe src="map/index.html?n=org:0" title="Undersigned's outcome map of the Lead and Copper Rule Improvements, opened on the Natural Resources Defense Council and the requests it took a side on" loading="lazy" style="width:100%;height:1180px;border:1px solid #e3e7ee;border-radius:12px"></iframe>
@@ -138,8 +122,7 @@ phone, use the filters and the list.
 
 #### <img src="iris.webp" alt="Iris, Undersigned's assistant, an animated water drop with one eye" width="64" height="64" style="vertical-align:middle;margin:-12px 4px -12px -6px"> Ask Iris
 
-Iris answers questions from the record itself. The requests she reads light up on the map, and
-every claim in her answer links to its source.
+Iris answers questions from the record, and every claim links to its source.
 
 ![Ask Iris, and watch her sources light up on the map. A real reply, sped up.](gif-iris.gif){loading="lazy" fig-alt="Iris answers a question about service line replacement; the requests she reads light up on the map, and each claim in her answer links to the request it cites."}
 
@@ -147,66 +130,51 @@ every claim in her answer links to its source.
 
 #### See what is contested
 
-Search any federal rule and open it on the sections commenters argue most, with the campaigns
-behind them. Follow a rule and its deadlines and final text come to your desk.
+Search any federal rule and open it on the sections commenters argue most, with the campaigns behind
+them.
 
 #### Check a draft with Coach
 
-Coach sets each point of a draft against the record: how EPA answered similar requests before, and
-what the final text already says. It suggests edits; it does not predict success.
+Coach sets each point of a draft against how EPA answered similar requests before. It suggests edits;
+it does not predict success.
 
 ```{=html}
 <video src="clip-coach.mp4" autoplay muted loop controls playsinline aria-label="Coach checks a draft comment on the PFAS rule against past requests on the map, then shows the draft rewritten with suggested edits." style="width:100%;border-radius:8px"></video>
 <p class="figure-caption" style="margin-top:4px">Coach checks a draft against how EPA answered similar requests. A real check, sped up.</p>
 ```
 
-#### Learn from earlier rounds
-
-Some requests return rule after rule. [The rematch](https://undersigned.me/rematch) lists requests
-made in 2021 and again in 2024 and which ones won the second time, and the
-[Alliance map](https://undersigned.me/alliances) shows which organizations argue on the same side.
-
 ### For agency staff
 
 #### Sort the letters into issues
 
-Undersigned groups the 18,230 claims in the lead rule's 1,553 letters into issues, ranked so that a
-campaign of 300 copies counts once, and shows what states, utilities and advocacy groups raised. The groupings
-are model output, not yet checked against staff judgment.
+Undersigned groups the 18,230 claims in the lead rule's letters into issues, and a campaign of 300
+copies counts once. The groupings are model output, not yet checked by agency staff.
 
 ![Issues ranked by distinct letters, for and against, then the same letters by commenter type.](gif-staff-issues.gif){loading="lazy" fig-alt="The lead pipe rule's comment analysis page ranks issues by distinct letters under a coverage meter, then switches to a table of commenter types."}
 
 #### Draft the response with Copilot
 
-For each issue, Copilot lays out adopt, partly adopt, decline or clarify with the supporting
-comments, and drafts the response a person picks. Code then checks every quote against its letter.
+For each issue, Copilot lays out the options with their evidence and drafts the response a person
+picks. Code checks every quote against its letter.
 
 ![Copilot sets out the options and their evidence, and drafts a response for staff to edit.](gif-staff-copilot.gif){loading="lazy" fig-alt="The Copilot panel lists four response options with their evidence, then shows a draft response written by the model."}
 :::
 
 ## How it works
 
-Undersigned answers three questions about every rule, and has to keep answering them as it changes.
+**Which letters are copies?** Two letters form a campaign when at least half of the shorter one's
+five-word phrases appear in the other.
 
-**Which letters are copies?** Each letter is treated as a set of overlapping five-word phrases, and
-two letters form a campaign when at least half of the shorter one's phrases appear in the other. On
-the lead rule this finds 469 letters in 51 campaigns, where exact matching finds 26 letters.
+**Which part of the rule does a passage address?** We fine-tuned an embedding model on the section
+numbers commenters already cite, so a passage finds its section even when it names none.
 
-**Which part of the rule does a passage address?** An embedding model represents passages and rule
-sections so that texts on the same subject sit close together. We fine-tuned one using the section
-numbers commenters already cite as labels, which raised the share of passages matched to the right
-section from 53% with standard search to 66%.
-
-**What did the agency decide?** A language model lists each request in the response with its
-verdict, code checks every quotation against the agency's text word for word (all 2,720 matched, across three rules),
-and a word-level comparison of the proposed and final rule shows what actually changed.
+**What did the agency decide?** A language model lists each request with its verdict, and code checks
+every quotation against the agency's text word for word.
 
 **How does it stay reliable?** New versions of the matching model train on Vertex AI, and one goes
 live only if it beats standard search and does at least as well as the model in use. The site runs on
 Google Kubernetes Engine, which adds copies when traffic rises. Every change merged to the main
 branch is tested, then deployed automatically.
-
-Explore how the parts connect below.
 
 ```{=html}
 <iframe src="widget-architecture.html" title="How Undersigned fits together: an interactive diagram you can move through with the arrow keys" loading="lazy" style="width:100%;height:460px;border:0"></iframe>
@@ -221,23 +189,20 @@ Explore how the parts connect below.
 
 ## Impact
 
-We demonstrated Undersigned at the Harvard Kennedy School and tested it with researchers at the
-Computational Policy Lab, and this version is the result of iterating on their feedback. The
-agency staff tools, in particular, were built in response to it.
+We tested Undersigned at the Harvard Kennedy School and with researchers at the Computational Policy
+Lab, and built the agency tools in response to their feedback.
 
-The record also answers a question researchers used to study by hand: whose requests succeed?
-Across 1,021 EPA decisions in two 2024 drinking water rules, EPA adopted about one in three, fully or
-in part. Among requests on the same topic, those backed by an advocacy group were adopted about 19
-percentage points more often (95% interval 8 to 30), and those backed by a state agency about 14
-points more often (5 to 22). These are patterns, not proof of cause.
-[Who gets heard](https://undersigned.me/heard) has the full analysis.
+The record also shows whose requests succeed. Across 1,021 EPA decisions in two 2024 drinking water
+rules, EPA adopted about one in three, fully or in part. Among requests on the same topic, those
+backed by an advocacy group were adopted about 19 percentage points more often (95% interval 8 to
+30). That is a pattern, not proof of cause. [Who gets heard](https://undersigned.me/heard) has the
+full analysis.
 
 A letter goes in. Now anyone can see what came out.
 
 ## Acknowledgments
 
-We thank the AC215 teaching staff, and the Harvard Kennedy School and the researchers at the
-Computational Policy Lab whose feedback reshaped the project.
+We thank the AC215 teaching staff, the Harvard Kennedy School and the Computational Policy Lab.
 
 ```{=html}
 <script>
