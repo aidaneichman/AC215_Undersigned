@@ -1,0 +1,7 @@
+# Used in place of .dockerignore when building Dockerfile.update, which copies the page the
+# workflow has just built. .dockerignore leaves web/dist out, so that build could not find it.
+web/node_modules
+.venv
+**/__pycache__
+eval
+tests
