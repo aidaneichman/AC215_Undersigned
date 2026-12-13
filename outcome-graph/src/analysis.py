@@ -42,6 +42,7 @@ import numpy as np
 import pandas as pd
 
 import config
+import section_links
 from build import stakeholder
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -208,7 +209,11 @@ def built(docket: str) -> Bundle:
         hit = _CACHE.get(docket)
         if hit and hit[0] == stamp:
             return hit[1]
-    rd = lambda n: pd.read_parquet(d / n)
+    def rd(n):
+        t = pd.read_parquet(d / n)
+        if "ask" in t.columns:  # a claim with no stated request reads as None, not a float NaN
+            t["ask"] = t["ask"].astype(object).where(t["ask"].notna(), None)
+        return t
     asks = rd("asks.parquet") if (d / "asks.parquet").exists() else pd.DataFrame(columns=["ask_id", "label", "verdict", "code", "changed"])
     b = Bundle(
         docket=docket, dir=d, manifest=json.loads(m.read_text()), claims=rd("claims.parquet"),
@@ -595,6 +600,11 @@ def item_neighbourhood(docket: str, kind: str, item_id: str, cap: int = 10) -> d
         c = c.assign(unit=_units(c))
         s = _section_short(b, r["section_ref"])
         spokes.append(_node("section", r["section_ref"], s["label"], int(r["independent"]), title=s["title"]))
+        if section_links.available(docket):  # sections the linker tied to this issue's passages
+            for e in section_links.issue_edges(docket, c["passage_id"], home=r["section_ref"])[:3]:
+                s = _section_short(b, e["section_ref"])
+                spokes.append(_node("section", e["section_ref"], e["label"], e["letters"], title=s["title"],
+                                    how="model", score=e["score"], passages=e["passages"]))  # fmt: skip
         names = dict(zip(b.organizations["org_key"], b.organizations["name"], strict=True))
         for (o, side), g in c.dropna(subset=["org_key"]).groupby(["org_key", "side"]):
             kind_of = g["commenter_type"].iloc[0]

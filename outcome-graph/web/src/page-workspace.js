@@ -4,12 +4,12 @@ import { $, $$, boot, api, esc, fmt, toast, day, ago } from "./ui.js";
 import { onMe } from "./auth.js";
 import { beat } from "./team-client.js";
 import { editDialogs } from "./issue-edits.js";
-import { mountQueue, assigneeSelect, STATUS_LABEL, plural, refused, download } from "./queue.js";
+import { mountQueue, assigneeSelect, issueHref, STATUS_LABEL, plural, refused, download } from "./queue.js";
 
 const KEY = decodeURIComponent(location.pathname.split("/")[2]);
 const BASE = `/rule/${encodeURIComponent(KEY)}/workspace`;
 const API = `/api/workspace/${encodeURIComponent(KEY)}`;
-const TABS = [["queue", "Issues"], ["sections", "Sections"], ["themes", "Themes"], ["edits", "Edits"]];
+const TABS = [["queue", "Issues"], ["sections", "Sections"], ["themes", "Themes"], ["candidates", "Candidates"], ["edits", "Edits"]];
 const main = $("#main");
 main.className = "sf-page";
 let D = null;
@@ -41,7 +41,18 @@ function drawPlan(editing = false) {
   $(".ws-dl")?.addEventListener("submit", (e) => { e.preventDefault(); const v = e.target.date.value; if (v) save(v); });
 }
 
-const refresh = async () => { const r = await api(API); if (!r._err) { D = r; drawPlan(); } };
+/** How many issues have a response, and which final ones are not ready (src/copilot.py). A count for the
+ *  team, not a gate. */
+async function drawAnswered() {
+  const r = await api(`${API}/progress`), el = $("#answered");
+  if (!el || r._err) return;
+  const links = (rows, why) => rows.slice(0, 5).map((x) => `<li><a href="${issueHref(KEY, x.issue_id)}">${esc(x.label)}</a> <span class="sf-muted">${esc(why(x))}</span></li>`).join("") + (rows.length > 5 ? `<li class="sf-muted">and ${fmt(rows.length - 5)} more</li>` : "");
+  const bad = r.failing.length + r.empty.length;
+  el.innerHTML = `<p><b>${fmt(r.with_response)}</b> of ${plural(r.issues, "issue")} ${r.with_response === 1 ? "has" : "have"} a response.${r.final ? ` ${bad ? `${plural(bad, "final response")} ${bad === 1 ? "needs" : "need"} another look:` : `${r.final === 1 ? "The final one passes" : `All ${fmt(r.final)} final ones pass`} the checks.`}` : ""}</p>
+    ${bad ? `<ul>${links(r.failing, (x) => `Failed: ${x.failed.join(", ").toLowerCase()}`)}${links(r.empty, () => "Marked final with no response")}</ul>` : ""}`;
+}
+
+const refresh = async () => { const r = await api(API); if (!r._err) { D = r; drawPlan(); drawAnswered(); } };
 
 const edits = editDialogs(API);
 
@@ -72,6 +83,34 @@ const VIEW = {
       $("[data-merge]", bulk)?.addEventListener("click", () => edits.mergeThemes(picked(), r.built_at, redraw));
     });
     $$("[data-rename]", el).forEach((b) => b.addEventListener("click", () => edits.renameTheme(r.themes.find((t) => t.theme_id === b.closest("[data-t]").dataset.t), r.built_at, redraw)));
+  },
+  /** Comments that may be significant (src/candidates.py). The order is a guess, the answer is a person's. */
+  async candidates(el) {
+    const at = { state: "open", kind: "", offset: 0 }, size = 25;
+    const states = { open: "To look at", confirmed: "Confirmed", dismissed: "Dismissed" };
+    const show = async () => {
+      const r = await api(`${API}/candidates?${new URLSearchParams({ ...at, limit: size })}`);
+      if (r._err) { el.innerHTML = `<p class="sf-muted">${esc(r._err)}</p>`; return; }
+      if (!r.items.length && at.offset) { at.offset = 0; return show(); }
+      el.innerHTML = `<p class="ws-hint">Comments that may be significant, for a person to confirm. They are ordered by what a model read in each one: data, law, costs, feasibility, then alternatives and experience. An early test found that reading unreliable, so it only sets the order.</p>
+        <div class="ws-cand-f"><select class="sf-input" data-c="state" aria-label="Show">${Object.entries(states).map(([k, l]) => `<option value="${k}" ${k === at.state ? "selected" : ""}>${l} (${fmt(r.counts[k])})</option>`).join("")}</select>
+          <select class="sf-input" data-c="kind" aria-label="Kind"><option value="">Any kind</option>${r.kinds.map(([k, l]) => `<option value="${k}" ${k === at.kind ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>
+        <div class="ws-list">${r.items.map((c) => `<div class="ws-cand" data-id="${esc(c.id)}"><div><p>“${esc(c.quote)}”</p><small>${esc(c.who)} · <a href="https://www.regulations.gov/comment/${encodeURIComponent(c.letter_id)}" target="_blank" rel="noopener">${esc(c.letter_id)}</a>. May bring: ${esc(c.kinds.join(", ").toLowerCase())}</small>
+            <small>${c.label === c.quote ? "" : "Issue: "}<a href="${issueHref(KEY, c.issue_id)}">${c.label === c.quote ? "Open its issue" : esc(c.label)}</a>${c.by ? `. ${states[c.state]} by ${esc(c.by)}, ${ago(c.at)}` : ""}</small></div>
+          <div class="row-btns">${c.state ? `<button type="button" class="sf-btn sm" data-say="">Take back</button>` : `<button type="button" class="sf-btn sm" data-say="confirmed">Confirm</button><button type="button" class="sf-btn sm ghost" data-say="dismissed">Dismiss</button>`}</div></div>`).join("") || `<p class="ws-empty">Nothing here.</p>`}</div>
+        ${r.total > size ? `<div class="ws-cand-p"><button type="button" class="sf-btn sm" data-go="-1" ${at.offset ? "" : "disabled"}>Previous</button><span>${fmt(at.offset + 1)} to ${fmt(at.offset + r.items.length)} of ${fmt(r.total)}</span><button type="button" class="sf-btn sm" data-go="1" ${at.offset + size < r.total ? "" : "disabled"}>Next</button></div>` : ""}`;
+    };
+    el.addEventListener("change", (e) => { if (e.target.dataset.c) { at[e.target.dataset.c] = e.target.value; at.offset = 0; show(); } });
+    el.addEventListener("click", async (e) => {
+      const b = e.target.closest("button");
+      if (b?.dataset.go) { at.offset += size * b.dataset.go; await show(); el.scrollIntoView(); } else if (b && "say" in b.dataset) {
+        b.disabled = true;
+        const r = await api(`${API}/candidates/${b.closest("[data-id]").dataset.id}`, { method: "PUT", json: { state: b.dataset.say || null } });
+        if (r._err) toast(r._err);
+        show();
+      }
+    });
+    await show();
   },
   async edits(el) {
     const show = (r) => {
@@ -112,10 +151,11 @@ function draw() {
   const on = VIEW[view] ? view : "queue";
   main.innerHTML = `<div class="crumb"><a href="/rules">Rules</a> / <a href="/rule/${esc(KEY)}/overview">${esc(D.rule.key)}</a> / Responses</div>
     <div class="ws-head"><h1 class="sf-h1">Response queue</h1><button type="button" class="sf-btn sm" id="word">Download responses for Word</button></div><p class="ws-lede">What the letters on the ${esc(D.rule.title)} ask for, most independent backers first. Shared with ${esc(D.team.name)} only.</p>
-    <section class="sf-card ws-plan" id="plan"></section>
+    <section class="sf-card ws-plan" id="plan"></section><div id="answered"></div>
     <nav class="ws-tabs" aria-label="Views">${TABS.map(([k, l]) => `<a href="${BASE}?view=${k}" class="${k === on ? "on" : ""}" ${k === on ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav><div id="view"></div>`;
   $("#word").addEventListener("click", () => download(`${API}/responses.docx`));
   drawPlan();
+  drawAnswered();
   VIEW[on]($("#view"));
   $$(".ws-tabs a").forEach((a) => a.addEventListener("click", (e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); history.pushState(null, "", a.href); draw(); }));
 }

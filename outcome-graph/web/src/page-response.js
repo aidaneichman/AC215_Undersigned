@@ -4,7 +4,7 @@ import { $, $$, boot, api, esc, fmt, toast, ago, copy, VERDICT } from "./ui.js";
 import { onMe } from "./auth.js";
 import { beat, teamFetch } from "./team-client.js";
 import { editDialogs } from "./issue-edits.js";
-import { statusSelect, assigneeSelect, plural, refused, download } from "./queue.js";
+import { statusSelect, assigneeSelect, plural, refused, download, setIssues } from "./queue.js";
 import { mountCopilot } from "./copilot-slot.js";
 
 const seg = location.pathname.split("/").map(decodeURIComponent);
@@ -110,6 +110,13 @@ function insert(text) {
   t.focus();
   if (!document.execCommand("insertText", false, text)) { t.setRangeText(text, t.selectionStart, t.selectionEnd, "end"); touched(); }
 }
+/** Add text below what is there. Unlike insert, it cannot replace a selection. */
+function append(text) {
+  const t = ta(), gap = !t.value.trim() ? "" : t.value.endsWith("\n\n") ? "" : t.value.endsWith("\n") ? "\n" : "\n\n";
+  t.focus();
+  t.setSelectionRange(t.value.length, t.value.length);
+  insert(gap + text);
+}
 function setBody(text) { ta().focus(); ta().select(); insert(text); }
 function setOption(key) {
   $$("#options input").forEach((i) => { i.checked = i.value === (key || ""); });
@@ -161,8 +168,10 @@ function draw() {
   drawEvidence("quotes");
   drawResponse();
   $("#work").addEventListener("change", async (e) => {
-    const r = await api(`${API}/issues`, { method: "PUT", json: { issue_ids: [x.issue_id], [e.target.dataset.f]: e.target.value } });
-    if (r._err) toast(r._err); else D.work = r.items[0];
+    const json = { issue_ids: [x.issue_id], [e.target.dataset.f]: e.target.value };
+    if (json.status === "final" && !(await save())) { drawWork(); return; }  // the checks read the saved text
+    const r = await setIssues(API, json);
+    if (r?._err) toast(r._err); else if (r) D.work = r.items[0];
     drawWork();
   });
   $("#evidence").addEventListener("click", (e) => {
@@ -175,7 +184,7 @@ function draw() {
   $("#rename").addEventListener("click", () => edits.renameIssue(x, reload));
   $("#split")?.addEventListener("click", () => edits.splitIssue(x, reload));
   mountCopilot($("#copilot"), {
-    key: D.rule.key, docket: D.rule.docket, issueId: x.issue_id, get data() { return D; }, api, insert, setBody, setOption, save,
+    key: D.rule.key, docket: D.rule.docket, issueId: x.issue_id, get data() { return D; }, api, insert, append, setBody, setOption, save,
     draft: () => ({ body: ta().value, option: option(), version: editor.version, dirty: editor.dirty }),
     on: (event, fn) => { editor.fns[event].add(fn); return () => editor.fns[event].delete(fn); },
   });

@@ -17,6 +17,7 @@ export function itemHref(key, kind, id) {
 }
 
 function sub(n) {
+  if (n.kind === "section" && n.how === "model") return `Linked by the model, score ${n.score.toFixed(2)}`;
   if (n.kind === "section") return esc(n.title || "Rule section");
   if (n.kind === "ask") return `${VERDICT[n.verdict] || esc(n.verdict || "")} ${n.match === "same" ? "by EPA" : n.match === "opposite" ? "by EPA, opposite request" : "by EPA, match not checked"}`;
   if (n.kind === "campaign") return `${n.side === "against" ? `<span class="ag">Against</span>, ` : ""}counted once`;
@@ -66,7 +67,7 @@ export function drawGraph(el, key, g, { onMore } = {}) {
   const max = Math.max(20, ...left.concat(right).map((n) => n.weight || 0));
   const line = (n, [x, y, w], side) => {
     const x0 = cx + side * wC / 2, x1 = x - side * w / 2, mx = (x0 + x1) / 2;
-    return `<path data-n="${esc(`${n.kind}:${n.id}`)}" class="${n.side === "against" ? "against" : ""}" stroke-width="${(1 + 4 * Math.sqrt((n.weight || 0) / max)).toFixed(1)}" d="M${x0} ${cy} C${mx} ${cy} ${mx} ${y} ${x1} ${y}"/>`;
+    return `<path data-n="${esc(`${n.kind}:${n.id}`)}" class="${n.side === "against" ? "against" : n.how === "model" ? "model" : ""}" stroke-width="${(1 + 4 * Math.sqrt((n.weight || 0) / max)).toFixed(1)}" d="M${x0} ${cy} C${mx} ${cy} ${mx} ${y} ${x1} ${y}"/>`;
   };
   const moreN = { kind: "more", id: "", weight: 0 };
   el.className = "an-graph";

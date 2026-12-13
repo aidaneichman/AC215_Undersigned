@@ -312,6 +312,54 @@ def test_fold_keeps_the_most_backed_and_counts_the_rest():
     assert more["n"] == 15 and len(shown) + more["n"] == 20
 
 
+def test_issue_graph_adds_model_linked_sections(bundle):
+    """I1 is filed under 141.84. The linker also tied one of its passages to 141.85."""
+    import shutil
+
+    import section_links as ML
+
+    root = config.DATA_ROOT
+    cite, model = root / "passages" / D, root / "model_links" / D
+    cite.mkdir(parents=True, exist_ok=True)
+    model.mkdir(parents=True, exist_ok=True)
+    try:
+        pd.DataFrame({
+            "passage_id": ["L1:p000"], "letter_id": ["L1"], "docket_id": D,
+            "section_ref": [fakegraph.S84], "citation_raw": ["141.84"], "source": "citation",
+        }).to_parquet(cite / "links.parquet")  # fmt: skip
+        pd.DataFrame({"passage_id": ["L1:p000"], "letter_id": ["L1"], "text": ["x"]}).to_parquet(
+            cite / "passages.parquet")
+        (cite / "summary.json").write_text(json.dumps({"letters_read": 1, "passages": 1}))
+        pd.DataFrame(
+            [("L1:p000", "L1", fakegraph.S84, 1, 0.70, 0.0, True, False),
+             ("L1:p000", "L1", fakegraph.S85, 2, 0.68, 0.02, False, False)],
+            columns=["passage_id", "letter_id", "section_ref", "rank", "score", "gap", "primary", "close_call"],
+        ).to_parquet(model / "links.parquet")  # fmt: skip
+        (model / "summary.json").write_text(json.dumps({"model": {"run": "test"}, "margin": 0.03, "floor": 0.5,
+                                                        "held_out": {}}))  # fmt: skip
+        for f in (ML.links, ML.summary, ML.section_counts, ML._text):
+            f.cache_clear()
+
+        g = analysis.item_neighbourhood(D, "issue", "I1")
+        home = [n for n in g["spokes"] if n["kind"] == "section" and n["id"] == fakegraph.S84]
+        linked = [n for n in g["spokes"] if n["kind"] == "section" and n.get("how") == "model"]
+        assert len(home) == 1 and "how" not in home[0]
+        assert len(linked) == 1
+        assert linked[0]["id"] == fakegraph.S85 and linked[0]["label"] == "§ 141.85"
+        assert linked[0]["score"] == 0.68 and linked[0]["passages"] == 1 and linked[0]["weight"] == 1
+
+        (model / "links.parquet").unlink()
+        for f in (ML.links, ML.summary, ML.section_counts, ML._text):
+            f.cache_clear()
+        plain = analysis.item_neighbourhood(D, "issue", "I1")
+        assert [n for n in plain["spokes"] if n.get("how") == "model"] == []
+    finally:
+        shutil.rmtree(cite, ignore_errors=True)
+        shutil.rmtree(model, ignore_errors=True)
+        for f in (ML.links, ML.summary, ML.section_counts, ML._text):
+            f.cache_clear()
+
+
 # ------------------------------------------------------------------ public version
 def test_public_view_has_no_staff_or_personal_data(bundle):
     p = analysis.public_view(D)

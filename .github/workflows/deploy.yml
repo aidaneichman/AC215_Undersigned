@@ -84,16 +84,18 @@ jobs:
           echo "SHA=$SHA" >> "$GITHUB_ENV"
           echo "DIGEST=$DIGEST" >> "$GITHUB_ENV"
 
-      - name: Install Pulumi and the infra program
+      - name: Install the infra program (Pulumi.yaml uses the uv toolchain)
+        uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+        working-directory: infra
+
+      - name: Preview with Pulumi
         uses: pulumi/actions@v6
         with:
           command: preview
           stack-name: ${{ vars.PULUMI_STACK }}
           work-dir: infra
-          config-map: '{"oversightImage": {"value": "${{ env.IMAGE }}@${{ env.DIGEST }}", "secret": false}}'
-      - uses: astral-sh/setup-uv@v5
-      - run: uv sync --frozen
-        working-directory: infra
+          config-map: '{"undersigned:oversightImage": {"value": "${{ env.IMAGE }}@${{ env.DIGEST }}", "secret": false}}'
 
       - name: Roll out with Pulumi
         uses: pulumi/actions@v6
@@ -101,7 +103,7 @@ jobs:
           command: up
           stack-name: ${{ vars.PULUMI_STACK }}
           work-dir: infra
-          config-map: '{"oversightImage": {"value": "${{ env.IMAGE }}@${{ env.DIGEST }}", "secret": false}}'
+          config-map: '{"undersigned:oversightImage": {"value": "${{ env.IMAGE }}@${{ env.DIGEST }}", "secret": false}}'
           comment-on-summary: true
 
       - name: Wait for the rollout

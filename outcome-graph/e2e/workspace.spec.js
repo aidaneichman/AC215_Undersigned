@@ -90,3 +90,19 @@ test("a second writer never overwrites the first", async ({ page }) => {
   expect(sent.at(-1).body.body).toContain("Text from Ana.");
   expect(sent.at(-1).body.body).toContain("Text from Ben.");
 });
+
+test("a candidate for a significant comment is confirmed by a person", async ({ page }) => {
+  await stub(page);
+  const sent = [], item = { id: "c1", rank: 1, letter_id: "L-0001", quote: "It costs <b>$5</b> a line.", side: "for", who: "Denver Water", kinds: ["Costs"], issue_id: "I1", label: YEARS.label, backers: 12, state: null, by: null, at: null };
+  await page.route("**/api/workspace/LCRI/candidates**", async (route) => {
+    if (route.request().method() === "PUT") { sent.push(route.request().postDataJSON()); return route.fulfill({ json: {} }); }
+    const left = sent.length ? [] : [item];
+    return route.fulfill({ json: { total: left.length, offset: 0, items: left, kinds: [["cost", "Costs"]], counts: { open: left.length, confirmed: sent.length, dismissed: 0 } } });
+  });
+  await page.goto("/rule/LCRI/workspace?view=candidates");
+  await expect(page.locator(".ws-cand")).toContainText("It costs <b>$5</b> a line.");
+  await expect(page.locator(".ws-cand")).toContainText("May bring: costs");
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.locator(".ws-cand")).toHaveCount(0);
+  expect(sent).toEqual([{ state: "confirmed" }]);
+});

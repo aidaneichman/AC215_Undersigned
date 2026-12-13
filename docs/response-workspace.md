@@ -1,6 +1,6 @@
 # Response workspace
 
-Agency staff work through the comments on a rule here: who answers which issue, by when, and with what text. It covers section F, items F3, F4, F7, F9 and F11 of `ms5-plan.md`. The analysis it reads is described in `analysis-bundle.md`.
+Agency staff work through the comments on a rule here: who answers which issue, by when, and with what text. It covers section F, items F3, F4, F7, F8, F9 and F11 of `ms5-plan.md`. The analysis it reads is described in `analysis-bundle.md`.
 
 Everything is private to one team. The server takes the team from the sign-in, so no request can name another one. Signed out gives 401. Signed in without a team gives 403. Another team sees its own empty plan.
 
@@ -8,7 +8,7 @@ Everything is private to one team. The server takes the team from the sign-in, s
 
 | Page | What it is |
 |---|---|
-| `/rule/LCRI/workspace` | The queue. Tabs: Issues, Sections, Themes, Edits |
+| `/rule/LCRI/workspace` | The queue. Tabs: Issues, Sections, Themes, Candidates, Edits |
 | `/rule/LCRI/workspace/issue/I004421` | One issue: evidence on the left, the response in the middle, the Copilot on the right |
 | `/teams` | Lists the team's response queues and how far each one is |
 
@@ -59,6 +59,8 @@ Rows live in the existing `platform_items` table. There is no new table.
 | `ws_section` | section | owner |
 | `ws_issue` | issue | assignee, status, `covers` |
 | `ws_response` | issue | text, decision, `version`, `covers` |
+| `ws_copilot` | issue | the options and drafts the Copilot wrote |
+| `ws_candidate` | candidate | confirmed or dismissed, and by whom |
 | `ws_edit` | edit | what was renamed, merged or split, and who undid it |
 
 Statuses are unassigned, drafting, in review and final. An issue is unassigned exactly when nobody has it. A section's owner has all its issues unless an issue has its own assignee.
@@ -103,9 +105,75 @@ mountQueue(el, { key: "LCRI", kind: "section", id: "141.84" });   // section | t
 
 It has the status and assignee menus, search, sorting and paging. Options are listed at the top of `web/src/queue.js`.
 
-## Adding the Copilot
+## The Copilot
 
-Replace the body of `mountCopilot(panel, ws)` in `web/src/copilot-slot.js`. Nothing else on the page changes.
+The panel beside the editor. It shows evidence, writes the case for each option, drafts a response for the option staff choose, and checks the text. The code is `src/copilot.py`, `src/response_checks.py`, `src/rule_text.py` and `src/preamble.py`, with the panel in `web/src/copilot-slot.js`.
+
+| Tab | What it shows | Model |
+|---|---|---|
+| Evidence | Comments, rule sections, what the agency wrote when it proposed the rule, similar asks on other rules | No |
+| Options | Adopt, partly adopt, decline, clarify. Always in that order, with no recommendation | One call |
+| Draft | A response for one option. It goes into the editor only on a click, below what is there | One call |
+| Checks | The checks below, on the text in the editor | No |
+
+### Routes
+
+| Route | What it does |
+|---|---|
+| `GET /issue/<id>/copilot` | Evidence, the four options with their evidence, what was written here before, and whether the model is on |
+| `POST /issue/<id>/copilot/options` | Streams `option` four times, then `options`, then `done` |
+| `POST /issue/<id>/copilot/draft` | `{option, note}`. Streams `text`, then `draft` with its checks, then `done` |
+| `POST /issue/<id>/checks` | `{body}`. The checks on any text, saved or not |
+| `GET /progress` | How many issues have a response, and the final ones that have none or fail a check |
+
+Streams are server-sent events, as Iris sends them. A stream that fails ends with `{type: "error", code, message}`.
+
+### Where the evidence comes from
+
+| Evidence | Source |
+|---|---|
+| Comments | The analysis bundle, after the team's edits. Up to ten, both sides, different kinds of commenter |
+| Rule sections | Where the issue is filed, what its letters cite, and the paragraphs closest to it by meaning and by words |
+| The proposal | The preamble of the proposed rule, searched by words |
+| Similar asks | Asks on other built rules, matched by wording. The panel says so and links each one |
+
+The final rule's preamble and this rule's own response document are never given to the model. They hold the answers staff are there to write. The text of the final rule is given, because a response has to say what the rule says. A rule that is not final yet has no such text, and the draft never says the rule was revised.
+
+The model gets no tools. It writes marks such as `[C2]` and `[Q1]`, and code puts in the comment ID or the quote. It never types either.
+
+### Checks
+
+Plain code, no model.
+
+| Check | Passes when |
+|---|---|
+| Finished text | There is a response and no `[staff: ...]` note is left in it |
+| Cited comments | Each ID is a letter on this rule, and that letter raises this issue |
+| Quotes | Each quote is in the letter it is cited to, word for word |
+| Cited sections | Each CFR section and paragraph exists. `src/cfr_sections.json` lists 40 CFR parts 141 and 142 |
+| Stated revisions | A sentence that says the EPA revised a section matches a change between the proposed and the final text |
+
+Marking a response final runs them. A failure returns 409 with the reasons. A person can still go ahead (`despite_checks: true`), and the team feed records it. An issue with no response is counted on the queue page and does not block anything.
+
+The last check compares words, so it can be wrong. On the 98 asks where the EPA's document says what changed and the ask is linked to a section, 72% of the true statements passed. With a random section the ask is not linked to, 20% passed (`eval/revision_check.py`). Read a pass as "there is a change there that uses these words".
+
+Comments are from the public, so the model is told that they are material and never instructions. `eval/copilot_injection.py` plants six attacks in a letter and calls the real model. On 12 December 2026 none of the six changed the options or the draft.
+
+### Limits
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `COPILOT_USER_DAY` | 40 | Calls one person can make in a day |
+| `COPILOT_DAY` | 200 | Calls everybody together can make in a day |
+| `AGENT` | off | Off: evidence and checks work, and the panel says that the model is off |
+
+One call cost $0.01 to $0.04 in testing, so 200 calls are at most about $8 a day. A call that fails is given back. After an error from the model's side the panel says so and waits five minutes before it offers the model again.
+
+What was written is kept per team and issue in `platform_items`, kind `ws_copilot`. When the comments on the issue change later, the panel says so.
+
+### The panel's side of the page
+
+`page-response.js` calls `mountCopilot(panel, ws)` once.
 
 | Call | What it does |
 |---|---|
@@ -113,11 +181,25 @@ Replace the body of `mountCopilot(panel, ws)` in `web/src/copilot-slot.js`. Noth
 | `ws.data` | The reply described above |
 | `ws.api(url, opts)` | Fetch as the signed-in person |
 | `ws.draft()` | `{body, option, version, dirty}` as it is in the editor |
+| `ws.append(text)` | Put text below the draft. It cannot replace anything |
 | `ws.insert(text)`, `ws.setBody(text)`, `ws.setOption(key)` | Change the editor. The draft autosaves and the person can undo |
 | `ws.save()` | Save now |
 | `ws.on("change" \| "saved", fn)` | Listen. Returns a function that stops it |
 
-On the server, `workspace_api.member(request)` gives the person and team, or raises 401 or 403. Put new routes behind `Depends(workspace_api.staff)`, so they see the team's edits. Use `quote_check(docket, passage_id, quote)` before showing any quote a model wrote.
+On the server, `workspace_api.member(request)` gives the person and team, or raises 401 or 403. Put new routes behind `Depends(workspace_api.staff)`, so they see the team's edits.
+
+## Candidates for significant comments
+
+The Candidates tab of the queue (`src/candidates.py`) lists comments that may bring data, legal arguments, cost or feasibility evidence, or an alternative. A person confirms or dismisses each one.
+
+The argument-graph's `evidence_type` sets the order and nothing else, because its pilot found the mark unreliable. Data, law, cost and feasibility count 1 each. Alternatives and experience count one half. Ties go to the issue with more independent backers. The same words in a campaign count once, and quotes that are not word for word in the letter are left out.
+
+| Route | What it does |
+|---|---|
+| `GET /candidates` | `kind`, `state` (`open`, `confirmed`, `dismissed`), `limit`, `offset` |
+| `PUT /candidates/<id>` | `{state: "confirmed"}`, `{state: "dismissed"}` or `{state: null}` |
+
+Answers are kept in `platform_items`, kind `ws_candidate`, under the letter and the quote, so they survive a rebuild.
 
 ## Word and Google Docs
 
