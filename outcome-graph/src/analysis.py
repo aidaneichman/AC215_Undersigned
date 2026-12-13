@@ -208,7 +208,11 @@ def built(docket: str) -> Bundle:
         hit = _CACHE.get(docket)
         if hit and hit[0] == stamp:
             return hit[1]
-    rd = lambda n: pd.read_parquet(d / n)
+    def rd(n):
+        t = pd.read_parquet(d / n)
+        if "ask" in t.columns:  # a claim with no stated request reads as None, not a float NaN
+            t["ask"] = t["ask"].astype(object).where(t["ask"].notna(), None)
+        return t
     asks = rd("asks.parquet") if (d / "asks.parquet").exists() else pd.DataFrame(columns=["ask_id", "label", "verdict", "code", "changed"])
     b = Bundle(
         docket=docket, dir=d, manifest=json.loads(m.read_text()), claims=rd("claims.parquet"),

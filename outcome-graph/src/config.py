@@ -52,3 +52,7 @@ LIMITS = {
     ("anon", "speak"): int(os.environ.get("ANON_SPEAK", "40")),
     ("user", "speak"): int(os.environ.get("USER_SPEAK", "300")),
 }
+
+# The Copilot beside the response workspace (copilot.py). Each options or draft step is one model call.
+COPILOT_USER_DAY = int(os.environ.get("COPILOT_USER_DAY", "40"))  # calls one person can make in a day
+COPILOT_DAY = int(os.environ.get("COPILOT_DAY", "200"))  # calls everybody together can make in a day

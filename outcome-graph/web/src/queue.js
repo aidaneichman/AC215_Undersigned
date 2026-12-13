@@ -7,7 +7,7 @@
 // Options: title (text before the count), onChange (called after a status or assignee was saved), actions (an
 // array of { label, min, run(ids, issues) } buttons shown while issues are picked). Returns { reload }.
 // It needs a signed-in team member; anyone else sees why it is empty.
-import { $, $$, api, esc, fmt, toast, gate } from "./ui.js";
+import { $, $$, api, esc, fmt, toast, gate, modal } from "./ui.js";
 import { teamFetch } from "./team-client.js";
 import "./workspace.css";
 
@@ -32,6 +32,20 @@ export async function download(url) {
   a.download = /filename="([^"]+)"/.exec(r.headers.get("content-disposition") || "")?.[1] || "responses.docx";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/** Save a status or an assignee. Marking a response final runs the checks on the server first; when one
+ *  fails, the person sees which and decides. Resolves null when they go back. */
+export async function setIssues(url, json) {
+  const r = await api(`${url}/issues`, { method: "PUT", json });
+  const failed = r._detail?.failed;
+  if (!failed) return r;
+  return new Promise((done) => {
+    let sure = false;
+    const m = modal(`<h3>${esc(r._detail.message)}</h3><div class="ws-failed">${failed.slice(0, 12).map((f) => `<p>${json.issue_ids.length > 1 ? `<b>${esc(f.label)}</b>` : ""}${f.why.map((x) => `<span>${esc(x)}</span>`).join("")}</p>`).join("")}${failed.length > 12 ? `<p>${plural(failed.length - 12, "more response")}</p>` : ""}</div>
+      <p>The Checks tab beside each response says what is wrong.</p><div class="row-btns"><button type="button" class="sf-btn" data-anyway>Mark final anyway</button><button type="button" class="sf-btn primary" data-close>Go back</button></div>`, () => { if (!sure) done(null); });
+    $("[data-anyway]", m.el).addEventListener("click", () => { sure = true; m.close(); done(api(`${url}/issues`, { method: "PUT", json: { ...json, despite_checks: true } })); });
+  });
 }
 
 /** What a visitor without a team sees on any workspace page. */
@@ -98,8 +112,8 @@ export function mountQueue(el, { key, kind = "", id = "", title = "", onChange, 
   }
 
   async function save(ids, change) {
-    const r = await api(`${url}/issues`, { method: "PUT", json: { issue_ids: ids, ...change } });
-    if (r._err) { toast(r._err); draw(); return; }
+    const r = await setIssues(url, { issue_ids: ids, ...change });
+    if (!r || r._err) { if (r) toast(r._err); draw(); return; }
     const by = Object.fromEntries(r.items.map((x) => [x.issue_id, x]));
     S.items = S.items.map((i) => ({ ...i, ...(by[i.issue_id] || {}) }));
     draw();
