@@ -12,9 +12,10 @@ How Undersigned is tested, including Oversight (the application in `outcome-grap
 | [httpx](https://www.python-httpx.org/) | `api-service` | the integration tests call the running API over HTTP |
 | FastAPI `TestClient` | `api-service`, `outcome-graph` | the tests call the app in-process, no server |
 | [Vitest](https://vitest.dev/) + [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/) + jsdom | `frontend` | render the page in a simulated browser with `fetch` faked |
-| [Vitest](https://vitest.dev/) + jsdom | `outcome-graph/web` | `esc()`, catalog tiles, request-button and slots helpers (issue #126; ESLint follows in a later change) |
+| [Vitest](https://vitest.dev/) + jsdom | `outcome-graph/web` | `esc()`, catalog tiles, request-button and slots helpers (issue #126) |
 | [Playwright](https://playwright.dev/) | `outcome-graph/e2e` | opens the running application in Chromium and clicks through it |
 | [ESLint](https://eslint.org/) (flat config, `eslint-plugin-react`, `eslint-plugin-react-hooks`) | `frontend` | linting |
+| [ESLint](https://eslint.org/) (flat config, [`eslint-plugin-no-unsanitized`](https://github.com/mozilla/eslint-plugin-no-unsanitized)) | `outcome-graph/web` | linting; a value put into `innerHTML` must go through `esc()` |
 | Docker Compose | CI `integration` and `oversight-e2e` jobs | brings up the real services the integration and browser tests run against |
 | GitHub Actions | `.github/workflows/ci.yml` | runs everything above; `dorny/test-reporter` puts the per-test results in the run summary |
 | [pre-commit](https://pre-commit.com/) | repo root | runs the linters and file checks before each commit |
@@ -146,7 +147,7 @@ Functions less than half covered, and modules with no tests, by container. Most 
 
 ## Before you commit
 
-`.pre-commit-config.yaml` runs on every `git commit`, in seconds, on the files you changed: file checks (YAML, JSON, TOML, merge markers, files over 2 MB, private keys), Ruff lint and format for Python, and ESLint for the frontend. A failure stops the commit until it is fixed. CI runs the same linters again after the push, so `--no-verify` only moves the failure to GitHub. Install once with `uv tool install pre-commit && pre-commit install`; `pre-commit run --all-files` checks everything by hand.
+`.pre-commit-config.yaml` runs on every `git commit`, in seconds, on the files you changed: file checks (YAML, JSON, TOML, merge markers, files over 2 MB, private keys), Ruff lint and format for Python, and ESLint for `frontend` and `outcome-graph/web`. A failure stops the commit until it is fixed. CI runs the same linters again after the push, so `--no-verify` only moves the failure to GitHub. Install once with `uv tool install pre-commit && pre-commit install`; `pre-commit run --all-files` checks everything by hand.
 
 Ruff reads each container’s `pyproject.toml`; `scripts/` and `status/` use the root one, which selects the same rules with line length relaxed because their long lines are HTML and CSS templates. The whitespace fixers skip `docs/evidence/`, `linker-train/logs/` and test fixtures, which are captured output.
 
@@ -190,9 +191,14 @@ npm run build
 ```bash
 cd outcome-graph/web
 npm ci
+npm run lint
 npm test             # vitest run
 npm run build
 ```
+
+The pages build HTML as strings, so ESLint fails on an `innerHTML` whose values don't go through `esc()`. It only recognizes a direct `esc()` call, so it also flags safe code such as `rows.map(tile).join("")`.
+
+The problems that were there when ESLint was added (236 HTML assignments, not yet reviewed one by one, and 22 unused variables or empty blocks) are counted per file in `eslint-suppressions.json`. Going over a file's count fails. Because it is a count, replacing an old problem with a new one in the same file is not caught. After fixing some, run `npm run lint:prune` and commit the lower counts; `npm run lint` fails until you do. Don't raise the counts to get a new problem through.
 
 **Browser tests** (needs Docker and Node 22):
 
@@ -227,6 +233,6 @@ If you already have the full stack up from `docker compose up`, skip the compose
 
 ## Reading CI
 
-Open the run under Actions. The job list shows one `test (<container>)` job per container, `frontend`, `oversight-web` (Vitest and build for the Oversight pages), `oversight-e2e` (the browser tests) and `integration`. Below the graph, the summary has a `tests` section per job with every test name, its outcome and duration (from `dorny/test-reporter`), and an Artifacts box with the ten `coverage-<container>` files and `playwright-report`. A container's coverage table is in its pytest step's log.
+Open the run under Actions. The job list shows one `test (<container>)` job per container, `frontend`, `oversight-web` (ESLint, Vitest and build for the Oversight pages), `oversight-e2e` (the browser tests) and `integration`. Below the graph, the summary has a `tests` section per job with every test name, its outcome and duration (from `dorny/test-reporter`), and an Artifacts box with the ten `coverage-<container>` files and `playwright-report`. A container's coverage table is in its pytest step's log.
 
 A `test` job turns red for a lint error, a failing test, or coverage under the floor (70%; 75% for `outcome-graph`). `integration` waits for all `test` jobs and is skipped if any fails.
