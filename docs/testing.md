@@ -28,19 +28,20 @@ Each Python container has a `tests/` folder next to its `src/`. They run offline
 
 | Container | Tests | What they pin |
 |---|---|---|
-| `data-collector` | 26 | the Regulations.gov client with a stubbed API: paging, checkpoints, key rotation on 429, retries on server and network errors, attachment downloads and what is recorded when one fails |
-| `data-processor` | 72 | one record per letter, PDF text and OCR, tokenization, attachment selection, pointer regressions, EPA's campaign plan for a whole docket |
+| `data-collector` | 29 | the Regulations.gov client with a stubbed API: paging, checkpoints, key rotation on 429, retries on server and network errors, attachment downloads and what is recorded when one fails |
+| `data-processor` | 106 | one record per letter, PDF text and OCR, tokenization, attachment selection, pointer regressions, EPA's campaign plan for a whole docket |
 | `campaign-builder` | 78 | exact-match and MinHash grouping, containment for personalized letters, letters reworded by a model and the meaning pass that finds them, the B-cubed scorer on hand-worked examples, the saved pipeline contract |
 | `passage-stage` | 53 | the citation reader (three families, lists, what it must not match), sentence splitting, glyph repair, the stage end to end |
 | `rule-passages` | 100 | Federal Register collection, chunking that never crosses a section, the ChromaDB store, BM25 and dense retrieval, merged ranking, the eval scorer, config |
-| `response-index` | 23 | parsing the response-to-comments layout, aligning proposed and final rule text, the stage end to end |
-| `api-service` | 55 | every endpoint through FastAPI's `TestClient`: `/health`, `/retrieve`, `/link` (with and without a model), `/rules/{docket}/sections`, `/rules/{docket}/passages`, section counts from `links.parquet`, and the 422s for bad bodies |
-| `linker-train` | 26 | the contrastive trainer's batch logic and same-section masking, the promotion gate's three outcomes, accuracy and paired-difference scoring with comment-level resampling, reading the saved baselines, and the linking set's masking, windows and by-comment split |
-| `argument-graph` | 46 | the extractor harness, quote check, candidate pairs and union-find, issue counts, the LLM call wrapper (cache, re-ask, budget guard), the preamble label parser, the stage end to end on a fake backend |
-| `outcome-graph` | 172 | Oversight's API, in the next table |
+| `response-index` | 26 | parsing the response-to-comments layout, aligning proposed and final rule text, the stage end to end |
+| `api-service` | 57 | every endpoint through FastAPI's `TestClient`: `/health`, `/retrieve`, `/link` (with and without a model), `/rules/{docket}/sections`, `/rules/{docket}/passages`, section counts from `links.parquet`, and the 422s for bad bodies |
+| `linker-train` | 35 | the contrastive trainer's batch logic and same-section masking, the promotion gate's three outcomes, accuracy and paired-difference scoring with comment-level resampling, reading the saved baselines, the linking set's masking, windows and by-comment split, and the zero-shot baseline's prompt, parsing and ledger |
+| `argument-graph` | 49 | the extractor harness, quote check, candidate pairs and union-find, issue counts, the LLM call wrapper (cache, re-ask, budget guard), the preamble label parser, the stage end to end on a fake backend |
+| `outcome-graph` | 285 | Oversight's API, in the next table |
+| `infra` | 26 | the Pulumi programs against fake cloud calls: the cluster, Oversight's Deployment and its autoscaler, api-service on the cluster, the Cloud Run dev copy, and the load test's guard |
 | `frontend` | 21 | the rule page in jsdom: sections listed in reading order, loading and error states, the docket picked from the address or from `/health`, the section panel and its passages; `fetch` is faked per route |
 
-Counts are from Dec 11, 2026. One of `data-processor`'s tests is skipped there (`test_downstream`, which needs `campaign-builder` installed).
+Counts are from Dec 12, 2026. One of `data-processor`'s tests is skipped there (`test_downstream`, which needs `campaign-builder` installed). 42 of `outcome-graph`'s are the intake job's, which run on a real Postgres on Python 3.12 only.
 
 **Oversight's 172 tests** run on a small made-up rule (`tests/fakedata.py`), with no database, no model and no network:
 
@@ -67,13 +68,13 @@ Two of these cross a container boundary and are closer to integration tests: `da
 
 These tests are skipped unless `API_URL` is set, and `uv run pytest` in `api-service` ignores the `tests/integration` folder (`addopts` in `pyproject.toml`), so the unit run stays offline.
 
-The CI job also checks the documented local URLs: `http://localhost:3000/` serves the page and `http://localhost:3000/api/health` is forwarded by nginx to the API.
+The CI job also checks the old rule page: `http://localhost:3000/` serves it and `http://localhost:3000/api/health` is forwarded by nginx to the API. Oversight is http://localhost:8080.
 
 The stack for this comes up from a clean clone with no `.env` and no secrets: `docker-compose.ci.yml` overrides `docker-compose.yml` to drop the secrets mount and the dependency on the batch chain, and the Federal Register API needs no key.
 
 ### System tests: a real browser on the real application
 
-Playwright, in `outcome-graph/e2e/`, runs 12 tests. It drives Chromium against the Oversight compose stack: Postgres, the Auth emulator, and the page on port 8080. The `oversight-e2e` job runs `npx playwright test` and uploads the HTML report as `playwright-report`. A failed test keeps a screenshot and a trace in that report. These tests do not start the Chroma stack on ports 3000 and 8000. The two `curl` checks above are still what CI does for that older page.
+Playwright, in `outcome-graph/e2e/`, runs 26 tests in 10 specs. It drives Chromium against the Oversight compose stack: Postgres, the Auth emulator, and the page on port 8080. The `oversight-e2e` job runs `npx playwright test` and uploads the HTML report as `playwright-report`. A failed test keeps a screenshot and a trace in that report. These tests do not start the Chroma stack on ports 3000 and 8000. The two `curl` checks above are still what CI does for that older page.
 
 | Spec | What it covers |
 |---|---|
@@ -81,7 +82,12 @@ Playwright, in `outcome-graph/e2e/`, runs 12 tests. It drives Chromium against t
 | `coach.spec.js` | The coach tab is removed when the stack has no model key. |
 | `team.spec.js` | One account creates a team and invites a second person, and both names show on the member list. |
 | `storefront.spec.js` | The home page lists the ready rules. A search opens the best match. A ready rule's card opens its overview. A section lists the passages that cite it. Iris opens and closes. A search with no match offers a request by docket ID. Requesting a rule that is not built asks a signed-out visitor to sign in. The requests page asks a signed-out visitor to sign in. |
+| `workspace.spec.js` | The response queue and its API refuse a signed-out visitor. With stubbed replies: issues are listed by backers, assigned and merged, a quote goes into a draft and the draft is saved, and a second writer never overwrites the first. |
 | `tour.spec.js` | `?tour=1` starts the map tour, Next advances it, and Escape closes it. |
+| `analysis.spec.js` | Signed out, the analysis asks for a sign-in and the public *Raised* page opens. A team member opens all five views, an item and the rest of its issues. Placing a letter by hand moves the coverage meter and can be taken back. On a phone the graph becomes a list. |
+| `mycomment.spec.js` | A comment ID lists EPA's answers to it; an ID EPA never quotes gets a plain answer. |
+| `section-links.spec.js` | The Sections tab shows the passages the model linked next to the ones that cite a section. |
+| `admin.spec.js` | The request queue: processing runs hourly, approving a request, and the second approval before a build. |
 
 A real answer from Iris is not tested in CI, because it costs money and changes every time. The backend tests check everything around it with a fake model.
 
@@ -91,22 +97,23 @@ A real answer from Iris is not tested in CI, because it costs money and changes 
 
 ### Containers held to 70%
 
-MS5 requires at least 70% line coverage for API and backend code. We count as backend every container that serves or transforms data in the running system: `api-service`, `outcome-graph`, and the seven pipeline stages `data-collector`, `data-processor`, `campaign-builder`, `passage-stage`, `rule-passages`, `response-index` and `argument-graph`. Each one's `pyproject.toml` sets `[tool.coverage.report] fail_under = 70` (`outcome-graph` keeps 75), so its CI job fails below the floor. `linker-train` is reported without a floor: it is a training job, and most of its code runs only inside a Vertex AI job.
+MS5 requires at least 70% line coverage for API and backend code. We count as backend every container that serves or transforms data in the running system: `api-service`, `outcome-graph`, and the seven pipeline stages `data-collector`, `data-processor`, `campaign-builder`, `passage-stage`, `rule-passages`, `response-index` and `argument-graph`. Each one's `pyproject.toml` sets `[tool.coverage.report] fail_under = 70` (`outcome-graph` keeps 75), so its CI job fails below the floor. `linker-train` and `infra` are reported without a floor: one is a training job whose code runs only inside a Vertex AI job, the other a Pulumi program that runs against GCP.
 
-Coverage on Dec 11, 2026, from `uv run pytest -q --cov` in each container:
+Coverage on 13 Dec 2026, from `uv run pytest -q --cov` in each container:
 
 | Container | Statements | Missed | Covered | Floor |
 |---|---|---|---|---|
 | `campaign-builder` | 552 | 17 | 97% | 70 |
-| `response-index` | 540 | 23 | 96% | 70 |
+| `response-index` | 581 | 23 | 96% | 70 |
 | `passage-stage` | 291 | 12 | 96% | 70 |
-| `api-service` | 309 | 18 | 94% | 70 |
+| `api-service` | 315 | 18 | 94% | 70 |
 | `rule-passages` | 841 | 75 | 91% | 70 |
-| `data-collector` | 299 | 41 | 86% | 70 |
-| `outcome-graph` | 4,646 | 815 | 82% | 75 |
-| `argument-graph` | 1,126 | 211 | 81% | 70 |
-| `data-processor` | 583 | 125 | 79% | 70 |
+| `data-collector` | 314 | 42 | 87% | 70 |
+| `outcome-graph` | 7,021 | 887 | 87% | 75 |
+| `argument-graph` | 1,152 | 211 | 82% | 70 |
+| `data-processor` | 652 | 126 | 81% | 70 |
 | `linker-train` | 978 | 745 | 24% | none |
+| `infra` | reported in CI | | | none |
 
 The Oversight number leaves out `src/jobs/`, the scheduled jobs, which need the network and a database.
 
@@ -118,7 +125,7 @@ Functions less than half covered, and modules with no tests, by container. Most 
 |---|---|---|---|
 | `outcome-graph` | `extract.py`, `assign.py` (0%) | whole modules | call Claude through `claude -p` when a rule is built |
 | `outcome-graph` | `build.py` (12%) | `layout`, `code_key`, `mean_angle`, `edge`, `section_node`, `outcome`, `embed`, `main` | builds `graph.json` from a rule's full data |
-| `outcome-graph` | `server.py` (74%) | the HTML routes (`landing`, `map_page`, `rule_page`, `admin_page` and about twenty more), `warm`, `_startup` | covered by the 12 Playwright specs, not by pytest |
+| `outcome-graph` | `server.py` (74%) | the HTML routes (`landing`, `map_page`, `rule_page`, `admin_page` and about twenty more), `warm`, `_startup` | covered by the Playwright specs, not by pytest |
 | `outcome-graph` | `agent.py` (57%) | `_run_cli` | shells out to Claude Code |
 | `outcome-graph` | `db.py`, `platform_api.py`, `teams.py` | `migrate` | needs Postgres |
 | `outcome-graph` | `mcp_server.py` | `_coach` | needs a model |
