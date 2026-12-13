@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Who is loudest?</title>
+<style>
+  :root {
+    --bg: #ffffff; --surface: #f6f7f9; --line: rgba(15, 23, 42, 0.10);
+    --ink: #0f1726; --ink2: #3b4658; --ink3: #5f6b7e; --ink4: #98a2b3;
+    --em: #0f9e6e; --em-soft: rgba(15, 158, 110, 0.12); --copy: #c48a0c; --copy-soft: rgba(196, 138, 12, 0.18);
+    --ease: cubic-bezier(0.16, 1, 0.3, 1); --row: 46px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.4 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 14px; }
+  h2 { margin: 0 0 2px; font-size: 17px; }
+  .lede { margin: 0 0 12px; color: var(--ink2); }
+  .switch { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px; margin-bottom: 12px; }
+  .switch button { border: 0; background: transparent; padding: 7px 14px; border-radius: 999px; font: inherit; color: var(--ink2); cursor: pointer; }
+  .switch button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .switch button:focus-visible { outline: 2px solid var(--em); outline-offset: 2px; }
+  .board { position: relative; height: calc(var(--row) * 10); }
+  .row { position: absolute; left: 0; right: 0; height: calc(var(--row) - 6px); display: grid;
+         grid-template-columns: 38px minmax(0, 1fr) 46px; gap: 10px; align-items: center;
+         transition: transform 700ms var(--ease), opacity 500ms var(--ease); }
+  .rank { color: var(--ink4); font-variant-numeric: tabular-nums; text-align: right; }
+  .body { min-width: 0; }
+  .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .label small { color: var(--ink3); margin-left: 6px; }
+  .bar { position: relative; height: 8px; margin-top: 4px; background: var(--surface); border-radius: 4px; overflow: hidden; }
+  .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; transition: width 700ms var(--ease), background 300ms; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .row.new .label { color: var(--em); }
+  .row.new .rank::before { content: "▲ "; color: var(--em); font-size: 10px; }
+  .foot { margin: 10px 0 0; color: var(--ink3); font-size: 12px; }
+  .key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+  @media (prefers-reduced-motion: reduce) { .row, .bar i { transition: none; } }
+</style>
+</head>
+<body>
+<div class="card">
+  <h2>Who is loudest?</h2>
+  <p class="lede">The ten points made most often in comments on the lead pipe rule. Switch the count and see which stay on top.</p>
+  <div class="switch" role="group" aria-label="How to count">
+    <button type="button" data-mode="copies" aria-pressed="true">Count every letter</button>
+    <button type="button" data-mode="independent" aria-pressed="false">Count each campaign once</button>
+  </div>
+  <div class="board" id="board" aria-live="polite"></div>
+  <p class="foot" id="foot"></p>
+</div>
+<script>
+const DATA = /*DATA*/;
+const board = document.getElementById("board");
+const foot = document.getElementById("foot");
+const ROW = 46;
+const rows = DATA.rows.map((r) => {
+  const el = document.createElement("div");
+  el.className = "row";
+  el.innerHTML = `<span class="rank"></span>
+    <div class="body"><div class="label" title=""></div><div class="bar"><i></i></div></div>
+    <span class="num"></span>`;
+  el.querySelector(".label").textContent = r.label;
+  const sec = document.createElement("small");
+  sec.textContent = r.section;
+  sec.title = r.section_title;
+  el.querySelector(".label").appendChild(sec);
+  el.querySelector(".label").title = `${r.label} (${r.section}, ${r.section_title})`;
+  board.appendChild(el);
+  return { ...r, el };
+});
+
+function show(mode) {
+  const key = mode === "copies" ? "copies" : "independent";
+  const order = [...rows].sort((a, b) => b[key] - a[key]);
+  const topCopies = new Set([...rows].sort((a, b) => b.copies - a.copies).slice(0, 10).map((r) => r.id));
+  const max = order[0][key];
+  order.forEach((r, i) => {
+    const visible = i < 10;
+    r.el.style.transform = `translateY(${(visible ? i : 10) * ROW}px)`;
+    r.el.style.opacity = visible ? 1 : 0;
+    r.el.setAttribute("aria-hidden", visible ? "false" : "true");
+    r.el.querySelector(".rank").textContent = visible ? i + 1 : "";
+    r.el.querySelector(".num").textContent = r[key].toLocaleString();
+    const bar = r.el.querySelector(".bar i");
+    bar.style.width = `${(100 * r[key]) / max}%`;
+    bar.style.background = key === "copies" ? "var(--copy)" : "var(--em)";
+    r.el.classList.toggle("new", key === "independent" && visible && !topCopies.has(r.id));
+  });
+  foot.innerHTML = key === "copies"
+    ? `<span class="key" style="background:var(--copy)"></span>Every letter that makes the point, form-letter copies included. Out of ${DATA.letters.toLocaleString()} letters on the Lead and Copper Rule Improvements (2024).`
+    : `<span class="key" style="background:var(--em)"></span>Distinct letters, with all copies of one form letter counted once. <b style="color:var(--em)">▲</b> marks points that only reach the top ten this way.`;
+  document.querySelectorAll(".switch button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+}
+
+document.querySelectorAll(".switch button").forEach((b) => b.addEventListener("click", () => show(b.dataset.mode)));
+show(location.hash === "#independent" ? "independent" : "copies");
+</script>
+</body>
+</html>
