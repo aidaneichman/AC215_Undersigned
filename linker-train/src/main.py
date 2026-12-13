@@ -77,7 +77,11 @@ def wandb_run(name: str, cfg: dict, group: str, tags: list[str]):
         return None
     import wandb
 
-    if not (os.environ.get("WANDB_API_KEY") or wandb.Api().api_key):  # env, or a `wandb login`
+    try:
+        key = os.environ.get("WANDB_API_KEY") or wandb.Api().api_key  # env, or a `wandb login`
+    except wandb.errors.UsageError:  # newer versions raise when there is no key
+        key = None
+    if not key:
         print("W&B: no key, so this run is not tracked. Run `uv run wandb login` first.")
         return None
 
