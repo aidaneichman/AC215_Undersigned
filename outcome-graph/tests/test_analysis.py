@@ -21,7 +21,9 @@ D = fakegraph.DOCKET
 @pytest.fixture(scope="module")
 def bundle(tmp_path_factory):
     out = config.DATA_ROOT / "analysis" / D
-    m = fakegraph.build_bundle(tmp_path_factory.mktemp("graph"), out, config.DATA_ROOT / "outcomes" / fakedata.MAIN)
+    m = fakegraph.build_bundle(
+        tmp_path_factory.mktemp("graph"), out, config.DATA_ROOT / "outcomes" / fakedata.MAIN
+    )
     yield m
     import shutil
 
@@ -37,7 +39,7 @@ def bundle(tmp_path_factory):
     ("Comment submitted by Bill and Ida Cole", "Bill and Ida Cole", "individual"),
     ("Comment submitted by Laura (no surname provided)", "Laura (no surname provided)", "individual"),
     ("Comment submitted by Clarksburg Water Board", "Clarksburg Water Board", "utility"),
-    ("Comment submitted by Ecology Center", "Ecology Center", "other"),
+    ("Comment submitted by Ecology Center", "Ecology Center", "advocacy"),
     ("Comment submitted by Heal the Bay", "Heal the Bay", "other"),
     ("Anonymous public comment", "", "unknown"),
     ("Mass Comment Campaign sponsoring organization unknown. (web)", "", "unknown"),
@@ -51,7 +53,11 @@ def test_commenter_from_title(title, org, kind):
 
 def test_people_are_never_named(bundle):
     names = {o["name"] for o in analysis.organizations(D)}
-    assert names == {"Denver Water", "Unleaded Kids", "Texas Commission on Environmental Quality (TCEQ)"}
+    assert names == {
+        "Denver Water",
+        "Unleaded Kids",
+        "Texas Commission on Environmental Quality (TCEQ)",
+    }
     raw = pd.read_parquet(analysis.bundle_dir(D) / "letters.parquet")
     assert "Jane Smith" not in raw.to_csv()
 
@@ -61,7 +67,11 @@ def test_backers_count_a_campaign_once_and_split_sides(bundle):
     by = {i["issue_id"]: i for i in analysis.issues(D)["items"]}
     assert (by["I1"]["backers"], by["I1"]["opponents"]) == (2, 1)
     # two campaign copies and Denver Water: two independent backers, four letters with copies
-    assert (by["I4"]["backers"], by["I4"]["n_letters"], by["I4"]["n_letters_incl_copies"]) == (2, 3, 4)
+    assert (by["I4"]["backers"], by["I4"]["n_letters"], by["I4"]["n_letters_incl_copies"]) == (
+        2,
+        3,
+        4,
+    )
 
 
 def test_label_comes_from_the_majority_side():
@@ -70,7 +80,13 @@ def test_label_comes_from_the_majority_side():
         "issue_id": ["I"] * 3, "ask": ["yes", "yes", "no"], "quote": ["q"] * 3, "stance": ["support", "support", "oppose"],
         "evidence_type": [[], [], None],
     })  # fmt: skip
-    pairs = pd.DataFrame({"claim_a": ["a", "a"], "claim_b": ["b", "c"], "verdict": ["same_ask", "same_issue_opposite_side"]})
+    pairs = pd.DataFrame(
+        {
+            "claim_a": ["a", "a"],
+            "claim_b": ["b", "c"],
+            "verdict": ["same_ask", "same_issue_opposite_side"],
+        }
+    )
     claims["side"] = claims["claim_id"].map(ab.sides(claims, pairs))
     assert claims["side"].tolist() == ["for", "for", "against"]
     issues = pd.DataFrame([{"issue_id": "I", "section_ref": "s", "label": "no", "label_claim_id": "c",
@@ -80,7 +96,9 @@ def test_label_comes_from_the_majority_side():
 
 
 def test_no_pairs_yet_means_everyone_is_for():
-    claims = pd.DataFrame({"claim_id": ["a"], "letter_id": ["1"], "campaign_id": [None], "issue_id": ["I"]})
+    claims = pd.DataFrame(
+        {"claim_id": ["a"], "letter_id": ["1"], "campaign_id": [None], "issue_id": ["I"]}
+    )
     assert ab.sides(claims, pd.DataFrame()) == {"a": "for"}
 
 
@@ -126,9 +144,13 @@ def test_icons_read_the_cache_first_and_fall_back_below_the_threshold():
 
 
 def test_asks_are_matched_by_meaning_not_wording():
-    iss = pd.DataFrame({"label": ["a b c", "a b d", "x y z"], "section_ref": ["s"] * 3, "independent": [3, 2, 1]})
+    iss = pd.DataFrame(
+        {"label": ["a b c", "a b d", "x y z"], "section_ref": ["s"] * 3, "independent": [3, 2, 1]}
+    )
     asks = pd.DataFrame({"ask_id": ["p", "q"], "label": ["a b c d", "x y z"]})
-    idx, score = ab.nearest_asks(fakegraph.embed(iss["label"].tolist()), fakegraph.embed(asks["label"].tolist()))
+    idx, score = ab.nearest_asks(
+        fakegraph.embed(iss["label"].tolist()), fakegraph.embed(asks["label"].tolist())
+    )
     cache: dict = {}
 
     def model(prompt, model="sonnet"):
@@ -149,7 +171,10 @@ def test_a_match_counts_only_when_the_second_model_agrees(second, want):
     iss = pd.DataFrame({"label": ["a b c"], "section_ref": ["s"], "independent": [3]})
     asks = pd.DataFrame({"ask_id": ["p"], "label": ["a b c d"], "quote": [None]})
     idx, score = ab.nearest_asks(fakegraph.embed(["a b c"]), fakegraph.embed(["a b c d"]))
-    model = lambda p, model="sonnet": ({"answers": {"1": second if model == ab.CONFIRM_MODEL else [1, "same"]}}, 0.1)
+    model = lambda p, model="sonnet": (
+        {"answers": {"1": second if model == ab.CONFIRM_MODEL else [1, "same"]}},
+        0.1,
+    )
     ids, how, _, _ = ab.check_asks(iss, asks, idx, score, {}, model, 1.0)
     assert (ids[0], how[0]) == want
 
@@ -159,7 +184,16 @@ def test_the_spend_cap_stops_the_ask_checks():
     asks = pd.DataFrame({"ask_id": ["p"], "label": ["a b c"]})
     idx, score = ab.nearest_asks(fakegraph.embed(["a b", "a c"]), fakegraph.embed(["a b c"]))
     calls = []
-    ab.check_asks(iss, asks, idx, score, {}, lambda *a: (calls.append(1), ({"answers": {}}, 5.0))[1], 1.0, batch=1)
+    ab.check_asks(
+        iss,
+        asks,
+        idx,
+        score,
+        {},
+        lambda *a: (calls.append(1), ({"answers": {}}, 5.0))[1],
+        1.0,
+        batch=1,
+    )
     assert len(calls) == 1
 
 
@@ -214,7 +248,10 @@ def test_issue_filters(bundle):
 def test_issue_page_has_sides_quotes_and_the_agency_ask(bundle):
     x = analysis.issue(D, "I1")
     assert x["ask"]["verdict"] == "declined"
-    assert {(o["name"], o["side"]) for o in x["organizations"]} == {("Denver Water", "for"), ("Unleaded Kids", "against")}
+    assert {(o["name"], o["side"]) for o in x["organizations"]} == {
+        ("Denver Water", "for"),
+        ("Unleaded Kids", "against"),
+    }
     assert x["by_type"]["against"] == {"advocacy": 1}
     assert analysis.issue(D, "I4")["campaigns"] == [{"campaign_id": "K1", "copies": 3}]
     assert analysis.issue(D, "I6")["ask"] is None
@@ -237,7 +274,9 @@ def test_coverage_and_manual_moves(bundle):
     assert [x["letter_id"] for x in analysis.unplaced_letters(D)["items"]] == ["L8", "L9"]
     moved = analysis.coverage(D, {"L8": "I6"})
     assert (moved["in_issue"], moved["manual"]) == (8, 1)
-    assert "L8" in {x["letter_id"] for x in analysis.letters_for_issue(D, "I6", {"L8": "I6"})["items"]}
+    assert "L8" in {
+        x["letter_id"] for x in analysis.letters_for_issue(D, "I6", {"L8": "I6"})["items"]
+    }
     # placing one campaign copy places the whole campaign
     assert analysis.letters_for_issue(D, "I6", {"L6": "I6"})["letters"] == 4
 
@@ -254,7 +293,14 @@ def test_every_kind_opens_a_graph_of_groups_never_letters(bundle):
         g = analysis.item_neighbourhood(D, kind, i)
         assert g["center"]["kind"] == kind and g["spokes"]
         assert "letter" not in json.dumps([n["kind"] for n in g["spokes"]])
-    for kind, i in (("section", "x"), ("theme", "x"), ("organization", "x"), ("type", "x"), ("issue", "x"), ("y", "x")):
+    for kind, i in (
+        ("section", "x"),
+        ("theme", "x"),
+        ("organization", "x"),
+        ("type", "x"),
+        ("issue", "x"),
+        ("y", "x"),
+    ):
         with pytest.raises(KeyError):
             analysis.item_neighbourhood(D, kind, i)
 
