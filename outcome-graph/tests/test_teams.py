@@ -1,5 +1,7 @@
 """Teams on the in-memory store, with two browsers playing two teammates via X-Dev-User."""
 
+import pytest
+
 ANA = {"X-Dev-User": "Ana Lopez"}
 BEN = {"X-Dev-User": "Ben"}
 
@@ -71,6 +73,57 @@ def test_heartbeat_shows_who_is_online(client):
     assert me["online"] is True and me["photo"] == "a.png"
     assert me["status"]["pos"] == [1.23, -2.0] and me["status"]["emote"] == "wave"
     assert me["status"]["label"] == "Reading TST"
+
+
+UNSAFE = [
+    "javascript:alert(1)",
+    " JavaScript:alert(1)",
+    "java\nscript:alert(1)",
+    "data:text/html,<script>alert(1)</script>",
+    "https://evil.example/rule/TST",
+    "//evil.example",
+    "/\\evil.example",
+    "/\t/evil.example",
+    "rule/TST",
+]
+
+
+@pytest.mark.parametrize("href", UNSAFE)
+def test_links_that_leave_the_site_are_dropped(client, href):
+    client.post("/api/team", json={"name": "T"}, headers=ANA)
+    post = {"kind": "note", "label": "look", "href": href}
+    p = client.post("/api/team/post", json=post, headers=ANA).json()
+    assert p["item"] == {"label": "look", "detail": None, "href": None}  # the note itself stays
+    client.post("/api/team/beat", json={"page": "rule", "href": href}, headers=ANA)
+    assert client.get("/api/team", headers=ANA).json()["members"][0]["status"]["href"] is None
+
+
+def test_links_to_this_site_are_kept(client):
+    client.post("/api/team", json={"name": "T"}, headers=ANA)
+    href = "/rule/TST?n=ask%3A9.7%3A0&tab=ask"
+    client.post("/api/team/post", json={"kind": "find", "label": "x", "href": href}, headers=ANA)
+    client.post("/api/team/beat", json={"page": "rule", "href": href}, headers=ANA)
+    t = client.get("/api/team", headers=ANA).json()
+    assert t["feed"][0]["item"]["href"] == href and t["members"][0]["status"]["href"] == href
+
+
+def test_unsafe_links_saved_earlier_are_not_served(client):
+    import teams
+
+    tid = client.post("/api/team", json={"name": "T"}, headers=ANA).json()["team"]["id"]
+    teams._post(
+        tid,
+        {"id": "dev:ana-lopez", "name": "Ana Lopez"},
+        "note",
+        {"label": "old", "href": UNSAFE[0]},
+    )
+    teams._M["status"]["dev:ana-lopez"] = {
+        "status": {"page": "rule", "href": UNSAFE[0]},
+        "at": teams._now(),
+    }
+    t = client.get("/api/team", headers=ANA).json()
+    assert t["feed"][0]["item"] == {"label": "old", "href": None}
+    assert t["members"][0]["status"]["href"] is None
 
 
 def test_leave_and_new_team_replaces_old(client):

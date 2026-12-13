@@ -115,7 +115,7 @@ def _members(tid: str) -> list[dict]:
         at = r.get("at")
         ts = at.timestamp() if hasattr(at, "timestamp") else (datetime.fromisoformat(at).timestamp() if at else 0)
         out.append({"id": r["user_id"], "name": r.get("name"), "email": r.get("email"), "photo": r.get("photo"),
-                    "org_type": r.get("org_type"), "role": r.get("role"), "status": r.get("status") or {},
+                    "org_type": r.get("org_type"), "role": r.get("role"), "status": _safe_link(r.get("status") or {}),
                     "seen": ts or None, "online": bool(ts) and time.time() - ts < ONLINE_S})
     return out
 
@@ -126,9 +126,9 @@ def _feed(tid: str, limit: int = 40) -> list[dict]:
                        ON m.team_id = f.team_id AND m.user_id = f.user_id
                        WHERE f.team_id = %s ORDER BY f.at DESC LIMIT %s""", tid, limit)
         return [{"id": r["id"], "user_id": r["user_id"], "name": r.get("name"), "kind": r["kind"],
-                 "item": r["item"], "at": r["at"].isoformat()} for r in rows]
+                 "item": _safe_link(r["item"]), "at": r["at"].isoformat()} for r in rows]
     with _L:
-        return [f for f in reversed(_M["feed"]) if f["team_id"] == tid][:limit]
+        return [{**f, "item": _safe_link(f["item"])} for f in reversed(_M["feed"]) if f["team_id"] == tid][:limit]
 
 
 def _post(tid: str, u: dict, kind: str, item: dict) -> dict:
@@ -178,6 +178,19 @@ class Post(BaseModel):
 
 def _clip(s: str | None, n: int) -> str | None:
     return s.strip()[:n] if isinstance(s, str) and s.strip() else None
+
+
+def _site_path(s: str | None) -> str | None:
+    """A link to a page on this site, or None. Teammates click these, and escaping HTML does not stop
+    `javascript:` or another site's address. Browsers read a backslash as a slash and skip tabs and
+    newlines, so `/\\evil.com` and `/<tab>/evil.com` would leave the site too."""
+    s = _clip(s, 300)
+    return s if s and re.match(r"/(?!/)[^\\\x00-\x1f]*\Z", s) else None
+
+
+def _safe_link(d: dict) -> dict:
+    """The same check on the way out, for links saved before there was one."""
+    return {**d, "href": _site_path(d["href"])} if "href" in d else d
 
 
 @router.get("/api/team")
@@ -270,7 +283,7 @@ def beat(body: Beat, request: Request) -> dict:
     """What this person is doing right now. Every page sends one on load and every ~10 s."""
     u = who(request)
     st = {"page": _clip(body.page, 30), "label": _clip(body.label, 140), "detail": _clip(body.detail, 200),
-          "href": _clip(body.href, 300), "docket": _clip(body.docket, 40)}
+          "href": _site_path(body.href), "docket": _clip(body.docket, 40)}
     if body.pos and len(body.pos) == 2 and all(isinstance(v, (int, float)) and abs(v) < 1e4 for v in body.pos):
         st["pos"] = [round(float(v), 2) for v in body.pos]
     if body.emote:
@@ -300,4 +313,4 @@ def post(body: Post, request: Request) -> dict:
     if body.kind not in ("stand", "note", "draft", "find"):
         raise HTTPException(400, "Unknown kind.")
     return _post(str(t["id"]), u, body.kind, {"label": _clip(body.label, 200), "detail": _clip(body.detail, 600),
-                                              "href": _clip(body.href, 300)})
+                                              "href": _site_path(body.href)})
