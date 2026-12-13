@@ -313,5 +313,5 @@ Promise.all([api(`/api/grid/${encodeURIComponent(KEY)}`), ui.data]).then(([g, d]
   render();
 }).catch((e) => {
   if (!e.status) console.error(e);
-  ui.main.innerHTML = `<div class="gp-miss"><h1>${e.status === 404 ? `No record for ${esc(KEY)}` : "Could not load this rule"}</h1><p class="muted">Rules with a full record are listed in the sidebar.</p></div>`;
+  ui.main.innerHTML = `<div class="gp-miss"><h1>${esc(e.status === 404 ? `No record for ${KEY}` : "Could not load this rule")}</h1><p class="muted">Rules with a full record are listed in the sidebar.</p></div>`;
 });

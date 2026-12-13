@@ -2,9 +2,10 @@ import js from "@eslint/js";
 import noUnsanitized from "eslint-plugin-no-unsanitized";
 import globals from "globals";
 
-// HTML given to innerHTML, insertAdjacentHTML and the like may only interpolate values wrapped in esc().
-// The rule goes by the function's name, so every esc() in src/ has to really escape.
-const escaped = { escape: { methods: ["esc"] } };
+// HTML given to innerHTML, insertAdjacentHTML and the like may only interpolate values wrapped in esc(),
+// or in fmt(), which only returns a formatted number. The rule goes by the function's name, so every
+// esc() and fmt() in src/ has to do that.
+const escaped = { escape: { methods: ["esc", "fmt"] } };
 
 // Problems that were here before ESLint are listed in eslint-suppressions.json, as a count per file
 // and rule. Anything above the count fails. After fixing some, run `npm run lint:prune` to lower it.

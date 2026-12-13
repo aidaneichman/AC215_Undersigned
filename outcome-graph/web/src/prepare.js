@@ -2,7 +2,7 @@
 import "./pages.css";
 import "./account.css";
 import { initAuth, accountWidget, authFetch, onMe, ready, signIn, signedIn, me, toast } from "./auth.js";
-import { esc, fmt, pct, VERDICT, siteHeader, initShared, track } from "./shared.js";
+import { esc, pct, VERDICT, siteHeader, initShared, track } from "./shared.js";
 
 const $ = (s) => document.querySelector(s);
 const docket = decodeURIComponent(location.pathname.split("/")[2] || "");
@@ -65,7 +65,7 @@ async function main() {
       <a class="btn primary" href="/rule/PFAS?tab=coach">Open the coach</a>
     </section>`;
   const fb = $("#follow");
-  const render = (m) => { const on = m?.follows?.includes(docket); fb.innerHTML = on ? "★ Following" : "☆ Follow"; };
+  const render = (m) => { const on = m?.follows?.includes(docket); fb.textContent = on ? "★ Following" : "☆ Follow"; };
   fb.addEventListener("click", async () => {
     if (!signedIn()) { toast("Sign in to follow rules."); signIn(); return; }
     const on = !me()?.follows?.includes(docket);

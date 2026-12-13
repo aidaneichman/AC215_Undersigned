@@ -236,7 +236,7 @@ async function scorecards() {
   const orgs = await fetch("/api/orgs?limit=12").then((r) => r.json()).catch(() => []);
   const el = $("#scores");
   el.innerHTML = orgs.filter((o) => o.decided >= 8).slice(0, 8).map((o, i) => {
-    const r = o.record, tot = r.won + r.partly + r.lost + r.no_change || 1;
+    const r = o.record;
     return `<a class="sc reveal" style="--i:${i}" href="/org/${esc(o.slug)}">
       <div class="sc-top"><span class="sc-g">${esc(o.group_label)}</span><span class="sc-r">${o.rules.join(" · ")}</span></div>
       <b class="sc-n">${esc(o.acronym || o.name)}</b><span class="sc-full">${o.acronym ? esc(o.name) : "&nbsp;"}</span>

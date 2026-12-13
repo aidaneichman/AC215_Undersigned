@@ -191,5 +191,5 @@ function render(a) {
 }
 
 api(`/api/asks/${encodeURIComponent(pid)}`).then(render).catch((e) => {
-  ui.main.innerHTML = `<div class="ap-miss"><h1>${e.status === 404 ? "No ask with that id" : "Could not load this ask"}</h1><p class="muted">${esc(pid)}</p><p><a class="b" href="/">Back to the rules</a></p></div>`;
+  ui.main.innerHTML = `<div class="ap-miss"><h1>${esc(e.status === 404 ? "No ask with that id" : "Could not load this ask")}</h1><p class="muted">${esc(pid)}</p><p><a class="b" href="/">Back to the rules</a></p></div>`;
 });
