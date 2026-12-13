@@ -1,0 +1,7 @@
+name: undersigned
+description: The Undersigned app on Cloud Run, as code
+runtime:
+  name: python
+  options:
+    toolchain: uv
+    virtualenv: .venv
