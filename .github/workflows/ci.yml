@@ -67,7 +67,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+          cache: ${{ !vars.CI_RUNNER && 'npm' || '' }}   # our own runner keeps its npm files on disk
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint                                                   # Added
@@ -84,7 +84,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+          cache: ${{ !vars.CI_RUNNER && 'npm' || '' }}   # our own runner keeps its npm files on disk
           cache-dependency-path: outcome-graph/web/package-lock.json
       - run: npm ci
       - run: npm run lint
@@ -109,7 +109,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+          cache: ${{ !vars.CI_RUNNER && 'npm' || '' }}   # our own runner keeps its npm files on disk
           cache-dependency-path: outcome-graph/e2e/package-lock.json
       - run: npm ci
         working-directory: outcome-graph/e2e

@@ -5,6 +5,7 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: ".",
   timeout: 30_000,
+  workers: process.env.CI ? 2 : undefined, // our own runner has 16 cores, and 8 browsers at once slow the first page loads
   use: {
     baseURL: process.env.OVERSIGHT_URL || "http://localhost:8080",
     viewport: { width: 1400, height: 900 },
