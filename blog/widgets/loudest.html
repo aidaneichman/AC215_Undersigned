@@ -31,8 +31,6 @@
   .bar { position: relative; height: 8px; margin-top: 4px; background: var(--surface); border-radius: 4px; overflow: hidden; }
   .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; transition: width 700ms var(--ease), background 300ms; }
   .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
-  .row.new .label { color: var(--em); }
-  .row.new .rank::before { content: "▲ "; color: var(--em); font-size: 10px; }
   .epa { display: none; margin-top: 2px; font-size: 13px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .epa b { font-weight: 600; }
   .board.said .epa { display: block; } .board.said .bar { display: none; }
@@ -47,16 +45,26 @@
     .switch { display: flex; flex-direction: column; } .switch button { text-align: left; min-height: 40px; }
   }
   @media (prefers-reduced-motion: reduce) { .row, .bar i { transition: none; } }
+  .switch button { display: inline-flex; align-items: center; gap: 6px; }
+  .switch svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .bar { position: relative; }
+  .bar .ghost { position: absolute; inset: 0 auto 0 0; border-radius: 4px; transition: width 700ms var(--ease);
+    background: repeating-linear-gradient(135deg, rgba(196,138,12,.35) 0 4px, rgba(196,138,12,.12) 4px 8px); }
+  .bar i { z-index: 1; }
+  .rank em { display: block; font-style: normal; font-size: 10px; line-height: 1; margin-top: 1px; }
+  .rank em.up { color: var(--em); } .rank em.down { color: #c0343c; }
+  .chip { display: inline-block; color: #fff; background: var(--c); border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 600; margin-right: 4px; }
+  .ghostkey { background: repeating-linear-gradient(135deg, rgba(196,138,12,.45) 0 3px, rgba(196,138,12,.15) 3px 6px); margin-left: 10px; }
 </style>
 </head>
 <body>
 <div class="card">
   <h2>Who is loudest?</h2>
-  <p class="lede">The ten points raised most often in comments on the lead pipe rule. Switch the count and see which stay on top, then see what EPA said.</p>
+  <p class="lede">The ten points raised most often in comments on the lead pipe rule.</p>
   <div class="switch" role="group" aria-label="How to count">
-    <button type="button" data-mode="copies" aria-pressed="true">Count every letter</button>
-    <button type="button" data-mode="independent" aria-pressed="false">Count each campaign once</button>
-    <button type="button" data-mode="epa" aria-pressed="false">What EPA said</button>
+    <button type="button" data-mode="copies" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="3" width="12" height="15" rx="2"/><path d="M5 6v14h11"/></svg>Every letter</button>
+    <button type="button" data-mode="independent" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg>Each campaign once</button>
+    <button type="button" data-mode="epa" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 10h14M12 3l8 5H4z"/><path d="M6 10v8M10 10v8M14 10v8M18 10v8"/></svg>EPA's answer</button>
   </div>
   <div class="board" id="board" aria-live="polite"></div>
   <p class="foot" id="foot"></p>
@@ -66,13 +74,15 @@ const DATA = /*DATA*/;
 const board = document.getElementById("board");
 const foot = document.getElementById("foot");
 
-const VERDICT = { adopted: ["EPA adopted it", "#0b7f58"], partly_adopted: ["EPA partly adopted it", "#8a5f00"],
-  already_required: ["Already in the rule", "#6b4fc0"], clarified: ["EPA explained, no change", "#5f6b7e"], declined: ["EPA declined", "#c0343c"] };
+const VERDICT = { adopted: ["Adopted", "#0b7f58", "✓"], partly_adopted: ["Partly adopted", "#8a5f00", "½"],
+  already_required: ["Already in the rule", "#6b4fc0", "="], clarified: ["Explained, no change", "#5f6b7e", "="], declined: ["Declined", "#c0343c", "✕"] };
+const MAX = Math.max(...DATA.rows.map((r) => r.copies));  // one scale for both counts, so the drop is visible
+const RANK0 = new Map([...DATA.rows].sort((a, b) => b.copies - a.copies).map((r, i) => [r.id, i]));
 const rows = DATA.rows.map((r) => {
   const el = document.createElement("div");
   el.className = "row";
   el.innerHTML = `<span class="rank"></span>
-    <div class="body"><div class="label" title=""></div><div class="bar"><i></i></div><div class="epa"></div></div>
+    <div class="body"><div class="label" title=""></div><div class="bar"><b class="ghost"></b><i></i></div><div class="epa"></div></div>
     <span class="num"></span>`;
   el.querySelector(".label").textContent = r.label;
   const sec = document.createElement("small");
@@ -82,9 +92,9 @@ const rows = DATA.rows.map((r) => {
   el.querySelector(".label").title = `${r.label} (${r.section}, ${r.section_title})`;
   const said = el.querySelector(".epa");
   if (r.epa) {
-    const [word, color] = VERDICT[r.epa.verdict];
-    const b = document.createElement("b"); b.textContent = word; b.style.color = color;
-    said.append(b, ` (PDF page ${r.epa.page.toLocaleString()})`);
+    const [word, color, mark] = VERDICT[r.epa.verdict];
+    const b = document.createElement("b"); b.className = "chip"; b.textContent = `${mark} ${word}`; b.style.setProperty("--c", color);
+    said.append(b, ` p. ${r.epa.page.toLocaleString()}`);
     said.title = `${word}: ${r.epa.label}`;
   } else said.textContent = "No single matching request";
   board.appendChild(el);
@@ -95,25 +105,26 @@ function show(mode) {
   const key = mode === "copies" ? "copies" : "independent";
   board.classList.toggle("said", mode === "epa");
   const order = [...rows].sort((a, b) => b[key] - a[key]);
-  const topCopies = new Set([...rows].sort((a, b) => b.copies - a.copies).slice(0, 10).map((r) => r.id));
-  const max = order[0][key];
+
   order.forEach((r, i) => {
     const visible = i < 10;
     r.el.style.transform = `translateY(calc(var(--row) * ${visible ? i : 10}))`;
     r.el.style.opacity = visible ? 1 : 0;
     r.el.setAttribute("aria-hidden", visible ? "false" : "true");
-    r.el.querySelector(".rank").textContent = visible ? i + 1 : "";
+    const moved = RANK0.get(r.id) - i;
+    r.el.querySelector(".rank").innerHTML = !visible ? "" : key === "copies" || moved === 0 ? String(i + 1)
+      : `${i + 1}<em class="${moved > 0 ? "up" : "down"}">${moved > 0 ? "▲" : "▼"}${Math.abs(moved) > 9 ? "" : Math.abs(moved)}</em>`;
     r.el.querySelector(".num").textContent = r[key].toLocaleString();
     const bar = r.el.querySelector(".bar i");
-    bar.style.width = `${(100 * r[key]) / max}%`;
+    bar.style.width = `${(100 * r[key]) / MAX}%`;
+    r.el.querySelector(".bar .ghost").style.width = key === "copies" ? "0%" : `${(100 * r.copies) / MAX}%`;
     bar.style.background = key === "copies" ? "var(--copy)" : "var(--em)";
-    r.el.classList.toggle("new", key === "independent" && visible && !topCopies.has(r.id));
   });
   foot.innerHTML = mode === "epa"
-    ? "The same ten points, with EPA's verdict on the request that matches. The matches were made by a model."
+    ? "EPA's verdict on the matching request, with the page of its response. The matches were made by a model."
     : key === "copies"
-    ? `<span class="key" style="background:var(--copy)"></span>Every letter that raises the point, form-letter copies included. Out of ${DATA.letters.toLocaleString()} letters on the Lead and Copper Rule Improvements (2024).`
-    : `<span class="key" style="background:var(--em)"></span>Distinct letters that raise the point, for or against, with all copies of one form letter counted once. <b style="color:var(--em)">▲</b> marks points that only reach the top ten this way.`;
+    ? `<span class="key" style="background:var(--copy)"></span>Letters raising the point, copies included. Out of ${DATA.letters.toLocaleString()} letters on the Lead and Copper Rule Improvements (2024).`
+    : `<span class="key" style="background:var(--em)"></span>Distinct letters, each campaign counted once <span class="key ghostkey"></span>copies of form letters`;
   document.querySelectorAll(".switch button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
 }
 

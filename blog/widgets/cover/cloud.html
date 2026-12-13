@@ -142,7 +142,7 @@ function bubble(cx,headTop,w,h,col){
  const lh=Math.round(h*.16),gap=Math.round(h*.28);
  for(let j=0;j<2;j++)E(In,'rect',{x:bx+w*.17,y:by+h*.27+j*gap,width:(j==1?.55:1)*w*.66,height:lh,rx:lh/2,fill:PAPER})}
 // [x offset, feet y offset, size, body colour, bubble width, bubble colour]
-[[-80,30,.45,'#3A4766',60,'#2E9461'],[80,62,.52,'#2B3757',66,'#E3A92B'],[-4,120,.7,NAVY,80,RED]].forEach(([dx,dy,k,body,w,col])=>{
+[[-86,64,.62,'#3A4766',74,'#2E9461'],[88,98,.7,'#2B3757',82,'#E3A92B'],[-2,158,.95,NAVY,104,RED]].forEach(([dx,dy,k,body,w,col])=>{
  person(lx+dx,ly+dy,k,body);
  bubble(lx+dx,ly+dy-92*k,w,Math.round(w*.64),col)});
 const Hg=E(glass,'g',{transform:`translate(${hx},${hy}) rotate(${ang})`});

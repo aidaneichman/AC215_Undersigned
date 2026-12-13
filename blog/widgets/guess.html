@@ -6,99 +6,110 @@
 <title>Did EPA say yes?</title>
 <style>
   :root {
-    --bg: #ffffff; --surface: #f6f7f9; --line: rgba(15, 23, 42, 0.14);
-    --ink: #0f1726; --ink2: #3b4658; --ink3: #5f6b7e; --em: #0b7f58; --copy: #c48a0c;
-    --yes: #0b7f58; --partly: #8a5f00; --no: #c0343c;
+    --bg: #ffffff; --surface: #f6f7f9; --line: rgba(15, 23, 42, 0.12); --line2: rgba(15, 23, 42, 0.2);
+    --ink: #0f1726; --ink2: #3b4658; --ink3: #5f6b7e; --em: #0b7f58;
+    --yes: #0b7f58; --partly: #8a5f00; --no: #c0343c; --navy: #222d46;
   }
   * { box-sizing: border-box; }
   body { margin: 0; font: 15px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
   .card { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
-  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
   h2 { margin: 0; font-size: 17px; color: var(--em); }
-  .count { color: var(--ink3); font-size: 13px; white-space: nowrap; }
-  .lede { margin: 2px 0 14px; color: var(--ink2); }
-  .ask { margin: 0 0 12px; font-size: 20px; line-height: 1.35; font-weight: 600; }
-  .backers { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; margin-bottom: 14px; color: var(--ink2); font-size: 14px; }
-  .bar { height: 8px; border-radius: 4px; background: var(--surface); overflow: hidden; }
-  .bar i { display: block; height: 100%; min-width: 4px; background: var(--copy); border-radius: 4px; }
-  .btns { display: flex; gap: 10px; flex-wrap: wrap; }
-  button { font: inherit; font-weight: 600; min-height: 44px; padding: 9px 20px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; }
-  button:hover { background: var(--surface); }
-  button.main { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .dots { display: flex; gap: 6px; }
+  .dots i { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line2); display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 700; color: #fff; }
+  .dots i.now { border-color: var(--ink); }
+  .dots i.yes { background: var(--yes); border-color: var(--yes); } .dots i.partly { background: var(--partly); border-color: var(--partly); } .dots i.no { background: var(--no); border-color: var(--no); }
+  .req { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; align-items: start; border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: #fff; }
+  .req svg.bubble { width: 40px; height: 40px; }
+  .req .who { font-size: 12.5px; color: var(--ink3); margin-bottom: 4px; }
+  .req .text { font-size: 18px; line-height: 1.35; font-weight: 600; }
+  .crowd { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: 10px; color: var(--ink3); font-size: 12.5px; }
+  .crowd svg { width: 13px; height: 15px; fill: var(--navy); opacity: .75; }
+  .crowd span { margin-left: 6px; }
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .choice { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border-radius: 10px; border: 1.5px solid var(--line2); background: #fff; font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; }
+  .choice .mk { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 13px; font-weight: 800; }
+  .choice.y .mk { background: var(--yes); } .choice.n .mk { background: var(--no); }
+  .choice:hover { border-color: var(--ink); }
+  .choice[disabled] { cursor: default; opacity: .4; } .choice.picked { opacity: 1; border-color: var(--ink); }
   button:focus-visible { outline: 2px solid var(--em); outline-offset: 2px; }
-  .ans { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 12px; }
-  .verdict { margin: 0 0 8px; font-weight: 600; }
-  .verdict b { color: var(--c); }
-  .quote { margin: 0 0 8px; color: var(--ink2); }
-  .src { margin: 0 0 14px; color: var(--ink3); font-size: 13px; }
-  .big { margin: 8px 0; font-size: 22px; line-height: 1.3; font-weight: 600; }
-  .recap { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
-  .recap th, .recap td { text-align: left; padding: 7px 8px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-  .recap th { color: var(--ink3); font-weight: 500; font-size: 13px; }
-  .recap .n { text-align: right; padding-right: 16px; font-variant-numeric: tabular-nums; }
-  .recap .v { color: var(--c); font-weight: 600; white-space: nowrap; }
-  .note { margin: 0 0 12px; color: var(--ink3); font-size: 13px; }
+  .answer { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; margin-top: 12px; animation: in 400ms ease both; }
+  @keyframes in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .stamp { border: 2.5px solid var(--c); color: var(--c); border-radius: 8px; padding: 4px 10px; font-weight: 800; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; transform: rotate(-4deg); white-space: nowrap; }
+  blockquote { margin: 0; padding: 0 0 0 12px; border-left: 3px solid var(--c); color: var(--ink2); font-size: 14px; }
+  blockquote cite { display: block; margin-top: 4px; font-style: normal; color: var(--ink3); font-size: 12.5px; }
+  .result { margin: 0 0 6px; font-size: 14px; color: var(--ink); }
+  .next { margin-top: 12px; display: flex; justify-content: flex-end; }
+  .next button { font: inherit; font-weight: 600; min-height: 42px; padding: 8px 18px; border-radius: 8px; border: 1px solid var(--ink); background: var(--ink); color: #fff; cursor: pointer; }
+  .sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 10px 0; }
+  .mini { border: 1px solid var(--line); border-top: 4px solid var(--c); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; color: var(--ink2); }
+  .mini b { display: block; color: var(--c); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+  .big { margin: 0 0 4px; font-size: 20px; font-weight: 700; }
+  .note { margin: 6px 0 10px; color: var(--ink3); font-size: 12.5px; }
+  .again { font: inherit; font-weight: 600; min-height: 40px; padding: 7px 16px; border-radius: 8px; border: 1px solid var(--line2); background: #fff; cursor: pointer; }
   [tabindex="-1"]:focus { outline: none; }
 </style>
 </head>
 <body>
 <div class="card">
-  <div class="top"><h2>Did EPA say yes?</h2><span class="count" id="count"></span></div>
-  <div id="stage"></div>
+  <div class="top"><h2>Did EPA say yes?</h2><div class="dots" id="dots" aria-hidden="true"></div></div>
+  <div id="stage" aria-live="polite"></div>
 </div>
 <script>
 const DATA = /*DATA*/;
-const stage = document.getElementById("stage");
-const count = document.getElementById("count");
-const max = Math.max(...DATA.asks.map((a) => a.backers));
-const V = { adopted: ["Yes, adopted", "var(--yes)", true], partly_adopted: ["Partly", "var(--partly)", true], declined: ["No, declined", "var(--no)", false] };
-const people = (n) => `${n.toLocaleString()} ${n === 1 ? "commenter" : "commenters"}`;
-let at = 0, right = 0;
+const stage = document.getElementById("stage"), dots = document.getElementById("dots");
+const V = { adopted: ["Adopted", "var(--yes)", true, "yes", "✓"], partly_adopted: ["Partly adopted", "var(--partly)", true, "partly", "½"], declined: ["Declined", "var(--no)", false, "no", "✕"] };
+const PERSON = '<svg viewBox="0 0 13 15" aria-hidden="true"><circle cx="6.5" cy="3.6" r="3.2"/><path d="M0 15c0-4 2.9-6.6 6.5-6.6S13 11 13 15z"/></svg>';
+const BUBBLE = '<svg class="bubble" viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="4" width="36" height="25" rx="7" fill="#222d46"/><path d="M11 29l-2 8 8-8z" fill="#222d46"/><rect x="9" y="11" width="22" height="3.5" rx="1.75" fill="#fff"/><rect x="9" y="18" width="14" height="3.5" rx="1.75" fill="#fff"/></svg>';
+let at = 0, right = 0; const got = [];
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
-function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
-
+function drawDots() {
+  dots.replaceChildren(...DATA.asks.map((a, i) => { const d = el("i", i < got.length ? V[a.verdict][3] : i === at ? "now" : "", i < got.length ? V[a.verdict][4] : ""); return d; }));
+}
+function crowd(n) {  // one figure per backer, up to 30, then a count
+  const c = el("div", "crowd");
+  c.innerHTML = PERSON.repeat(Math.min(n, 30)) + `<span>${n.toLocaleString()} ${n === 1 ? "commenter" : "commenters"} asked for this</span>`;
+  return c;
+}
 function ask(focus) {
   const a = DATA.asks[at];
-  count.textContent = `${at + 1} of ${DATA.asks.length}`;
-  stage.replaceChildren();
-  if (at === 0) stage.append(el("p", "lede", "Five things commenters asked for in the lead pipe rule. Guess what EPA decided."));
-  const q = el("p", "ask", a.ask); q.tabIndex = -1;
-  const b = el("div", "backers"); b.append(el("span", "", a.who || `EPA cited ${people(a.backers)} asking for this`));
-  const bar = el("div", "bar"); const i = el("i"); i.style.width = `${(100 * a.backers) / max}%`; bar.append(i); b.append(bar);
-  const btns = el("div", "btns");
-  for (const [label, guess] of [["EPA said yes", true], ["EPA said no", false]]) {
-    const x = el("button", "", label); x.type = "button"; x.addEventListener("click", () => reveal(guess)); btns.append(x);
+  drawDots(); stage.replaceChildren();
+  const r = el("div", "req");
+  const t = el("div", "", `<div class="who">${esc(a.who || "Request in the comments")}</div><div class="text" tabindex="-1">${esc(a.ask)}</div>`);
+  t.append(crowd(a.backers));
+  r.append(el("div", "", BUBBLE), t);
+  const ch = el("div", "choices");
+  for (const [cls, mk, label, guess] of [["y", "✓", "EPA adopted it", true], ["n", "✕", "EPA declined it", false]]) {
+    const b = el("button", `choice ${cls}`, `<span class="mk">${mk}</span>${label}`); b.type = "button";
+    b.addEventListener("click", () => reveal(guess, b)); ch.append(b);
   }
-  stage.append(q, b, btns);
-  if (focus) q.focus({ preventScroll: true });
+  stage.append(r, ch);
+  if (focus) t.querySelector(".text").focus({ preventScroll: true });
 }
-
-function reveal(guess) {
-  const a = DATA.asks[at]; const [label, color, yes] = V[a.verdict]; const ok = guess === yes; if (ok) right++;
-  stage.querySelector(".btns").remove();
-  const box = el("div", "ans"); box.setAttribute("role", "status"); box.tabIndex = -1;
-  const v = el("p", "verdict"); v.style.setProperty("--c", color); v.append(el("b", "", label + "."), ` ${ok ? "You got it." : "Not this time."}`);
-  const next = el("button", "main", at === DATA.asks.length - 1 ? "See the full picture" : "Next request"); next.type = "button";
-  next.addEventListener("click", () => { at++; at < DATA.asks.length ? ask(true) : end(); });
-  box.append(v);
-  if (a.result) box.append(el("p", "quote", a.result));
-  box.append(el("p", "quote", `EPA: “${a.quote}”`), el("p", "src", `EPA's response to comments, PDF page ${a.page.toLocaleString()}`), next);
-  stage.append(box); box.focus({ preventScroll: true });
+function reveal(guess, btn) {
+  const a = DATA.asks[at]; const [label, color, yes] = V[a.verdict]; if (guess === yes) right++; got.push(guess === yes);
+  stage.querySelectorAll(".choice").forEach((b) => { b.disabled = true; }); btn.classList.add("picked");
+  const ans = el("div", "answer"); ans.style.setProperty("--c", color);
+  const st = el("div", "stamp", esc(label)); st.style.setProperty("--c", color);
+  const q = el("div", "");
+  if (a.result) q.append(el("p", "result", esc(a.result)));
+  const bq = el("blockquote", "", `“${esc(a.quote)}”<cite>EPA, response to comments, p. ${a.page.toLocaleString()}</cite>`); bq.style.setProperty("--c", color);
+  q.append(bq); ans.append(st, q);
+  const nx = el("div", "next"); const b = el("button", "", at === DATA.asks.length - 1 ? "See all five →" : "Next request →"); b.type = "button";
+  b.addEventListener("click", () => { at++; at < DATA.asks.length ? ask(true) : end(); }); nx.append(b);
+  stage.append(ans, nx); drawDots(); b.focus({ preventScroll: true });
 }
-
 function end() {
-  count.textContent = `${right} of ${DATA.asks.length} right`;
-  stage.replaceChildren();
+  at = DATA.asks.length; drawDots(); stage.replaceChildren();
   const t = DATA.totals;
   const big = el("p", "big", `${t.changed} of ${t.asks} requests changed the rule's text.`); big.tabIndex = -1;
-  const table = el("table", "recap");
-  table.innerHTML = `<thead><tr><th scope="col">Request</th><th scope="col" class="n">Backers</th><th scope="col">EPA</th></tr></thead>`;
-  const body = el("tbody");
-  for (const a of DATA.asks) { const r = el("tr"); const v = el("td", "v", V[a.verdict][0].replace(/^(Yes|No), /, "").replace(/^./, (c) => c.toUpperCase())); v.style.setProperty("--c", V[a.verdict][1]); r.append(el("td", "", a.short), el("td", "n", a.backers.toLocaleString()), v); body.append(r); }
-  table.append(body);
-  const again = el("button", "", "Start again"); again.type = "button"; again.addEventListener("click", () => { at = 0; right = 0; ask(true); });
-  stage.append(big, el("p", "", `Numbers alone did not decide it. EPA declined ${t.big_declined} of the ${t.big} requests that had 20 or more backers.`), table,
-    el("p", "note", "These five were chosen to show the range. Backers are the commenters EPA cited in support; “partly” counts as a yes."), again);
+  const sum = el("div", "sum");
+  for (const a of DATA.asks) { const m = el("div", "mini", `<b>${V[a.verdict][4]} ${esc(V[a.verdict][0])}</b>${esc(a.short || a.ask)}`); m.style.setProperty("--c", V[a.verdict][1]); sum.append(m); }
+  const again = el("button", "again", "↺ Start again"); again.type = "button"; again.addEventListener("click", () => { at = 0; right = 0; got.length = 0; ask(true); });
+  stage.append(big, el("p", "", `Support did not decide it: EPA declined ${t.big_declined} of the ${t.big} requests backed by 20 or more commenters.`), sum,
+    el("p", "note", "Chosen to show the range. Backers are the commenters EPA cited in support; “partly” counts as adopted."), again);
   big.focus({ preventScroll: true });
 }
 ask(false);

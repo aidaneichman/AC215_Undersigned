@@ -41,7 +41,7 @@ resources:
   - widget-follow-letter.html
   - widget-architecture.html
   - iris.webp
-  - clip-coach.mp4
+  - clip-*.mp4
   - map/**
 ---
 
@@ -53,16 +53,20 @@ American homes
 One runs under a front lawn on Hooker Street, 470 meters from Harvard's Science and Engineering
 Complex.
 
-![One of 9.2 million: the Hooker Street service line, near Harvard's engineering building. The city replaced its half; the half under the lawn is still lead.](gif-sec.gif){fig-alt="A line drawing of Harvard's Science and Engineering Complex draws itself, then shrinks beside a street map. A line 470 meters long runs to Hooker Street, where a cutaway of the house's water line shows the public side replaced and the private side, under the lawn, still lead."}
+```{=html}
+<figure class="clip"><video data-src="clip-sec.mp4" autoplay muted loop playsinline preload="none" aria-label="A line drawing of Harvard's Science and Engineering Complex draws itself, then shrinks beside a street map. A line 470 meters long runs to Hooker Street, where a cutaway of the house's water line shows the public side replaced and the private side, under the lawn, still lead." style="width:100%;border-radius:8px"></video>
+<figcaption class="figure-caption">One of 9.2 million: the Hooker Street service line, near Harvard's engineering building. The city replaced its half; the half under the lawn is still lead.</figcaption></figure>
+```
 
 When EPA proposed replacing nearly all of these pipes, almost 200,000 comments poured in. The law
 obliges the agency to consider every relevant comment and answer the significant ones
 ([5 U.S.C. 553(c)](https://www.law.cornell.edu/uscode/text/5/553);
-[ACUS](https://www.govinfo.gov/content/pkg/FR-2021-07-08/pdf/2021-14597.pdf)). EPA's answer runs to
-3,529 pages, and whether any single voice was heard is buried inside. Undersigned is built to find
+[ACUS](https://www.govinfo.gov/content/pkg/FR-2021-07-08/pdf/2021-14597.pdf)). An agency's answer can run to thousands of pages, and whether any single voice was heard is buried
+inside. Undersigned is built to find
 it.
 
-Can you tell which requests EPA agreed to?
+Each of these five requests has an answer somewhere in EPA's 3,529-page response. Can you guess what EPA
+decided?
 
 ```{=html}
 <iframe src="widget-guess.html" title="Did EPA say yes? Guess EPA's decision on five real requests, then read its answer" loading="lazy" style="width:100%;height:290px;border:0"></iframe>
@@ -70,8 +74,11 @@ Can you tell which requests EPA agreed to?
 
 ## The problem Undersigned solves
 
-**Agency staff** must consider every letter, and many are copies. Of the more than 22 million comments
-on the FCC's 2017 net neutrality repeal, nearly 18 million were fake
+**Agency staff** must consider every letter, and many are copies of a few form letters: on the lead
+rule, 469 of the 1,553 letters belong to 51 campaigns. Volume alone causes "processing or cataloging
+challenges" ([ACUS](https://www.govinfo.gov/content/pkg/FR-2021-07-08/pdf/2021-14597.pdf)), and at
+its extreme it hides fraud: of the more than 22 million comments on the FCC's 2017 net neutrality
+repeal, nearly 18 million were fake
 ([New York Attorney General](https://ag.ny.gov/sites/default/files/oag-fakecommentsreport.pdf)).
 
 **Advocacy and grassroots groups** spend weeks writing comments, then search thousands of pages of
@@ -109,7 +116,10 @@ and the agency's verdict. The same record serves all three groups.
 
 Look up a comment by its author and read EPA's answer to each request it made.
 
-![Find your comment and read EPA's answer to each request.](gif-find-my-comment.gif){loading="lazy" fig-alt="Using Find my comment on the lead pipe rule to look up the American Water Works Association and read EPA's answer and verdict for each thing it asked for."}
+```{=html}
+<figure class="clip"><video data-src="clip-find-my-comment.mp4" autoplay muted loop playsinline controls preload="none" aria-label="Using Find my comment on the lead pipe rule to look up the American Water Works Association and read EPA's answer and verdict for each thing it asked for." style="width:100%;border-radius:8px"></video>
+<figcaption class="figure-caption">Find your comment and read EPA's answer to each request.</figcaption></figure>
+```
 
 #### The outcome map
 
@@ -124,7 +134,10 @@ rule's text. Click any dot to read EPA's own words. On a phone, use the filters 
 
 Iris answers questions from the record, and every claim links to its source.
 
-![Ask Iris, and watch her sources light up on the map. A real reply, sped up.](gif-iris.gif){loading="lazy" fig-alt="Iris answers a question about service line replacement; the requests she reads light up on the map, and each claim in her answer links to the request it cites."}
+```{=html}
+<figure class="clip"><video data-src="clip-iris.mp4" autoplay muted loop playsinline controls preload="none" aria-label="Iris answers a question about service line replacement; the requests she reads light up on the map, and each claim in her answer links to the request it cites." style="width:100%;border-radius:8px"></video>
+<figcaption class="figure-caption">Ask Iris, and watch her sources light up on the map. A real reply, sped up.</figcaption></figure>
+```
 
 ### Commenting on an open rule
 
@@ -139,7 +152,7 @@ Coach sets each point of a draft against how EPA answered similar requests befor
 it does not predict success.
 
 ```{=html}
-<video src="clip-coach.mp4" autoplay muted loop controls playsinline aria-label="Coach checks a draft comment on the PFAS rule against past requests on the map, then shows the draft rewritten with suggested edits." style="width:100%;border-radius:8px"></video>
+<video data-src="clip-coach.mp4" autoplay muted loop controls playsinline preload="none" aria-label="Coach checks a draft comment on the PFAS rule against past requests on the map, then shows the draft rewritten with suggested edits." style="width:100%;border-radius:8px"></video>
 <p class="figure-caption" style="margin-top:4px">Coach checks a draft against how EPA answered similar requests. A real check, sped up.</p>
 ```
 
@@ -150,14 +163,20 @@ it does not predict success.
 Undersigned groups the 18,230 claims in the lead rule's letters into issues, and a campaign of 300
 copies counts once. The groupings are model output, not yet checked by agency staff.
 
-![Issues ranked by distinct letters, for and against, then the same letters by commenter type.](gif-staff-issues.gif){loading="lazy" fig-alt="The lead pipe rule's comment analysis page ranks issues by distinct letters under a coverage meter, then switches to a table of commenter types."}
+```{=html}
+<figure class="clip"><video data-src="clip-staff-issues.mp4" autoplay muted loop playsinline controls preload="none" aria-label="The lead pipe rule's comment analysis page ranks issues by distinct letters under a coverage meter, then switches to a table of commenter types." style="width:100%;border-radius:8px"></video>
+<figcaption class="figure-caption">Issues ranked by distinct letters, for and against, then the same letters by commenter type.</figcaption></figure>
+```
 
 #### Draft the response with Copilot
 
 For each issue, Copilot lays out the options with their evidence and drafts the response a person
 picks. Code checks every quote against its letter.
 
-![Copilot sets out the options and their evidence, and drafts a response for staff to edit.](gif-staff-copilot.gif){loading="lazy" fig-alt="The Copilot panel lists four response options with their evidence, then shows a draft response written by the model."}
+```{=html}
+<figure class="clip"><video data-src="clip-staff-copilot.mp4" autoplay muted loop playsinline controls preload="none" aria-label="The Copilot panel lists four response options with their evidence, then shows a draft response written by the model." style="width:100%;border-radius:8px"></video>
+<figcaption class="figure-caption">Copilot sets out the options and their evidence, and drafts a response for staff to edit.</figcaption></figure>
+```
 :::
 
 ## How it works
@@ -192,10 +211,11 @@ branch is tested, then deployed automatically.
 We tested Undersigned at the Harvard Kennedy School and with researchers at the Computational Policy
 Lab, and built the agency tools in response to their feedback.
 
-The record also shows whose requests succeed. Across 1,021 EPA decisions in two 2024 drinking water
+The record also offers a new view of American democracy at work: which voices move a federal agency.
+Across 1,021 EPA decisions in two 2024 drinking water
 rules, EPA adopted about one in three, fully or in part. Among requests on the same topic, those
 backed by an advocacy group were adopted about 19 percentage points more often (95% interval 8 to
-30). That is a pattern, not proof of cause. [Who gets heard](https://undersigned.me/heard) has the
+30). [Who gets heard](https://undersigned.me/heard) has the
 full analysis.
 
 A letter goes in. Now anyone can see what came out.
@@ -207,6 +227,11 @@ We thank the AC215 teaching staff, the Harvard Kennedy School and the Computatio
 ```{=html}
 <script>
 // Each widget reports its height; its frame is resized to fit, so no gap or clipping at any width.
+// Clips load only when they come near the screen, then play.
+const clips = new IntersectionObserver((seen) => {
+  for (const s of seen) if (s.isIntersecting) { const v = s.target; v.src = v.dataset.src; v.play().catch(() => {}); clips.unobserve(v); }
+}, { rootMargin: "300px" });
+document.querySelectorAll("video[data-src]").forEach((v) => clips.observe(v));
 addEventListener("message", (e) => {
   const d = e.data || {};
   if (!d.undersignedWidget || !d.height) return;

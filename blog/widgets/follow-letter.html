@@ -49,6 +49,16 @@
   .ask .chg { color: var(--em); font-size: 11.5px; margin-left: 6px; }
   .note { margin: 8px 0 0; color: var(--ink3); font-size: 12px; }
   @media (prefers-reduced-motion: reduce) { .p, .tags, .asks { transition: none; animation: none; } }
+  #stepbtns { display: flex; align-items: center; gap: 0; flex-wrap: wrap; }
+  .steps button.step { display: inline-flex; align-items: center; gap: 6px; position: relative; margin-right: 18px; }
+  .steps button.step:not(:last-child)::after { content: ""; position: absolute; right: -18px; top: 50%; width: 18px; height: 2px; background: var(--line2); }
+  .steps button.step.done { border-color: var(--em); color: var(--em); background: #fff; }
+  .steps button.step.done:not(:last-child)::after { background: var(--em); }
+  .steps button.step svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .ask { position: relative; padding-right: 26px; }
+  .ask .chev { position: absolute; right: 10px; top: 8px; color: var(--ink4); transition: transform 200ms; }
+  .ask[aria-expanded="true"] .chev { transform: rotate(90deg); }
+  .ask:hover { border-color: var(--line2); }
 </style>
 </head>
 <body>
@@ -61,20 +71,26 @@
   </div>
   <p class="say" id="say" aria-live="polite"></p>
   <div class="doc" id="doc" tabindex="0" aria-label="The letter"></div>
-  <p class="note">The letterhead and the contact line are left out. Click a request in step 4 to read EPA's sentence.</p>
+  <p class="note">The letterhead and contact line are left out.</p>
 </div>
 <script>
 const DATA = /*DATA*/;
-const VERDICT = { adopted: ["Adopted", "var(--adopted)"], partly_adopted: ["Partly adopted", "var(--partly)"],
-  already_required: ["Already in the rule", "var(--already)"], clarified: ["Explained, no change", "var(--clarified)"],
-  declined: ["Declined", "var(--declined)"] };
+const VERDICT = { adopted: ["✓ Adopted", "var(--adopted)"], partly_adopted: ["½ Partly adopted", "var(--partly)"],
+  already_required: ["= Already in the rule", "var(--already)"], clarified: ["= Explained, no change", "var(--clarified)"],
+  declined: ["✕ Declined", "var(--declined)"] };
 const nSections = new Set(DATA.passages.flatMap((p) => p.sections.map((s) => s.ref))).size;
 const nAsks = DATA.passages.reduce((n, p) => n + p.asks.length, 0);
+const ICONS = [
+  '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  '<path d="M4 6h16M4 10h11M4 15h16M4 19h9"/><path d="M2 12.5h20" stroke-dasharray="2 2"/>',
+  '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  '<path d="M3 21h18M5 10h14M12 3l8 5H4z"/><path d="M6 10v8M10 10v8M14 10v8M18 10v8"/>',
+];
 const STEPS = [
-  ["The letter", `The comment from the <b>${DATA.organization}</b>, as text extracted from its PDF.`],
-  ["Passages", `Undersigned splits it into <b>${DATA.passages.length} passages</b> of about 120 words, the unit every later step works on.`],
-  ["Rule sections", `The linker ties each passage to the sections of the rule it argues about: <b>${nSections} sections</b> in all.`],
-  ["EPA's answers", `From EPA's response, Undersigned finds the <b>${nAsks} requests</b> EPA quoted from this letter and its verdict on each.`],
+  ["The letter", `<b>${DATA.organization}</b>, as filed.`],
+  ["Passages", `<b>${DATA.passages.length} passages</b> of about 120 words.`],
+  ["Rule sections", `Each passage linked to the rule: <b>${nSections} sections</b>.`],
+  ["EPA's answers", `<b>${nAsks} requests</b> EPA found in this letter, and its verdict on each.`],
 ];
 document.getElementById("lede").textContent = `One of ${DATA.letters.toLocaleString()} letters on the lead pipe rule. Step through what Undersigned does with it.`;
 
@@ -94,7 +110,7 @@ DATA.passages.forEach((p, i) => {
     b.type = "button"; b.className = "ask"; b.setAttribute("aria-expanded", "false");
     if (/three calendar-day deadline/.test(a.label)) b.classList.add("star");
     const [vl, vc] = VERDICT[a.verdict] || [a.verdict, "var(--ink3)"];
-    b.innerHTML = `<span class="v" style="background:${vc}"></span><span class="l"></span><span class="q"></span>`;
+    b.innerHTML = `<span class="v" style="background:${vc}"></span><span class="l"></span><span class="q"></span><span class="chev" aria-hidden="true">▸</span>`;
     b.querySelector(".v").textContent = vl;
     b.querySelector(".l").textContent = a.label;
     if (a.changed) { const c = document.createElement("span"); c.className = "chg"; c.textContent = "· changed the rule"; b.querySelector(".l").appendChild(c); }
@@ -109,7 +125,8 @@ DATA.passages.forEach((p, i) => {
 const stepbtns = document.getElementById("stepbtns");
 STEPS.forEach(([label], i) => {
   const b = document.createElement("button");
-  b.type = "button"; b.className = "step"; b.textContent = `${i + 1} ${label}`;
+  b.type = "button"; b.className = "step";
+  b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[i]}</svg><span></span>`; b.querySelector("span").textContent = label;
   b.addEventListener("click", () => show(i));
   stepbtns.appendChild(b);
 });
@@ -120,7 +137,7 @@ function show(i) {
   doc.classList.toggle("link", step >= 2);
   doc.classList.toggle("answer", step >= 3);
   document.getElementById("say").innerHTML = STEPS[step][1];
-  stepbtns.querySelectorAll("button").forEach((b, k) => { if (k === step) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); });
+  stepbtns.querySelectorAll("button").forEach((b, k) => { if (k === step) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); b.classList.toggle("done", k < step); });
   document.getElementById("back").disabled = step === 0;
   document.getElementById("next").disabled = step === STEPS.length - 1;
   // in the last step, bring the request that the post follows into view
