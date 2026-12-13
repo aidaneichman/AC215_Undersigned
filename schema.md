@@ -161,6 +161,18 @@ One row per **letter**. The processor expands campaign records into their indivi
 | `signer_hash` | string | same HMAC as in `letters` |
 | `city`, `state`, `zip` | string or null | |
 
+### `commenters.parquet`: one row per record that could be read
+
+| column | type | notes |
+|---|---|---|
+| `record_id` | string | |
+| `organization` | string, nullable | who sent it, from the record's title or organization field; null for a person |
+| `kind` | string | `organization`, `campaign`, `individual`, `anonymous` or `unknown` |
+
+A personal name is never written. A name counts as an organization only when it says so itself
+("Association", "LLC", "Department of"). `response-index` uses this table to name the entries an
+agency's response document cites only by number.
+
 ---
 
 ## 3. Campaigns layer: `data/derived/campaigns/<docket>/` (campaign-builder)

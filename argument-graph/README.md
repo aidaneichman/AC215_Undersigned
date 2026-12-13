@@ -48,7 +48,7 @@ same tag is a miss. A cached answer that no longer validates against the schema 
 | Quote is not a fragment (under 8 words, a heading, a citation list) | claim kept with `needs_review` (`quote_fragment`) |
 | Model's `section_ref` is one of the passage's cited sections | the citation wins; `section_disagrees` or `no_section` logged |
 | Linker top-5 contains the cited section (`GRAPH_LINKER_DIR` or `GRAPH_LINK_URL`) | `linker_disagrees`; otherwise `linker_rank` is filled |
-| Union-find component also holds a pair judged `different` | `contested_merge` on the issue |
+| At least a fifth of the judged pairs inside an issue were judged `different` | `contested_merge` on the issue |
 | Component over 40% of a section's claims (sections with 5 or more) | `giant_issue`, kept |
 | Spend above `GRAPH_MAX_USD` (default 40) | the call that crosses the cap is kept on disk, every later live call is refused before anything is paid, cached calls still serve; main.py writes partial outputs and exits 2 |
 

@@ -14,6 +14,9 @@ dependencies = [
     # Candidate pairs for the judge are nearest neighbours under bge-small, the encoder the rest of
     # the project serves, through the same ONNX runtime. No PyTorch.
     "fastembed>=0.7",
+    # Grouping the judged pairs into issues (issues.py).
+    "igraph>=0.11",
+    "leidenalg>=0.10",
     # Rule context for the prompts comes from the rule_passages collection (same lower bounds as
     # api-service). rule_passages.collect imports requests; the stage reads rule text already on disk.
     "chromadb>=1.0",

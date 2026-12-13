@@ -6,6 +6,7 @@
     python src/main.py report --runs out/in out/lodo  # tables against every saved method
     python src/main.py export --run out/in            # ONNX folder the API serves
     python src/main.py promote --run out/in --serve DIR  # gate, then export to DIR if it passes
+    python src/main.py zeroshot --rerank              # frontier model zero-shot, same test set
 
 Data comes from DATA_ROOT (default ../data/linking; on Vertex AI a gs:// path, read through the
 /gcs/ mount). Each run writes OUT_DIR/<name>/: config.json, history.json, predictions.jsonl,
@@ -34,6 +35,7 @@ from linker.metrics import accuracy, by_docket
 from linker.train import TrainConfig, config_dict, device, fit
 
 HERE = Path(__file__).resolve().parent
+EVIDENCE = HERE.parent.parent / "docs" / "evidence" / "linker-train"
 load_dotenv(HERE.parent.parent / ".env")
 if not os.environ.get("WANDB_API_KEY"):
     os.environ.pop("WANDB_API_KEY", None)  # an empty line in .env would hide a `wandb login`
@@ -343,10 +345,60 @@ def cmd_combine(args):
     print(json.dumps({k: res[k] for k in ("weights", "val", "test")}, indent=1))
 
 
+def cmd_multilabel(args):
+    from linker import multilabel as M
+
+    linking = D.load(data_root(args.data))
+    scores = Path(args.scores)
+    if not scores.exists():
+        scores.parent.mkdir(parents=True, exist_ok=True)
+        print(M.score_docket(Path(args.passages), linking, args.docket, Path(args.onnx), scores, args.base))
+    res = M.report(Path(args.passages), linking, args.docket, scores, Path(args.out))
+    print(json.dumps(res, indent=1))
+
+
+def cmd_agreement_sample(args):
+    from linker import agreement as A
+
+    linking = D.load(data_root(args.data))
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    passages = A.draw(A.pools(Path(args.passages), linking, args.docket), A.STRATA)
+    sample = f"{args.docket}-{len(passages)}-seed{A.SEED}"
+    template = HERE.parent / "agreement" / "label.template.html"
+    A.write_page(template, out / "label.html", sample, passages, A.section_cards(linking, args.docket))
+    ids = {"sample": sample, "passages": [g.passage_id for g in passages]}
+    (out / "sample.json").write_text(json.dumps(ids, indent=1) + "\n")
+    print(
+        f"{len(passages)} passages from {len({g.letter for g in passages})} letters in {out / 'label.html'}"
+    )
+
+
+def cmd_agreement_score(args):
+    from linker import agreement as A
+
+    linking = D.load(data_root(args.data))
+    res = A.score_files(
+        [Path(x) for x in args.labels], Path(args.sample), Path(args.passages), linking, args.docket,
+        Path(args.scores) if args.scores else None, args.margin,
+    )  # fmt: skip
+    text = json.dumps(res, indent=1) + "\n"
+    if args.out:
+        Path(args.out).write_text(text)
+    print(text)
+
+
 def cmd_report(args):
     from linker.report import report
 
     report(data_root(args.data), [Path(r) for r in args.runs], Path(args.out))
+
+
+def cmd_zeroshot(args):
+    from linker.zeroshot import main as zeroshot
+
+    args.data = str(data_root(args.data))
+    zeroshot(args)
 
 
 def main(argv=None):
@@ -382,18 +434,57 @@ def main(argv=None):
     pr.add_argument("--run", required=True)
     pr.add_argument("--serve", required=True, help="the folder the API's deploy reads, e.g. a /gcs/ path")
     pr.add_argument("--reader-share", type=float, default=0.2)
+    m = sub.add_parser("multilabel", help="several sections per passage from the served linker's scores")
+    m.add_argument("--passages", required=True, help="passage-stage output for the docket")
+    m.add_argument("--docket", default="EPA-HQ-OW-2022-0801")
+    m.add_argument("--onnx", default="../data/models/linker", help="the served model's folder")
+    m.add_argument("--base", default="BAAI/bge-small-en-v1.5", help="untuned encoder for hybrid search")
+    m.add_argument("--scores", default="out/multilabel/scores.npz", help="made once, then reused")
+    m.add_argument("--out", default="out/multilabel")
+    for name, what in (
+        ("agreement-sample", "draw passages for two people to label, and the page they label them on"),
+        ("agreement-score", "compare the two label files"),
+    ):
+        g = sub.add_parser(name, help=what)
+        g.add_argument("--passages", required=True, help="passage-stage output for the docket")
+        g.add_argument("--docket", default="EPA-HQ-OW-2022-0801")
+        if name == "agreement-sample":
+            g.add_argument("--out", default="out/agreement")
+            continue
+        g.add_argument("labels", nargs=2, help="the two files the page saved")
+        g.add_argument("--sample", default=str(HERE.parent / "agreement" / "sample.json"))
+        g.add_argument(
+            "--scores", help="scores.npz from multilabel, to score the linker on the same passages"
+        )
+        g.add_argument("--margin", type=float, default=0.03, help="the served read-out margin")
+        g.add_argument("--out", help="also write the result here")
     r = sub.add_parser("report")
     r.add_argument("--runs", nargs="+", required=True)
     r.add_argument("--out", default="out/report")
+    z = sub.add_parser("zeroshot", help="frontier model zero-shot on the same test set, via `claude -p`")
+    z.add_argument("--linker", default=str(EVIDENCE / "in-pre"), help="run folder with predictions.jsonl")
+    z.add_argument("--out", default=str(EVIDENCE / "zero-shot"))
+    z.add_argument("--cache", default="out/zero-shot-cache", help="raw answers by prompt hash")
+    z.add_argument("--model", default="opus")
+    z.add_argument("--batch", type=int, default=10, help="passages per call")
+    z.add_argument("--seed", type=int, default=0)
+    z.add_argument("--workers", type=int, default=6, help="calls in parallel")
+    z.add_argument("--budget", type=float, default=40.0, help="stop starting calls past this many dollars")
+    z.add_argument("--rerank", action="store_true", help="also rerank the linker's top 10")
+    z.add_argument("--onnx", help="served ONNX folder, to time the linker on this CPU")
     args = ap.parse_args(argv)
     {
         "baseline": cmd_baseline,
+        "multilabel": cmd_multilabel,
+        "agreement-sample": cmd_agreement_sample,
+        "agreement-score": cmd_agreement_score,
         "train": cmd_train,
         "export": cmd_export,
         "promote": cmd_promote,
         "report": cmd_report,
         "extras": cmd_extras,
         "combine": cmd_combine,
+        "zeroshot": cmd_zeroshot,
     }[args.cmd](args)
 
 
