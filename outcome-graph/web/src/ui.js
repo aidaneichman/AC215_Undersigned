@@ -27,7 +27,7 @@ export async function api(url, { method, json } = {}) {
   if (!r.ok) {
     let msg = "";
     try { msg = (await r.json()).detail || ""; } catch { /* no body */ }
-    return { _err: typeof msg === "string" && msg ? msg : "That didn't work. Try again.", _status: r.status };
+    return { _err: typeof msg === "string" && msg ? msg : msg?.message || "That didn't work. Try again.", _status: r.status, _detail: msg };
   }
   return r.json();
 }
@@ -86,13 +86,13 @@ export function gate(main, { title, lede, rows }) {
   $("#gate-in")?.addEventListener("click", () => signIn());
 }
 
-/** A small dialog. `body` is HTML; resolves when closed. Returns the box element. */
-export function modal(html) {
+/** A small dialog. `html` is its body, `onClose` runs once when it goes away. Returns { el, close }. */
+export function modal(html, onClose) {
   const el = document.createElement("div");
   el.className = "up-modal";
   el.innerHTML = `<div class="box" role="dialog">${html}</div>`;
   document.body.appendChild(el);
-  const close = () => el.remove();
+  const close = () => { if (el.isConnected) { el.remove(); onClose?.(); } };
   el.addEventListener("click", (e) => { if (e.target === el || e.target.closest("[data-close]")) close(); });
   addEventListener("keydown", function esc_(e) { if (e.key === "Escape") { close(); removeEventListener("keydown", esc_); } });
   return { el, close };
