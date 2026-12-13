@@ -15,8 +15,8 @@ MS2 docket: EPA-HQ-OW-2022-0801 (Lead and Copper Rule Improvements, 88 FR 84878)
 | [Quick start](#quick-start) | Run Oversight locally in one command, no keys |
 | [Prerequisites](#prerequisites) and [Setup](#setup) | Tools, keys, and the full data path |
 | [Usage](#usage) | The application, the API, the pipeline, with examples |
-| [Deployment](#deployment) | GKE with Pulumi, CI/CD on merge to `main`, Cloud Run, monitoring, the scaling demonstration |
-| [Machine learning workflow](#machine-learning-workflow) | Training on Vertex AI, the pipeline and its gate |
+| [Deployment](#deployment) | GKE with Pulumi, the scaling demonstration, CI/CD on merge to `main`, the rule intake job, Cloud Run, monitoring |
+| [Machine learning workflow](#machine-learning-workflow) | Training on Vertex AI, the pipeline and its gate, the zero-shot baseline |
 | [Testing](#testing) | Unit, integration and browser tests; coverage; what lacks tests |
 | [Known issues and limitations](#known-issues-and-limitations) | What does not work yet |
 | [Architecture](#architecture), [Repository layout](#repository-layout), [Containers](#containers) | Diagrams, where things live, each container in detail |
@@ -80,7 +80,11 @@ The demo needs Docker and one free API key, nothing else:
 
 ### Oversight, the application
 
-Open the site, search for a rule by name or docket ID, and open it. The overview page lists what commenters asked for, grouped by topic, with the agency's answer to each ask in its own words and what changed between the proposed and the final rule. Inspect opens the passages behind an ask; the Sections tab lists the rule's sections with the comments on each. Iris, the assistant, answers questions about the record and cites the asks it used. Signed-in users can request a rule that is not built yet, follow rules, and work in teams. Every page, the comment coach, and how a rule is added are in [`outcome-graph/README.md`](outcome-graph/README.md); screenshots with the API calls behind them are in [`docs/evidence/oversight/`](docs/evidence/oversight/README.md).
+Open the site, search for a rule by name or docket ID, and open it. The overview page lists what commenters asked for, grouped by topic, with the agency's answer to each ask in its own words and what changed between the proposed and the final rule. Inspect opens the passages behind an ask. The Sections tab lists the rule's sections with the passages that cite each one and, beside them, the passages the linker linked to it, each with its score. Iris, the assistant, answers questions about the record and cites the asks it used. Everything above is public and needs no sign-in.
+
+A commenter can find their own comment at `/my-comment`: search by comment ID, name or organization and see every place the agency's response document addresses it, and whether the ask was adopted. A rule's *Raised* page (`/rule/<id>/raised`) shows what was raised and how EPA answered, for anyone.
+
+Signed-in users can request a rule that is not built yet, follow rules, and work in teams. A team gets the comment analysis (`/rule/<id>/analysis`: sections, themes, organizations, commenter types and issues, with a coverage meter), and the response workspace: issues assigned by section with status and deadline, a queue ranked by independent backers, and for each issue the checked quotes, every comment ID, precedent from other rules and an autosaving draft, downloadable as a Word file. Beside the editor, the Copilot: the evidence for the issue, four response options (adopt, partly adopt, decline, clarify) with the evidence for each, a streamed draft that goes into the editor only on a click, and checks on comment IDs, quotes and CFR sections before a response is marked final. Every page, the comment coach, and how a rule is added are in [`outcome-graph/README.md`](outcome-graph/README.md); the workspace API in [`docs/response-workspace.md`](docs/response-workspace.md), the analysis bundle in [`docs/analysis-bundle.md`](docs/analysis-bundle.md), and the model's links in [`docs/model-links.md`](docs/model-links.md).
 
 ### The API: `POST /link`
 
@@ -96,7 +100,7 @@ curl -s -X POST localhost:8000/link -H 'Content-Type: application/json' -d '{
 | `docket_id` (required) | The rule to link against. A docket with no regulatory sections indexed is a 404 naming the ones that have them |
 | `k` | Sections to return, default 5 |
 
-The response ranks the rule's regulatory sections (`section_ref` such as `PART 141/§ 141.84`, with `heading`, `citation`, `page`, `score`) and gives each one's best-matching rule text as `evidence`, so a reader can check the link. `margin` is the gap between the first two scores; `needs_reader` is true when it is under the cutoff stored with the model, the least sure 20% of the test set, Flagging is built; sending the flagged passages to a reader model is planned for a later milestone, not built. `model` names the run, commit and test accuracy being served. Without a model (`LINKER_MODEL_DIR` unset) `/link` answers 503, and `/health` reports `"linker": null`.
+The response ranks the rule's regulatory sections (`section_ref` such as `PART 141/§ 141.84`, with `heading`, `citation`, `page`, `score`) and gives each one's best-matching rule text as `evidence`, so a reader can check the link. `margin` is the gap between the first two scores; `needs_reader` is true when it is under the cutoff stored with the model, the least sure 20% of the test set, Flagging is built; sending the flagged passages to a reader model is planned for a later milestone, not built. `primary` is the first section, and `also_about` lists the others scored within `model.also_margin` (0.03) of it ([how it was chosen and how well it does](docs/evidence/linker-train/multi-label/README.md)). `model` names the run, commit and test accuracy being served. Without a model (`LINKER_MODEL_DIR` unset) `/link` answers 503, and `/health` reports `"linker": null`.
 
 The example above against Cloud Run on `in-pre`, trimmed: evidence text is cut short and the third section left out ([screenshot](docs/evidence/cloud-run/link-curl.png)).
 
@@ -148,8 +152,8 @@ To pull more, empty `RECORD_IDS_FILE`. Then `MAX_RECORDS=50` takes the first 50 
 
 Once up:
 
-- Oversight, the application: http://localhost:8080
-- Rule page (MS2 and MS3): http://localhost:3000
+- Oversight, the application and the rule page: http://localhost:8080
+- Old rule page (MS2, kept for the API check): http://localhost:3000
 - API: http://localhost:8000 (`GET /health` returns `"status": "ok"` and how many rule passages it loaded; interactive docs at `/docs`)
 - ChromaDB: http://localhost:9000
 
@@ -182,18 +186,13 @@ The hand-check labels (30 passages, two readers) are in `docs/hand-check/` (#71)
 
 ## Deployment
 
-Oversight runs on a GKE Autopilot cluster, deployed by GitHub Actions on every merge to `main`.
-The same image also runs on Cloud Run at <https://undersigned.me>, the fallback. The API that serves
-the linker runs on Cloud Run, private behind IAM, and also inside the cluster.
+Oversight runs on a GKE Autopilot cluster, deployed by GitHub Actions on every merge to `main`. The same image also runs on Cloud Run at <https://undersigned.me>, the fallback. The API that serves the linker runs on Cloud Run, private behind IAM, and inside the cluster. A Cloud Run job turns approved rule requests into built maps.
 
 ### Kubernetes (GKE)
 
-Pulumi creates the cluster and everything on it: the program is `infra/gke.py`, the resources it makes are listed in [`docs/k8s.md`](docs/k8s.md). In short: an Autopilot cluster `undersigned-dev` in `us-central1`; a namespace `oversight` with a Deployment of two pods, a Service, and an Ingress on a reserved IP with a Google-managed certificate for `k8s.undersigned.me`. Each pod runs the app next to the Cloud SQL Auth Proxy as a sidecar. The database URL and the model key are mounted from Secret Manager and never stored in Kubernetes or in Pulumi's state. The pods act as the Google
-service account `oversight-gke` through Workload Identity, which can reach Cloud SQL and read those two secrets and nothing else. HTTPS is on: a Google-managed certificate for `k8s.undersigned.me`, with http:// redirected to https://.
+Pulumi creates the cluster and everything on it: the program is `infra/gke.py`, the resources it makes are listed in [`docs/k8s.md`](docs/k8s.md). In short: an Autopilot cluster `undersigned-dev` in `us-central1`, a namespace `oversight` with Oversight's Deployment, a Service, and an Ingress on a reserved IP with a Google-managed certificate for `k8s.undersigned.me` (http:// redirects to https://). Each pod runs the app next to the Cloud SQL Auth Proxy as a sidecar; the database URL and the model key are mounted from Secret Manager and never stored in Kubernetes or in Pulumi's state. The pods act as the Google service account `oversight-gke` through Workload Identity, which can reach Cloud SQL and read those two secrets and nothing else. The cluster also runs `api-service` from its Cloud Run image, with ChromaDB and the rule index inside it. Both images are pinned by digest in the stack's config (`oversightImage`, `apiImage`). Pulumi's state is in `gs://ac215-undersigned-pulumi`.
 
-The cluster also runs `api-service` from its Cloud Run image, with ChromaDB and the rule index inside it; it answers `/health`, `/link` and the sections route from inside the cluster. Oversight's Sections tab does not call it yet (#123). Both images are pinned by digest in the stack's config (`oversightImage`, `apiImage`).
-
-To create or change it by hand (needs the Pulumi CLI, `uv`, and `gcloud` with the `gke-gcloud-auth-plugin`; state is in `gs://ac215-undersigned-pulumi`):
+To create or change it by hand (needs the Pulumi CLI, `uv`, and `gcloud` with the `gke-gcloud-auth-plugin`):
 
     cd infra && uv sync
     pulumi login gs://ac215-undersigned-pulumi
@@ -209,23 +208,28 @@ To look at it:
 
 ### Scaling
 
-Oversight's pods are stateless (state is in Cloud SQL), so copies can be added and removed freely. An autoscaler on the app container's CPU (target 60%) keeps between 2 and 6 pods. `infra/loadtest/run.sh` sends read-only load to the GKE site and stops if the live site slows down or fails. On 12 December it sent 21,175 requests with 0 failures, median 63 ms and 95th percentile 190 ms; the Deployment went from 2 pods to 4 and back to 2, and the live site answered all 58 of its checks, slowest 378 ms.
+Oversight's pods are stateless (state is in Cloud SQL), so copies can be added and removed freely. An autoscaler on the app container's CPU (target 60%) keeps between 2 and 6 pods. By hand, with `kubectl -n oversight get hpa oversight --watch` in a second terminal:
 
-By hand:
+    kubectl -n oversight scale deploy/oversight --replicas 3
+    kubectl -n oversight rollout status deploy/oversight
+    kubectl -n oversight get pods
+    kubectl -n oversight scale deploy/oversight --replicas 2      # or wait: the autoscaler does it
 
-    kubectl -n oversight scale deploy/oversight --replicas 4
-    kubectl -n oversight get pods -w          # four pods come up
-    kubectl -n oversight get hpa -w           # the autoscaler brings the count back to what load needs
+On December 12 the third pod was ready in under 20 seconds, and the autoscaler went back to 2 about two and a half minutes later.
 
-<#138: the recording and screenshots of the pods and the autoscaler during the load test>
+Under load, `infra/loadtest/run.sh` sends read-only requests from 80 simulated users for five minutes and stops if the live site slows down or fails. The run of 12 December 2026 (`infra/loadtest/results/20261212-1114/`): 21,175 requests, 0 failures, 70.6 per second; median 63 ms, 95th percentile 190 ms; 2 pods at rest, 4 wanted 35 seconds after the load began and ready after 70, back to 2 about two and a half minutes after it ended; undersigned.me answered all 58 of its checks, slowest 378 ms. The plot of pods, CPU and latency is [`scaling.png`](infra/loadtest/results/20261212-1114/scaling.png); the full table and the scaling events are in [`docs/k8s.md`](docs/k8s.md#scaling-demonstration).
 
 ### CI/CD: deploy on merge to `main`
 
 `.github/workflows/ci.yml` runs on every push and pull request: lint and unit tests with coverage for every container, the React frontend's tests, Oversight's browser tests, and the integration tests against the compose stack ([`docs/testing.md`](docs/testing.md)).
 
-`.github/workflows/deploy.yml` runs after `ci` succeeds on `main`. It builds Oversight's page, builds a new image from the one now serving (`outcome-graph/Dockerfile.update`: the serving image plus this commit's `src/` and `web/dist`), pushes it to Artifact Registry tagged with the commit, and runs `pulumi up` with that image as the stack's `oversightImage`, so Pulumi stays the owner of the Deployment. It then waits for the rollout and moves the `live` tag to the new image. The runner authenticates with Workload Identity Federation as `github-deploy`, which can push images, read the project, and write Pulumi's state; there is no key file in the repository or its secrets.
+`.github/workflows/deploy.yml` runs after `ci` succeeds on `main`. It builds Oversight's page, builds a new image from the one now serving (`outcome-graph/Dockerfile.update`: the serving image plus this commit's `src/` and `web/dist`), pushes it to Artifact Registry tagged with the commit, and runs `pulumi up` with that image as the stack's `oversightImage`, so Pulumi stays the owner of the Deployment. It then waits for the rollout and moves the `live` tag to the new image. The runner authenticates with Workload Identity Federation as `github-deploy`, which can push images, read the project and write Pulumi's state; there is no key file in the repository or its secrets.
 
-A rule added to Oversight needs a full image build, because the rule data is not in the repository: `infra/scripts/build-oversight.sh` copies it from the bucket and builds with Cloud Build, then `pulumi config set oversightImage <digest>` and `pulumi up`. The next merge builds from that image.
+New rule data needs a full image build, because the built rules are not in the repository: `infra/scripts/build-oversight.sh` copies them from the bucket and builds with Cloud Build, then `pulumi config set undersigned:oversightImage <digest>`, `pulumi up`, and the `live` tag is moved to it. The next merge builds from that image. The API's image on the cluster is updated the same way (`apiImage`), by hand.
+
+### The rule intake job
+
+An approved rule request becomes a built map in the cloud, with no laptop and no personal model login. `intake-job/` is one image with every step. The Cloud Run Job `oversight-build` runs hourly, reads the rule's folders from the bucket and writes back after every step, and builds with no database connection. An admin approves a request, the job finds and downloads the response document at the next run, and building (which costs money) waits for a second approval. A finished map is marked built, and the site announces it once it serves the page. In the cloud the job uses Gemini on Vertex AI. On a laptop, Opus. It fetches only the comments the response document cites, and names the organizations that sent them. People are never named. Setup, in nine blocks for a project Owner, is in [`docs/intake-setup.md`](docs/intake-setup.md).
 
 ### Cloud Run
 
@@ -331,7 +335,17 @@ To check that the emails arrive, a one-off test alert was fired on purpose the s
 
 ## Machine learning workflow
 
-The linker is trained on Vertex AI, tracked in W&B, and promoted only through a gate. How to reproduce training, the pipeline, and the gate's thresholds:
+The linker is trained on Vertex AI, tracked in W&B, and promoted only through a gate: a run is served only if it beats hybrid search on the frozen test set and is no worse than the model already served. How to reproduce training, the pipeline, and the gate follow.
+
+Is a fine-tuned linker needed at all? A zero-shot run of Claude Opus on the same test set (490 passages, 145 comments), and Opus as a reranker over the linker's top 10 (`linker-train/src/linker/zeroshot.py`, results in [`docs/evidence/linker-train/zero-shot/`](docs/evidence/linker-train/zero-shot/)):
+
+| | Top-1 | Top-5 | Cost per 1,000 passages |
+|---|---|---|---|
+| Fine-tuned linker | 65.5% | 90.2% | $0 |
+| Opus zero-shot | 75.9% (71.4 to 80.0) | 95.9% | $5.36 |
+| Opus rerank of the linker's top 10 | 76.1% | | $5.61 |
+
+Opus is 10.4 points better at top-1 (interval +6.1 to +14.8). The linker's case is cost and no external call: it runs inside the API with no model fee, which is what a comment record of several hundred thousand passages needs.
 
 ### Reproduce training
 
@@ -392,35 +406,45 @@ The same gate is the retraining trigger MS5 needs: a new docket's citing letters
 
 ## Testing
 
-Every container has unit tests that run offline; the API has integration tests against a real ChromaDB and the real embedder; Oversight has Playwright tests that click through the running application. CI runs all of it on every push and pull request. Nine containers are held to a 70% line-coverage floor; `linker-train` and `infra` are reported without one. Tools, layers, how to run each, the coverage table and the list of what lacks tests: [`docs/testing.md`](docs/testing.md).
+Every container has unit tests that run offline (Oversight's include the Copilot's, on an in-memory store and on Postgres). The API has integration tests against a real ChromaDB and the real embedder. Oversight has Playwright tests that click through the running application. CI runs all of it on every push and pull request. Nine containers are held to a 70% line-coverage floor. `linker-train` and `infra` are reported without one. Tools, layers, how to run each, the coverage table and the list of what lacks tests: [`docs/testing.md`](docs/testing.md).
 
 ## Known issues and limitations
 
-**Scope.** Oversight carries three finished EPA drinking-water rules (lead and copper, PFAS, and the 2017 lead and copper revisions). The pipeline is rule-agnostic, but each new rule needs a build run (`outcome-graph/src/jobs/process_request.py --build`) that calls a model and costs money, so requested rules are built by hand after an admin approves them. Rules from other agencies have not been tried end to end.
+**Scope.** Oversight carries three finished EPA drinking-water rules (lead and copper, PFAS, and the 2017 lead and copper revisions). The pipeline is rule-agnostic, but a new rule is built on request, by an admin's approval, and building calls a model and costs money. One rule from another program (copper smelting, air) has been built by the intake job as a test. No rule from another agency has been tried end to end (#171).
 
-**Linking accuracy.** The linker reaches 65.5% top-1 on the frozen test set of 490 passages, against hybrid search's lower baseline; a quarter of passages are linked to the wrong section. The least sure 20% are flagged (`needs_reader`), but the reader that would re-read them is not built, so flagged passages are shown with their flag and no second opinion. See [Where it fails](#where-it-fails).
+**Linking accuracy.** The linker reaches 65.5% top-1 on the frozen test set; a quarter of passages are linked to the wrong section. Opus zero-shot reaches 75.9% at $5.36 per 1,000 passages; the linker is served because it is free and local. The least sure 20% of passages are flagged (`needs_reader`), but the reader that would re-read them is not built, so flagged passages are shown with their flag and no second opinion. See [Where it fails](#where-it-fails).
 
-**One label per passage.** A passage that argues about two sections has one label in the linking set, so the model is scored, and shown, with a single section. Multi-label read-out is planned.
+**Several sections per passage.** The linker now returns a first section and any others within 0.03 of its score. On passages that cite two or more sections, its lead over hybrid search is not statistically clear (+0.02 F1, interval -0.02 to +0.07); on all citing passages it is (+0.07). The two-person agreement sample (`linker-train/agreement/`) that would set a ceiling for this has not been labeled yet (#174; showing these links in the graph is #175).
 
-**The pipeline trains the wrong recipe.** `linker-train/vertex/pipeline.py` trains `in`, while the served model is `in-pre` (with preamble queries), so a pipeline run today reproduces 64.9%, not 65.5%, and the gate refuses it against the served model. <remove this paragraph if Andrew's #142 lands>
+**The pipeline trains the wrong recipe.** `linker-train/vertex/pipeline.py` trains `in`, while the served model is `in-pre` (with preamble queries), so a pipeline run today reproduces 64.9%, not 65.5%, and the gate refuses it against the served model (#142).
 
-**Retraining is not triggered by new data.** The gate exists, but no step turns a new docket's citing letters into linking-set examples, and nothing starts the pipeline on a change. <update if #143 lands>
+**Retraining is not triggered by new data.** The gate exists, but no step turns a new docket's citing letters into linking-set examples, and nothing starts the pipeline on a change (#143; serving a promoted model automatically is #144).
 
-**Rule data is not in the repository.** Oversight's built rules (`graph.json`, vectors, EPA's response document) live in `gs://ac215-undersigned-data/oversight/data/` and are baked into the image. An image built from the repository alone has no rules. CI deploys therefore start from the serving image and replace only the code; a new rule needs a full build by hand.
+**Issues are provisional.** The comment analysis groups claims into issues from pairs a model judged the same or different (Leiden). On the full lead and copper run that gives 6,153 issues, 1,787 with more than one claim; merges are right about 91% of the time, and about a third of pairs judged the same end up in separate issues. Staff can merge those by hand in the workspace. Counts on the analysis pages change when the bundle is rebuilt from the judged graph (#158).
 
-**Iris uses the Anthropic API, not Vertex AI.** The project's Vertex AI quota for Claude was 0 when checked, so Iris and the comment coach run on an API key from Secret Manager. Iris's spoken answers (Text-to-Speech) run as the pods' service account, which has no role for it on GKE; check before a demo.
+**Cloud-built maps have fewer asks.** In the cloud the intake job runs Gemini, which matched 43.6% of Opus's asks on lead and copper against a 75% target; the other quality checks hold, at under half the cost. A map built in the cloud has about a third fewer asks than one built on a laptop with Opus, and says so under "About this data". Also, `response-index` does not follow "See preamble section ..." pointers: on copper smelting 50 of 137 replies only point elsewhere, so the cloud map has 71 asks where the hand-built one has 173.
+
+**Finding a comment.** `/my-comment` works where the response document names comment IDs. LCRR's document has none, PFAS has no page numbers, and 35% of LCRI responses only point to another response.
+
+**People are not named.** Every individual commenter is shown as "Individual commenter N". Organizations keep their names. Matching is by pattern and by the names in the response documents, so a first name or an unusual sign-off inside a letter can remain.
+
+**Rule data is not in the repository.** Oversight's built rules (`graph.json`, vectors, EPA's response document, the analysis bundle, the model's links) live in `gs://ac215-undersigned-data/oversight/data/` and are baked into the image. An image built from the repository alone has no rules. CI deploys therefore start from the serving image and replace only the code; new data needs a full build by hand.
+
+**Iris uses the Anthropic API, not Vertex AI.** The project's Vertex AI quota for Claude was 0 when checked, so Iris and the comment coach run on an API key from Secret Manager. Iris's spoken answers (Text-to-Speech) run as the pods' service account, which has no role for it on GKE.
 
 **Sign-in on GKE is at `https://k8s.undersigned.me` only.** The bare IP has no certificate and is not an authorized domain. `ADMIN_EMAILS` is empty on GKE, so the request queue at `/admin` is on the Cloud Run copy only, unless `pulumi config set adminEmails` is run.
 
 **Two deployments share one database.** The GKE pods and the Cloud Run service both use Cloud SQL `oversight-db`, and both create missing tables at startup. Deploy only code whose schema matches.
 
-**Oversight does not call `api-service` yet.** The API runs on Cloud Run and, since 12 December, inside the cluster from the same image, but the Sections tab still reads its own data (#123). The API's image on the cluster is updated by hand (`pulumi config set apiImage`, `pulumi up`), and the rule index is inside it, so a new rule means a rebuild.
+**Oversight does not call `api-service` yet.** The API runs on Cloud Run and inside the cluster, but the Sections tab reads its own data (#123). Both running copies are updated by hand and may be behind the code. ChromaDB as its own service on the cluster is #137.
 
-**Pulumi state.** The `dev` stack's state is in a GCS bucket with an empty passphrase; the only encrypted value is the public Firebase web key.
+**The Regulations.gov key is not in Secret Manager yet.** Until it is, the intake job cannot fetch cited comments itself; they were fetched on a laptop for the copper smelting test (#152; hourly processing of approved requests, #153).
+
+**The Copilot is not evaluated.** Its evaluation, replaying EPA's lead and copper responses, is designed in [`docs/copilot-evaluation.md`](docs/copilot-evaluation.md) and not run (#168). It is limited to 40 calls a person and 200 in all per day; with no model, the evidence and checks tabs still work. The model has no tools and letters are treated as data; six injection attacks are tried against it in `outcome-graph/eval/copilot_injection.py`.
 
 **Tests.** Nine containers are held to 70% line coverage in CI; `linker-train` (24%) and `infra` are reported without a floor because most of their code runs only in a training job or against GCP. The functions and modules without tests are listed in [`docs/testing.md`](docs/testing.md#what-lacks-tests).
 
-**Regulations.gov limits.** 1,000 requests per hour per key; a full docket of several hundred thousand comments takes days even with five keys in parallel. The WOTUS development docket was sampled, not collected in full.
+**Regulations.gov limits.** 1,000 requests per hour per key. A full docket of several hundred thousand comments takes days even with five keys in parallel. The WOTUS development docket was sampled, not collected in full.
 
 ## Architecture
 
@@ -440,13 +464,12 @@ data-processor/    One canonical record per letter; PDF text, OCR, signer hashin
 campaign-builder/  Group copies of the same form letter; B-cubed scorer
 passage-stage/     Cut letters into passages and link the rule sections they cite
 rule-passages/     Chunk Federal Register rule text into ChromaDB
-api-service/       FastAPI service the frontend calls; cloudrun/ deploys it to Cloud Run
+api-service/       FastAPI retrieval API. The old rule page calls it; cloudrun/ deploys it to Cloud Run
 linker-train/      Train, evaluate, gate and export the section linker; vertex/ runs it on Vertex AI
 response-index/    Turn the agency's response-to-comments document into data
 argument-graph/    Claims, issues and a review queue from cited passages
 outcome-graph/     Oversight, the application: FastAPI backend, web pages, agent, rule watcher, browser tests
-frontend/          React rule page served by nginx; calls the API through /api
-infra/             Pulumi: the GKE cluster, Oversight and api-service on it (gke.py), the Cloud Run dev copy (app.py); loadtest/; see docs/k8s.md
+frontend/          Old MS2 rule page (React, nginx). Oversight in outcome-graph/ is the rule page now
 docs/              Setup, data and evidence; architecture diagrams; MS1 mock-up, MS2 wireframe and figures
 scripts/           Checks and evidence: link_check.py, retrieve_latency.py, miss_analysis.py, attachment audits
 status/            The team's live status page, built from this repository
@@ -456,7 +479,9 @@ schema.md          Every file and field the pipeline reads and writes, raw throu
 docs/setup.md      Running it from a fresh clone: the demo, the full data, every .env setting, troubleshooting
 docs/decisions.md  Why each part is built the way it is, and what it was picked over
 docs/design.md     The application design: screens, architecture, data flow, API, code layout
-docs/testing.md    Test tools, the three layers, coverage, and how to run every test locally
+docs/testing.md    Test tools, the three layers, coverage, what lacks tests, and how to run every test locally
+docs/k8s.md        Oversight on GKE: what Pulumi makes, secrets, HTTPS, the scaling demonstration, api-service on the cluster
+docs/intake-setup.md  Setting up the rule intake job: image, key, service account, job, schedule
 ```
 
 Each Python container (data-collector, data-processor, campaign-builder, passage-stage, rule-passages, response-index, api-service, argument-graph, linker-train, outcome-graph) has its own `Dockerfile`, `pyproject.toml` and `uv.lock` (managed with `uv`). Each starts from `src/main.py`, except outcome-graph, which starts from `src/server.py`. The frontend is a Node build pinned by `package-lock.json`: its `Dockerfile` runs `npm ci` and `npm run build`, and nginx serves the result. The root `pyproject.toml` is the template new containers copy from.
@@ -478,11 +503,12 @@ Each Python container (data-collector, data-processor, campaign-builder, passage
 
 Pulls one or more Regulations.gov dockets into `data/raw/<docket>/`. It is the only container that talks to the API; everything downstream reads the files it writes.
 
-**Input** (`.env`): `API_DATA_GOV_KEY` (one or more keys, comma-separated; each allows 1,000 requests an hour), `DOCKET_IDS`, and one of three modes:
+**Input** (`.env`): `API_DATA_GOV_KEY` (one or more keys, comma-separated; each allows 1,000 requests an hour), `DOCKET_IDS`, and one of four modes:
 
 | mode | settings | what happens | time |
 | --- | --- | --- | --- |
 | demo (the `.env.example` default) | `RECORD_IDS_FILE=/app/samples/ms2_ids.txt` | fetches exactly the 40 listed records, no index | ~1 min |
+| cited comments | `RECORD_IDS_FILE=<list>`, `MAX_REQUESTS=900` | at most 900 API requests, never waiting out the hourly limit; a listed number that is not a comment is skipped | 26 records took 16 s |
 | smoke test | `RECORD_IDS_FILE=` empty, `MAX_RECORDS=50` | the first 50 records of the docket | a few min |
 | full pull | both empty | the whole docket | ~1 h per 1,000 records per key |
 
@@ -710,7 +736,7 @@ docker compose run --rm rule-passages python src/main.py baseline               
 
 ### api-service
 
-The HTTP service the frontend calls. It reads the ChromaDB collection `rule_passages` that rule-passages fills, and passage-stage's `links.parquet` and `passages.parquet` when they exist, and writes nothing. At startup it loads the embedding model and reads every passage and every link once, so a request only searches. It refuses to start if the collection is empty: run rule-passages first. A docket with no passage-stage files keeps its citation counts and citing-passage lists `null` (unknown, not zero). The retrieval code is not copied: the image gets `rule_passages` from `rule-passages/src` through a second build context (`additional_contexts` in `docker-compose.yml`), and the bge-small model is baked into the image. Compose mounts `./data/derived/passages` into the API read-only.
+The HTTP retrieval API. The old rule page calls it. Oversight does not. It reads the ChromaDB collection `rule_passages` that rule-passages fills, and passage-stage's `links.parquet` and `passages.parquet` when they exist, and writes nothing. At startup it loads the embedding model and reads every passage and every link once, so a request only searches. It refuses to start if the collection is empty: run rule-passages first. A docket with no passage-stage files keeps its citation counts and citing-passage lists `null` (unknown, not zero). The retrieval code is not copied: the image gets `rule_passages` from `rule-passages/src` through a second build context (`additional_contexts` in `docker-compose.yml`), and the bge-small model is baked into the image. Compose mounts `./data/derived/passages` into the API read-only.
 
 **Endpoints** (also browsable at http://localhost:8000/docs):
 
@@ -727,7 +753,7 @@ The HTTP service the frontend calls. It reads the ChromaDB collection `rule_pass
   | `docket_id` | none | Only search this docket's rule text. A docket the index does not hold returns no hits |
 
   The response is `{"hits": [...]}`, each hit in the shape `Hit.to_dict()` defines in rule-passages (`retriever`, `rank`, `score`, `id`, `docket_id`, `document_number`, `citation`, `page`, `section_ref`, `heading`, `text`). With `"both"`, BM25 hits come first, then embedding hits, as two lists that are not sorted together because their scores are on different scales. `"merged"` returns one list combined by reciprocal rank fusion: each retriever is searched 50 deep and a passage scores the sum of `1 / (60 + rank)` over the lists it appears in, so passages both retrievers rank well come first. Its hits have `retriever: "merged"`, and their `score` is that fused score, which cannot be compared with BM25 or cosine scores. Procedural sections are never returned. Invalid input gets a 422 naming the field.
-- `GET /rules/{docket_id}/sections`: the sections of the rule that docket's comments answered, for the rule page. The response is `{"docket_id": ..., "unresolved_citations": ..., "sections": [...]}`, one entry per section in reading order. `unresolved_citations` is how many links have a null `section_ref` (a citation that is not a section of this rule), or `null` when there is no links file.
+- `GET /rules/{docket_id}/sections`: the sections of the rule that docket's comments answered, for the old rule page. The response is `{"docket_id": ..., "unresolved_citations": ..., "sections": [...]}`, one entry per section in reading order. `unresolved_citations` is how many links have a null `section_ref` (a citation that is not a section of this rule), or `null` when there is no links file.
 
   Examples below are from the development docket (EPA-HQ-OW-2018-0149).
 
@@ -745,7 +771,7 @@ The HTTP service the frontend calls. It reads the ChromaDB collection `rule_pass
   Every heading above a section gets an entry, just before its first child, even with no text of its own (`III/D` when all its text is under `III/D/1`), because commenters cite "Section III.D". A section's counts include the sections under it. One passage that cites two sections counts in both, and once in the parent. Procedural sections are left out, as in `/retrieve`. A docket the index does not hold is a 404 naming the dockets it does.
 
   The passage stage only resolves regulatory citations (`§ 141.84`, `PART 141`). Preamble headings such as `V/B` therefore show `0` even when letters argue about them: that is the link reader's limit, not a claim that nobody discussed the preamble.
-- `GET /rules/{docket_id}/passages?section_ref=...`: the comment passages that cite a section or one under it, for the rule page's details panel. `section_ref` is a query parameter because refs contain `/`. `limit` (1 to 200, default 50) and `offset` (default 0) page the list; `total` is the count across all pages.
+- `GET /rules/{docket_id}/passages?section_ref=...`: the comment passages that cite a section or one under it, for the old rule page's details panel. `section_ref` is a query parameter because refs contain `/`. `limit` (1 to 200, default 50) and `offset` (default 0) page the list; `total` is the count across all pages.
 
   The response is `{"docket_id", "section_ref", "total", "passages"}`. Each passage has `passage_id`, `letter_id`, `index` (its place in the letter), `text`, `n_words`, and `citations` (the `section_ref` and `citation_raw` it makes inside this section). Order is by letter, then by position in the letter. `text` is the letter as written, not `text_masked`, so the citations stay visible. A parent includes its children's passages, so the list agrees with the rolled-up counts. A docket or section the index does not hold is a 404. Without a passage-stage file, `total` and `passages` are `null`.
 
@@ -777,7 +803,7 @@ PYTHONPATH=../rule-passages/src CHROMA_HOST=localhost CHROMA_PORT=9000 \
 
 ### frontend
 
-The rule page: the sections of the rule a docket's comments answered, with a count beside each, from `GET /rules/{docket_id}/sections`. React 19 built with Vite, plain JavaScript and CSS, served by nginx on port 3000.
+The old rule page from Milestone 2. Open Oversight at http://localhost:8080 for the current one. This page stays up so CI can check that nginx still forwards `/api` to api-service. It lists the sections of the rule a docket's comments answered, with a count beside each, from `GET /rules/{docket_id}/sections`. React 19 built with Vite, plain JavaScript and CSS, served by nginx on port 3000.
 
 - **Which rule:** `?docket=EPA-HQ-OW-2022-0801` in the address picks one. Without it the page shows the first docket `GET /health` lists.
 - **The table:** every section in reading order, indented by depth, with its Federal Register page, its rule passages, and the citing passages and letters. Citing counts show "—" while the API sends `null` (not counted yet, not zero).
@@ -850,7 +876,6 @@ cd argument-graph && uv run pytest && uv run ruff check .      # 46 tests, offli
 GRAPH_BACKEND=cli DATA_DIR=../data PYTHONPATH=../rule-passages/src uv run python src/main.py all
 docker compose run --rm argument-graph                          # after passage-stage; needs ANTHROPIC_API_KEY
 ```
-
 ## History by milestone
 
 The milestones as they were submitted; each one's branch is unchanged.
@@ -1047,4 +1072,4 @@ which two readers agree.
 | MS2       | 20 Oct | Containers, one command, DVC, rule passages in ChromaDB, passage stage, baselines, hand check, API and rule page |
 | MS3       | 12 Nov | Shipped: the trained linker, trained on Vertex AI and tracked in W&B; a Vertex AI pipeline with a promotion gate; the API with `POST /link` on Cloud Run; request logging |
 | MS4       | 1 Dec  | Shipped: Oversight, the application, with rule search, Iris and rule requests; CI with unit, integration and browser tests; the design document; the reworded-letter test |
-| MS5       | 15 Dec | GKE, CI/CD, gated retraining with the pipeline's train step on the `in-pre` recipe, the reader (small model, then large when unsure, with the quote check), transfer docket, video, blog |
+| MS5       | 15 Dec | Shipped: Oversight on GKE with Pulumi and an autoscaler; CI/CD that deploys on merge to `main`; the rule intake job; the comment analysis, response workspace and `/my-comment`; the zero-shot baseline; the video and the blog |
