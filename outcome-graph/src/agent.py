@@ -185,6 +185,27 @@ async def run(
            "ms": int((time.time() - t0) * 1000), "turns": turns}  # fmt: skip
 
 
+async def write(*, system: str, prompt: str, max_tokens: int = 6000, effort: str = "low") -> AsyncIterator[dict]:
+    """One reply with no tools, as the same events. For steps where code has already gathered the
+    evidence (copilot.py): the model can only write, so text inside the evidence cannot make it act."""
+    if config.LLM_BACKEND == "cli":
+        async for ev in _run_cli(system=system, history=[], prompt=prompt, docket=None):
+            yield ev
+        return
+    t0 = time.time()
+    async with vertex().messages.stream(
+        model=config.MODEL, max_tokens=max_tokens, system=system, messages=[{"role": "user", "content": prompt}],
+        output_config={"effort": effort},
+    ) as stream:  # fmt: skip
+        async for ev in stream:
+            if ev.type == "text":
+                yield {"type": "text", "delta": ev.text}
+        final = await stream.get_final_message()
+    yield {"type": "done", "text": "".join(b.text for b in final.content if b.type == "text"), "trace": [],
+           "usd": round(_cost(config.MODEL, final.usage), 4), "ms": int((time.time() - t0) * 1000), "turns": 1,
+           "stop": final.stop_reason}  # fmt: skip
+
+
 # ------------------------------------------------------------------ development fallback
 def _mcp_config(docket: str) -> str:
     cfg = {"mcpServers": {"outcome": {
@@ -197,19 +218,23 @@ def _mcp_config(docket: str) -> str:
     return str(p)
 
 
-async def _run_cli(*, system: str, history: list[dict], prompt: str, docket: str) -> AsyncIterator[dict]:
+async def _run_cli(*, system: str, history: list[dict], prompt: str, docket: str | None) -> AsyncIterator[dict]:
+    """`docket` names the rule whose tools the model gets. None: no tools at all."""
     t0 = time.time()
     if history:
         past = "\n\n".join(f"{m['role'].upper()}: {m['content']}" for m in history[-8:])
         prompt = f"Earlier in this conversation:\n{past}\n\nNow: {prompt}"
     cmd = ["claude", "-p", "--model", config.CLI_MODEL, "--output-format", "stream-json", "--verbose",
-           "--include-partial-messages", "--system-prompt", system, "--mcp-config", _mcp_config(docket),
-           "--strict-mcp-config", "--setting-sources", "", "--tools", "", "--allowedTools", "mcp__outcome",
+           "--include-partial-messages", "--system-prompt", system,
+           *(["--mcp-config", _mcp_config(docket), "--allowedTools", "mcp__outcome"] if docket else ["--effort", "low"]),
+           "--strict-mcp-config", "--setting-sources", "", "--tools", "",
            "--no-session-persistence", "--max-budget-usd", "1.00"]  # fmt: skip
     env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
     proc = await asyncio.create_subprocess_exec(*cmd, cwd=_workdir, env=env, stdin=asyncio.subprocess.PIPE,
                                                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
                                                 limit=2**24)  # fmt: skip
+    # when the reader leaves, the request's task is cancelled: stop the process with it
+    asyncio.current_task().add_done_callback(lambda _: proc.returncode is None and proc.kill())
     proc.stdin.write(prompt.encode())
     await proc.stdin.drain()
     proc.stdin.close()
@@ -244,6 +269,8 @@ async def _run_cli(*, system: str, history: list[dict], prompt: str, docket: str
                     yield {"type": "visit", "tool": name, "ids": ids}
         elif t == "result":
             usd = ev.get("total_cost_usd")
+            if ev.get("is_error") and not docket:  # its text is an error message, not an answer
+                raise RuntimeError(str(ev.get("result") or ev.get("subtype") or "claude failed")[:300])
             text = ev.get("result") or text
     await proc.wait()
     if not streamed and text:

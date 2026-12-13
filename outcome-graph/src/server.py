@@ -37,7 +37,9 @@ from pydantic import BaseModel
 import agent
 import analysis_api
 import asks_api
+import candidates
 import config
+import copilot
 import db
 import draft_api
 import hub
@@ -683,6 +685,8 @@ app.include_router(draft_api.router)
 app.include_router(report_api.router)
 app.include_router(workspace_api.router)
 app.include_router(workspace_api.pages)
+app.include_router(copilot.router)
+app.include_router(candidates.router)
 app.include_router(analysis_api.router, dependencies=[Depends(workspace_api.show_edits)])  # a team's edits show there too
 app.mount("/mcp", MCP.streamable_http_app())
 

@@ -92,6 +92,9 @@ async def show_edits(request: Request) -> None:
 router = APIRouter(prefix="/api/workspace", dependencies=[Depends(staff)])
 STATUS = ["unassigned", "drafting", "in review", "final"]
 MAX_BULK = 200
+# called with (team, docket, issue ids) before issues become final; each returns the ones that are not
+# ready, as [{issue_id, label, failed}]. copilot.py adds the checks on the response text.
+BEFORE_FINAL: list = []
 
 
 # ------------------------------------------------------------------ which rule
@@ -207,6 +210,7 @@ class IssuesIn(BaseModel):
     issue_ids: list[str]
     assignee: str | None = None
     status: str | None = None
+    despite_checks: bool = False  # final although a check failed: a person read the list and said so
 
 
 def _href(docket: str) -> str:
@@ -292,9 +296,14 @@ def set_issues(key: str, body: IssuesIn, request: Request) -> dict:
         raise HTTPException(404, "No such issue on this rule.")
     work, sec = Work(team, docket), A.load(docket).issue_by_id["section_ref"]
     _check_member(work, body.assignee)
+    failed = [x for f in BEFORE_FINAL for x in f(team, docket, ids)] if body.status == "final" else []
+    if failed and not body.despite_checks:
+        raise HTTPException(409, {"message": "The checks on the response failed." if len(ids) == 1 else f"The checks failed on {len(failed)} of {len(ids)} responses.", "failed": failed})
     for i in ids:
         work.save(i, sec[i], u, body.assignee, body.status)
     work = Work(team, docket)
+    for x in failed:
+        teams._post(team["id"], u, "note", {"label": f"marked a response on {_rule(docket)['key']} final although a check failed: {', '.join(x['failed']).lower()}", "href": f"{_href(docket)}/issue/{x['issue_id']}"})
     if body.assignee:
         what = f"{len(ids)} issues" if len(ids) > 1 else "an issue"
         teams._post(team["id"], u, "note", {"label": f"gave {what} on {_rule(docket)['key']} to {work.names[body.assignee]}", "href": _href(docket)})

@@ -289,6 +289,7 @@ html[data-theme="light"] .sf-theme .sun { display: block; }
 html[data-theme="light"] .sf-theme .moon { display: none; }
 
 /* ------------------------------------------------------------------ the rosette behind page headers */
+html, body { overflow-x: clip; }  /* it is wider than the page */
 .sf-page { position: relative; isolation: isolate; }
 .sf-page::before { content: ""; position: absolute; z-index: -1; top: -150px; right: -170px; width: 760px; height: 760px; pointer-events: none;
   background: url("./motif.svg") center / contain no-repeat; opacity: var(--sf-motif);
