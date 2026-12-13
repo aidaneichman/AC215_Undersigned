@@ -61,7 +61,7 @@ curl localhost:8000/health
 
 Then open:
 
-- http://localhost:3000 — the page
+- http://localhost:3000 — the old rule page. The application is Oversight at http://localhost:8080
 - http://localhost:8000/docs — the API, with a form to try `POST /retrieve`
 - http://localhost:9000/api/v2/heartbeat — ChromaDB
 

@@ -67,7 +67,7 @@ Two of these cross a container boundary and are closer to integration tests: `da
 
 These tests are skipped unless `API_URL` is set, and `uv run pytest` in `api-service` ignores the `tests/integration` folder (`addopts` in `pyproject.toml`), so the unit run stays offline.
 
-The CI job also checks the documented local URLs: `http://localhost:3000/` serves the page and `http://localhost:3000/api/health` is forwarded by nginx to the API.
+The CI job also checks the old rule page: `http://localhost:3000/` serves it and `http://localhost:3000/api/health` is forwarded by nginx to the API. Oversight is http://localhost:8080.
 
 The stack for this comes up from a clean clone with no `.env` and no secrets: `docker-compose.ci.yml` overrides `docker-compose.yml` to drop the secrets mount and the dependency on the batch chain, and the Federal Register API needs no key.
 
