@@ -61,6 +61,8 @@
     if (path === "/api/dockets") return json(meta.dockets);
     if (path === "/api/health") return json(meta.health);
     if (path === "/api/config") return json(meta.config);
+    // ?irisonly holds the loading screen, where Iris animates (used once to film her for the post)
+    if (path === "/api/graph" && new URLSearchParams(location.search).has("irisonly")) return new Promise(() => {});
     if (path === "/api/graph") return new Response(await (await window.__realFetch(DATA + "graph.json")).text(), { headers: { "Content-Type": "application/json" } });
     if (path === "/api/asks") return json(await asks(url.searchParams));
     if (path.startsWith("/api/node/")) {

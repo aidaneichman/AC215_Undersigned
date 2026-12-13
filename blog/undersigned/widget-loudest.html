@@ -14,7 +14,7 @@
   * { box-sizing: border-box; }
   body { margin: 0; font: 14px/1.4 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
   .card { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 14px; }
-  h2 { margin: 0 0 2px; font-size: 17px; }
+  h2 { margin: 0 0 2px; font-size: 17px; color: #0f9e6e; }
   .lede { margin: 0 0 12px; color: var(--ink2); }
   .switch { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px; margin-bottom: 12px; }
   .switch button { border: 0; background: transparent; padding: 7px 14px; border-radius: 999px; font: inherit; color: var(--ink2); cursor: pointer; }
@@ -22,7 +22,7 @@
   .switch button:focus-visible { outline: 2px solid var(--em); outline-offset: 2px; }
   .board { position: relative; height: calc(var(--row) * 10); }
   .row { position: absolute; left: 0; right: 0; height: calc(var(--row) - 6px); display: grid;
-         grid-template-columns: 26px minmax(0, 1fr) 46px; gap: 10px; align-items: center;
+         grid-template-columns: 38px minmax(0, 1fr) 46px; gap: 10px; align-items: center;
          transition: transform 700ms var(--ease), opacity 500ms var(--ease); }
   .rank { color: var(--ink4); font-variant-numeric: tabular-nums; text-align: right; }
   .body { min-width: 0; }
@@ -95,6 +95,14 @@ function show(mode) {
 
 document.querySelectorAll(".switch button").forEach((b) => b.addEventListener("click", () => show(b.dataset.mode)));
 show(location.hash === "#independent" ? "independent" : "copies");
+</script>
+<script>
+// Tell the page how tall this widget is, so its frame fits it exactly (index.qmd listens).
+(function () {
+  const send = () => parent.postMessage({ undersignedWidget: location.pathname.split("/").pop(), height: Math.ceil(document.querySelector(".card").getBoundingClientRect().bottom) + 2 }, "*");
+  addEventListener("load", send); addEventListener("resize", send); addEventListener("click", () => setTimeout(send, 50)); addEventListener("keydown", () => setTimeout(send, 50));
+  new ResizeObserver(send).observe(document.querySelector(".card"));
+})();
 </script>
 </body>
 </html>

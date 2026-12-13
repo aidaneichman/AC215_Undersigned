@@ -14,7 +14,7 @@
   * { box-sizing: border-box; }
   body { margin: 0; font: 14px/1.4 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
   .card { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 14px; }
-  h2 { margin: 0 0 2px; font-size: 17px; }
+  h2 { margin: 0 0 2px; font-size: 17px; color: #0f9e6e; }
   .lede { margin: 0 0 12px; color: var(--ink2); }
   .switch { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px; margin-bottom: 12px; }
   .switch button { border: 0; background: transparent; padding: 7px 14px; border-radius: 999px; font: inherit; color: var(--ink2); cursor: pointer; }
@@ -95,6 +95,14 @@ function show(mode) {
 
 document.querySelectorAll(".switch button").forEach((b) => b.addEventListener("click", () => show(b.dataset.mode)));
 show(location.hash === "#independent" ? "independent" : "copies");
+</script>
+<script>
+// Tell the page how tall this widget is, so its frame fits it exactly (index.qmd listens).
+(function () {
+  const send = () => parent.postMessage({ undersignedWidget: location.pathname.split("/").pop(), height: Math.ceil(document.querySelector(".card").getBoundingClientRect().bottom) + 2 }, "*");
+  addEventListener("load", send); addEventListener("resize", send); addEventListener("click", () => setTimeout(send, 50)); addEventListener("keydown", () => setTimeout(send, 50));
+  new ResizeObserver(send).observe(document.querySelector(".card"));
+})();
 </script>
 </body>
 </html>

@@ -1,0 +1,30 @@
+/* The blog's embedded map: the ring, its filters and the Inspect and Scores panel, stacked to fit an
+   article column on a white page. Appended to the map page's style.css by build_map_page.sh, after
+   lighten.py has turned its colours light. Search, Iris and the hints are left out. */
+
+html, body, #loading { background: #ffffff !important; }
+
+#search-open, #searchbox, #orb, #hint, #reset-view, #account, .acct, #tip, #view-toggle,
+#brand .eyebrow, #brand .sub, #brand .tour-link { display: none !important; }
+
+#brand { top: 12px !important; left: 16px !important; right: 16px !important; pointer-events: auto; }
+#brand h1 { font-size: 17px !important; margin: 0 0 8px !important; white-space: normal !important; }
+#rules a { min-height: 30px; font-size: 12px; }
+
+#stage { top: 92px !important; right: 0 !important; bottom: calc(38% + 108px) !important; background: #ffffff !important; }
+#stage::after { display: none !important; }
+
+#legend { left: 12px !important; right: 12px !important; max-width: none !important; bottom: calc(38% + 8px) !important;
+  background: rgba(255, 255, 255, 0.97) !important; box-shadow: none !important; padding: 6px 8px !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+#legend .lg-help { display: none !important; }
+#legend .lg-row { flex-wrap: wrap; gap: 2px 4px; }
+
+#panel { top: auto !important; left: 0 !important; right: 0 !important; bottom: 0 !important; width: 100% !important;
+  height: 38% !important; border-left: 0 !important; border-top: 1px solid var(--line) !important;
+  border-radius: 0 !important; box-shadow: none !important; background: #ffffff !important; }
+
+.glass { box-shadow: none !important; }
+
+/* Headings in Undersigned's green, to match the post. */
+#brand h1, .ins-title { color: #0f9e6e !important; }

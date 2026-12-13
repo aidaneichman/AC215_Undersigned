@@ -35,7 +35,7 @@ echo "Running the course check"
 (cd "$site" && python3 scripts/check_projects.py)
 
 echo
-echo "Words in the body, without front matter and comments (aim for 600 to 800):"
+echo "Words of text, without front matter, comments, figures or widgets (aim for 600 to 800):"
 python3 - "$target/index.qmd" <<'EOF'
 import re
 import sys
@@ -43,6 +43,10 @@ import sys
 text = open(sys.argv[1], encoding="utf-8").read()
 body = text.split("\n---\n", 1)[1]
 body = re.sub(r"<!--.*?-->", "", body, flags=re.S)
+body = re.sub(r"```\{=html\}.*?```", "", body, flags=re.S)  # embedded widgets
+body = re.sub(r"!\[.*?\]\([^)]*\)(\{[^}]*\})?", "", body, flags=re.S)  # figures: caption and alt text
+body = re.sub(r"\]\([^)]*\)", "]", body)  # link addresses
+body = re.sub(r"^:::.*$", "", body, flags=re.M)  # tabset and callout fences
 print(len(body.split()))
 EOF
 

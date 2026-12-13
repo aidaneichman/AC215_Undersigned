@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Follow one letter</title>
+<style>
+  :root {
+    --bg: #ffffff; --surface: #f6f7f9; --line: rgba(15, 23, 42, 0.10); --line2: rgba(15, 23, 42, 0.18);
+    --ink: #0f1726; --ink2: #3b4658; --ink3: #5f6b7e; --ink4: #98a2b3;
+    --em: #0f9e6e; --sec: #0e8fa8; --sec-soft: #e6f6f9;
+    --adopted: #12a06a; --partly: #c48a0c; --already: #7c5ce6; --clarified: #64748b; --declined: #dc4646;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  .card { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 14px; }
+  h2 { margin: 0 0 2px; font-size: 17px; color: #0f9e6e; }
+  .lede { margin: 0 0 12px; color: var(--ink2); }
+  .steps { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .steps button.step { border: 1px solid var(--line); background: var(--surface); padding: 6px 11px; border-radius: 999px; font: inherit; font-size: 13px; color: var(--ink3); cursor: pointer; }
+  .steps button.step[aria-current="step"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .steps .nav { margin-left: auto; display: flex; gap: 6px; }
+  .steps .nav button { border: 1px solid var(--line2); background: #fff; width: 34px; height: 32px; border-radius: 8px; font-size: 16px; cursor: pointer; color: var(--ink2); }
+  .steps .nav button:disabled { opacity: .35; cursor: default; }
+  button:focus-visible { outline: 2px solid var(--em); outline-offset: 2px; }
+  .say { min-height: 2.9em; margin: 0 0 10px; color: var(--ink2); }
+  .say b { color: var(--ink); }
+  .doc { height: 400px; overflow-y: auto; padding: 2px; }
+  .p { position: relative; color: var(--ink2); font-size: 13px; border: 1px solid transparent; border-radius: 10px; padding: 0 2px; margin: 0;
+       transition: margin 600ms var(--ease), padding 600ms var(--ease), border-color 600ms var(--ease), background 600ms var(--ease); }
+  .p .num { display: none; font: 600 11px/1 ui-monospace, "JetBrains Mono", monospace; letter-spacing: .06em; color: var(--ink4); margin-bottom: 6px; }
+  .p .txt { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .doc:not(.split) .p { margin: 0 0 8px; }
+  .doc:not(.split) .p .txt { display: block; -webkit-line-clamp: unset; overflow: visible; }
+  .split .p { margin: 0 0 10px; padding: 10px 12px; border-color: var(--line2); background: #fff; }
+  .split .p .num { display: block; }
+  .tags, .asks { display: none; margin-top: 8px; gap: 6px; flex-wrap: wrap; }
+  .link .tags { display: flex; animation: in 500ms var(--ease) both; }
+  .answer .asks { display: grid; gap: 6px; animation: in 500ms var(--ease) both; }
+  @keyframes in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  .tag { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--sec-soft); color: #0b6f83; }
+  .tag.none { background: var(--surface); color: var(--ink3); }
+  .ask { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; align-items: start; text-align: left; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 7px 10px; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
+  .ask .v { font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; color: #fff; white-space: nowrap; }
+  .ask .q { grid-column: 2; display: none; color: var(--ink2); font-size: 12.5px; border-left: 3px solid var(--line2); padding-left: 8px; }
+  .ask[aria-expanded="true"] .q { display: block; }
+  .ask.star { border-color: var(--partly); }
+  .ask .chg { color: var(--em); font-size: 11.5px; margin-left: 6px; white-space: nowrap; }
+  .note { margin: 8px 0 0; color: var(--ink3); font-size: 12px; }
+  @media (prefers-reduced-motion: reduce) { .p, .tags, .asks { transition: none; animation: none; } }
+</style>
+</head>
+<body>
+<div class="card">
+  <h2>Follow one letter</h2>
+  <p class="lede" id="lede"></p>
+  <div class="steps" role="group" aria-label="Steps">
+    <span id="stepbtns"></span>
+    <span class="nav"><button type="button" id="back" aria-label="Previous step">←</button><button type="button" id="next" aria-label="Next step">→</button></span>
+  </div>
+  <p class="say" id="say" aria-live="polite"></p>
+  <div class="doc" id="doc" tabindex="0" aria-label="The letter"></div>
+  <p class="note">The letterhead, which lists the council's officers, is left out. Click a request in step 4 to read EPA's sentence.</p>
+</div>
+<script>
+const DATA = /*DATA*/;
+const VERDICT = { adopted: ["Adopted", "var(--adopted)"], partly_adopted: ["Partly adopted", "var(--partly)"],
+  already_required: ["Already in the rule", "var(--already)"], clarified: ["Explained, no change", "var(--clarified)"],
+  declined: ["Declined", "var(--declined)"] };
+const nSections = new Set(DATA.passages.flatMap((p) => p.sections.map((s) => s.ref))).size;
+const nAsks = DATA.passages.reduce((n, p) => n + p.asks.length, 0);
+const STEPS = [
+  ["The letter", `The comment from the <b>${DATA.organization}</b>, as it was filed.`],
+  ["Passages", `Undersigned splits it into <b>${DATA.passages.length} passages</b> of about 120 words, the unit every later step works on.`],
+  ["Rule sections", `The linker ties each passage to the sections of the rule it argues about: <b>${nSections} sections</b> in all.`],
+  ["EPA's answers", `From EPA's response, Undersigned finds the <b>${nAsks} requests</b> EPA quoted from this letter and its verdict on each.`],
+];
+document.getElementById("lede").textContent = `One of ${DATA.letters.toLocaleString()} letters on the lead pipe rule. Step through what Undersigned does with it.`;
+
+const doc = document.getElementById("doc");
+DATA.passages.forEach((p, i) => {
+  const el = document.createElement("div");
+  el.className = "p";
+  const num = document.createElement("div"); num.className = "num"; num.textContent = `PASSAGE ${i + 1}`;
+  const txt = document.createElement("div"); txt.className = "txt"; txt.textContent = p.text;
+  const tags = document.createElement("div"); tags.className = "tags";
+  if (!p.sections.length) tags.innerHTML = `<span class="tag none">No specific section: introduction</span>`;
+  p.sections.forEach((s) => { const t = document.createElement("span"); t.className = "tag"; t.textContent = `${s.ref} · ${s.title}`; tags.appendChild(t); });
+  const asks = document.createElement("div"); asks.className = "asks";
+  if (!p.asks.length) asks.innerHTML = `<span class="tag none">EPA quoted nothing from this passage</span>`;
+  p.asks.forEach((a) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "ask"; b.setAttribute("aria-expanded", "false");
+    if (/three calendar-day deadline/.test(a.label)) b.classList.add("star");
+    const [vl, vc] = VERDICT[a.verdict] || [a.verdict, "var(--ink3)"];
+    b.innerHTML = `<span class="v" style="background:${vc}"></span><span class="l"></span><span class="q"></span>`;
+    b.querySelector(".v").textContent = vl;
+    b.querySelector(".l").textContent = a.label;
+    if (a.changed) { const c = document.createElement("span"); c.className = "chg"; c.textContent = "· changed the rule"; b.querySelector(".l").appendChild(c); }
+    b.querySelector(".q").textContent = a.quote ? `EPA: “${a.quote}”` : "EPA's sentence is on the map.";
+    b.addEventListener("click", () => b.setAttribute("aria-expanded", b.getAttribute("aria-expanded") === "true" ? "false" : "true"));
+    asks.appendChild(b);
+  });
+  el.append(num, txt, tags, asks);
+  doc.appendChild(el);
+});
+
+const stepbtns = document.getElementById("stepbtns");
+STEPS.forEach(([label], i) => {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "step"; b.textContent = `${i + 1} ${label}`;
+  b.addEventListener("click", () => show(i));
+  stepbtns.appendChild(b);
+});
+let step = 0;
+function show(i) {
+  step = Math.max(0, Math.min(STEPS.length - 1, i));
+  doc.classList.toggle("split", step >= 1);
+  doc.classList.toggle("link", step >= 2);
+  doc.classList.toggle("answer", step >= 3);
+  document.getElementById("say").innerHTML = STEPS[step][1];
+  stepbtns.querySelectorAll("button").forEach((b, k) => { if (k === step) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current"); });
+  document.getElementById("back").disabled = step === 0;
+  document.getElementById("next").disabled = step === STEPS.length - 1;
+  // in the last step, bring the request that the post follows into view
+  if (step === 3) setTimeout(() => { const star = doc.querySelector(".ask.star"); if (star) doc.scrollTo({ top: star.closest(".p").offsetTop - 8, behavior: "smooth" }); }, 350);
+  else if (step === 0) doc.scrollTo({ top: 0 });
+}
+document.getElementById("back").addEventListener("click", () => show(step - 1));
+document.getElementById("next").addEventListener("click", () => show(step + 1));
+addEventListener("keydown", (e) => { if (e.key === "ArrowRight") show(step + 1); if (e.key === "ArrowLeft") show(step - 1); });
+const start = /^#\d$/.test(location.hash) ? Number(location.hash.slice(1)) - 1 : 0;
+show(start);
+</script>
+<script>
+// Tell the page how tall this widget is, so its frame fits it exactly (index.qmd listens).
+(function () {
+  const send = () => parent.postMessage({ undersignedWidget: location.pathname.split("/").pop(), height: Math.ceil(document.querySelector(".card").getBoundingClientRect().bottom) + 2 }, "*");
+  addEventListener("load", send); addEventListener("resize", send); addEventListener("click", () => setTimeout(send, 50)); addEventListener("keydown", () => setTimeout(send, 50));
+  new ResizeObserver(send).observe(document.querySelector(".card"));
+})();
+</script>
+</body>
+</html>

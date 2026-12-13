@@ -25,6 +25,27 @@ mkdir -p "$WEB/public"
 cp "$BLOG/widgets/map-shim.js" "$WEB/public/embed-shim.js"
 sed -i 's#<head>#<head>\n  <script src="./embed-shim.js"></script>#' "$WEB/rule.html"
 
+# A light theme and an article-column layout, for this copy only.
+python3 "$BLOG/tools/lighten.py" "$WEB/src/style.css" "$WEB/src/main.js" "$WEB/src/shared.js"
+cat "$BLOG/widgets/map-embed.css" >> "$WEB/src/style.css"
+# The comments flowing along each curve: a wave every 2.6 s instead of every 8 s.
+python3 - "$WEB/src/main.js" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+assert "% 8000) / 1300" in s
+s = s.replace("% 8000) / 1300", "% 2600) / 1300")
+# The ring's intro animation: 1.5 s in all instead of 3.3 s, its stages scaled in proportion.
+old_intro = "const APPEAR = 1300, REVEAL0 = 1500, REVEAL = 1500, INTRO_END = REVEAL0 + REVEAL + 300;"
+assert s.count(old_intro) == 1
+s = s.replace(old_intro, "const APPEAR = 590, REVEAL0 = 680, REVEAL = 680, INTRO_END = REVEAL0 + REVEAL + 140;")
+# The organization the map opens on (and any organization clicked) is drawn three times larger.
+old = "  const out = { ...attrs };"
+assert s.count(old) == 1
+s = s.replace(old, old + '\n  if (id === st.selected && n.kind === "org") out.size = attrs.size * 3;')
+open(p, "w").write(s)
+PY
+
 cat > "$WEB/vite.embed.config.js" <<'EOF'
 import { defineConfig } from "vite";
 export default defineConfig({

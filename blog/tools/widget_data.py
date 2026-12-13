@@ -3,7 +3,8 @@
 Reads the lead and copper (LCRI) bundles that Oversight ships on the showcase-calm branch:
 - the analysis bundle (outcome-graph/demo/analysis.tgz), for issues and their backers;
 - the extras bundle (outcome-graph/demo/extras.tgz), for letter text;
-- the reworded letters from the campaign-builder test (data/samples/reworded/).
+- the reworded letters from the campaign-builder test (data/samples/reworded/);
+- the outcome map's graph.json and details.json, for the requests EPA found in one letter.
 
 Each template in blog/widgets/ holds the placeholder /*DATA*/. This script replaces it with the
 data as JSON and writes the page to blog/undersigned/, so each widget is one self-contained file.
@@ -87,6 +88,43 @@ def same_letter(extras: Path, reworded: Path) -> dict:
     }
 
 
+# The letter the "Follow one letter" widget traces: Southeast Florida Utility Council (SEFLUC).
+FOLLOW = "EPA-HQ-OW-2022-0801-0816"
+FOLLOW_SKIP = {0}  # passage 0 is the letterhead, which lists officers by name
+
+
+def follow_letter(analysis: Path, extras: Path, outcomes: Path) -> dict:
+    """One organization's letter: its passages, the rule sections each is linked to, and the
+    requests EPA quoted from each passage with EPA's verdict and sentence."""
+    import re
+    norm = lambda s: re.sub(r"\W+", " ", (s or "").lower()).strip()  # noqa: E731
+    passages = pd.read_parquet(extras / "data/passages" / DOCKET / "passages.parquet")
+    claims = pd.read_parquet(analysis / DOCKET / "claims.parquet")
+    sections = pd.read_parquet(analysis / DOCKET / "sections.parquet").set_index("section_ref")
+    letters = pd.read_parquet(analysis / DOCKET / "letters.parquet").set_index("letter_id")
+    graph = json.loads((outcomes / DOCKET / "graph.json").read_text())
+    details = json.loads((outcomes / DOCKET / "details.json").read_text())
+    nodes = {n["id"]: n for n in graph["nodes"]}
+    quoted = [e for k, v in details.items() if k.startswith("org:") for e in v.get("entries", [])
+              if e.get("record_id") == FOLLOW and e.get("ask") in nodes]
+    out = []
+    for _, p in passages[passages.letter_id == FOLLOW].sort_values("index").iterrows():
+        if p["index"] in FOLLOW_SKIP:
+            continue
+        refs = claims[claims.passage_id == p.passage_id].section_ref.dropna().value_counts().index
+        asks, seen = [], set()
+        for e in quoted:
+            if e["ask"] in seen or norm(e["excerpt"])[:60] not in norm(p.text):
+                continue
+            seen.add(e["ask"])
+            n = nodes[e["ask"]]
+            asks.append({"label": n["label"], "verdict": n.get("verdict"), "changed": bool(n.get("changed")),
+                         "quote": details.get(e["ask"], {}).get("quote")})
+        out.append({"text": p.text, "sections": [{"ref": sections.loc[r, "label"], "title": sections.loc[r, "title"]} for r in refs],
+                    "asks": asks})
+    return {"organization": letters.loc[FOLLOW, "organization"], "letters": int(letters.shape[0]), "passages": out}
+
+
 def write_widget(name: str, data: dict) -> None:
     template = (BLOG / "widgets" / f"{name}.html").read_text()
     page = template.replace("/*DATA*/", json.dumps(data, ensure_ascii=False))
@@ -99,9 +137,10 @@ def main() -> None:
     parser.add_argument("--analysis", type=Path, required=True)
     parser.add_argument("--extras", type=Path, required=True)
     parser.add_argument("--reworded", type=Path, required=True)
+    parser.add_argument("--outcomes", type=Path, required=True, help="folder holding <docket>/graph.json")
     args = parser.parse_args()
     write_widget("loudest", loudest(args.analysis))
-    write_widget("same-letter", same_letter(args.extras, args.reworded))
+    write_widget("follow-letter", follow_letter(args.analysis, args.extras, args.outcomes))
 
 
 if __name__ == "__main__":
