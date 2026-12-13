@@ -1,0 +1,32 @@
+# Build the intake job's image, check that it starts, and push it. From the repository root:
+#   gcloud builds submit --project ac215-undersigned --config intake-job/cloudbuild.yaml \
+#     --ignore-file intake-job/.gcloudignore .
+steps:
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    args: [build, -f, intake-job/Dockerfile, -t, "${_IMAGE}:$BUILD_ID", -t, "${_IMAGE}:latest", .]
+  - id: help
+    name: gcr.io/cloud-builders/docker
+    args: [run, --rm, --network, none, "${_IMAGE}:$BUILD_ID", --help]
+  - id: steps
+    # Every step's own program starts with no network, so nothing is fetched when the job runs.
+    name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        docker run --rm --network none --entrypoint sh "${_IMAGE}:$BUILD_ID" -ec '
+          pdftotext -v 2>&1 | head -1
+          uv run --project outcome-graph python outcome-graph/src/extract.py --help | head -2
+          uv run --project outcome-graph python outcome-graph/src/assign.py --help | head -2
+          uv run --project outcome-graph python outcome-graph/src/build.py --help | head -2
+          uv run --project data-processor python data-processor/src/main.py --help | head -2
+          DOCKET_IDS=NONE uv run --project response-index python response-index/src/main.py
+          uv run --project data-collector python -c "import google.cloud.storage, requests"
+          uv run --project outcome-graph python -c "from fastembed import TextEmbedding; print(len(next(TextEmbedding(\"BAAI/bge-small-en-v1.5\").embed([\"ok\"]))))"'
+images: ["${_IMAGE}:$BUILD_ID", "${_IMAGE}:latest"]
+substitutions:
+  _IMAGE: us-central1-docker.pkg.dev/ac215-undersigned/undersigned/oversight-build
+options:
+  machineType: E2_HIGHCPU_8
+timeout: 1800s

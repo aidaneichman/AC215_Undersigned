@@ -1,0 +1,22 @@
+# Only what the image copies. Everything else stays on the laptop, data and .env files included.
+/*
+!/intake-job
+!/response-index
+!/data-collector
+!/data-processor
+!/outcome-graph
+/outcome-graph/web
+/outcome-graph/e2e
+/outcome-graph/eval
+/outcome-graph/demo
+/outcome-graph/infra
+.env*
+.cloudsql-url
+.firebase-web-key
+**/.venv
+**/tests
+**/samples
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.coverage

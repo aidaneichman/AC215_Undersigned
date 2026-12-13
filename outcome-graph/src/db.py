@@ -82,8 +82,9 @@ def upsert_rule(r: dict) -> None:
                  %(agency)s, %(abstract)s, %(comments)s)
          ON CONFLICT (docket) DO UPDATE SET
            short = COALESCE(EXCLUDED.short, rules.short), title = EXCLUDED.title,
-           status = CASE WHEN rules.status = 'ready' AND EXCLUDED.status <> 'ready'
-                         THEN rules.status ELSE EXCLUDED.status END,
+           status = CASE WHEN rules.status = 'ready' AND EXCLUDED.status <> 'ready' THEN rules.status
+                         WHEN rules.status = 'built' AND EXCLUDED.status <> 'ready' THEN rules.status
+                         ELSE EXCLUDED.status END,
            proposed_on = COALESCE(EXCLUDED.proposed_on, rules.proposed_on),
            final_on = COALESCE(EXCLUDED.final_on, rules.final_on),
            comments_close = COALESCE(EXCLUDED.comments_close, rules.comments_close),

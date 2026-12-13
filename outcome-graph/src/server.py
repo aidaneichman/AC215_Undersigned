@@ -44,7 +44,9 @@ import hub
 import mcp_remote
 import mycomment
 import platform_api
+import publish
 import report_api
+import request_queue
 import section_links
 import teams
 import workspace_api
@@ -659,11 +661,15 @@ def _startup() -> None:
         db.migrate()
         teams.migrate()
         platform_api.migrate()
+        request_queue.migrate()
         analysis_api.migrate()
         from jobs.watch_rules import ready_rows
 
+        waiting = {r["docket"] for r in db.rules() if r["status"] == "built"}  # publish.py's to announce
         for r in ready_rows(available(config.DATA_ROOT)):
-            db.upsert_rule(r)
+            if r["docket"] not in waiting:
+                db.upsert_rule(r)
+        publish.watch()
     # build the cross-rule organization index in the background, so the first search or scorecard
     # on a new instance doesn't pay for it
     threading.Thread(target=hub.org_index, daemon=True).start()

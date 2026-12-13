@@ -171,5 +171,7 @@ def test_stakeholder_tags():
     assert stakeholder("Freshwater Future") == "advocacy"
     assert stakeholder("American Water Works Association (AWWA)") == "trade"
     assert stakeholder("City of Concord, New Hampshire") == "local"
+    assert stakeholder("San Carlos Apache Tribe") == "tribal"
+    assert stakeholder("Individual commenter") == "individual"
     assert stakeholder("Jane Smith") == "individual"
     assert stakeholder("Unknown") == "unknown"

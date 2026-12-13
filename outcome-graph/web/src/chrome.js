@@ -48,7 +48,7 @@ export const OUTCOME = {
 };
 export const OUTCOME_ORDER = ["adopted", "partly_adopted", "declined", "clarified", "already_required"];
 export const TYPES = { utility: "Utility", trade: "Trade group", state: "State", local: "Local government", advocacy: "Advocacy", industry: "Industry",
-  individual: "Individuals", academic: "Academic", labor: "Labor", federal: "Federal", campaign: "Form-letter campaign", other: "Other", unknown: "Unknown",
+  individual: "Individuals", academic: "Academic", labor: "Labor", federal: "Federal", tribal: "Tribe", campaign: "Form-letter campaign", other: "Other", unknown: "Unknown",
   none: "No backers on record" };
 // Whether the rule text changed for an ask (src/provenance.py): "changed" only when EPA adopted it, "edited" when EPA
 // edited the text but did not adopt the ask. Never shown as "Text changed" next to a Declined or Explained chip.
