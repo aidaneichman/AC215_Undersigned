@@ -12,6 +12,7 @@ How Undersigned is tested, including Oversight (the application in `outcome-grap
 | [httpx](https://www.python-httpx.org/) | `api-service` | the integration tests call the running API over HTTP |
 | FastAPI `TestClient` | `api-service`, `outcome-graph` | the tests call the app in-process, no server |
 | [Vitest](https://vitest.dev/) + [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/) + jsdom | `frontend` | render the page in a simulated browser with `fetch` faked |
+| [Vitest](https://vitest.dev/) + jsdom | `outcome-graph/web` | `esc()`, catalog tiles, request-button and slots helpers (issue #126; ESLint follows in a later change) |
 | [Playwright](https://playwright.dev/) | `outcome-graph/e2e` | opens the running application in Chromium and clicks through it |
 | [ESLint](https://eslint.org/) (flat config, `eslint-plugin-react`, `eslint-plugin-react-hooks`) | `frontend` | linting |
 | Docker Compose | CI `integration` and `oversight-e2e` jobs | brings up the real services the integration and browser tests run against |
@@ -39,6 +40,7 @@ Each Python container has a `tests/` folder next to its `src/`. They run offline
 | `argument-graph` | 46 | the extractor harness, quote check, candidate pairs and union-find, issue counts, the LLM call wrapper (cache, re-ask, budget guard), the preamble label parser, the stage end to end on a fake backend |
 | `outcome-graph` | 172 | Oversight's API, in the next table |
 | `frontend` | 21 | the rule page in jsdom: sections listed in reading order, loading and error states, the docket picked from the address or from `/health`, the section panel and its passages; `fetch` is faked per route |
+| `outcome-graph/web` | 10 | `esc()`, catalog `tile()`, `requestButtonLabel()` and `slotsNote()` in jsdom |
 
 Counts are from Dec 11, 2026. One of `data-processor`'s tests is skipped there (`test_downstream`, which needs `campaign-builder` installed).
 
@@ -177,6 +179,15 @@ npm run build
 
 `npx vitest` (without `run`) watches files and reruns on save.
 
+**Oversight pages** (`outcome-graph/web`):
+
+```bash
+cd outcome-graph/web
+npm ci
+npm test             # vitest run
+npm run build
+```
+
 **Browser tests** (needs Docker and Node 22):
 
 ```bash
@@ -210,6 +221,6 @@ If you already have the full stack up from `docker compose up`, skip the compose
 
 ## Reading CI
 
-Open the run under Actions. The job list shows one `test (<container>)` job per container, `frontend`, `oversight-web` (builds the Oversight pages), `oversight-e2e` (the browser tests) and `integration`. Below the graph, the summary has a `tests` section per job with every test name, its outcome and duration (from `dorny/test-reporter`), and an Artifacts box with the ten `coverage-<container>` files and `playwright-report`. A container's coverage table is in its pytest step's log.
+Open the run under Actions. The job list shows one `test (<container>)` job per container, `frontend`, `oversight-web` (Vitest and build for the Oversight pages), `oversight-e2e` (the browser tests) and `integration`. Below the graph, the summary has a `tests` section per job with every test name, its outcome and duration (from `dorny/test-reporter`), and an Artifacts box with the ten `coverage-<container>` files and `playwright-report`. A container's coverage table is in its pytest step's log.
 
 A `test` job turns red for a lint error, a failing test, or coverage under the floor (70%; 75% for `outcome-graph`). `integration` waits for all `test` jobs and is skipped if any fails.
