@@ -56,15 +56,10 @@ An edge looks like this:
 
 ## Model-linked edges in the item graph (F2)
 
-The graph is in pull request #184 (`f-analysis`). An issue there is filed under one section. Its claims carry `passage_id`, so `issue_edges` can give the other sections its passages concern. `model-links-f2.patch` adds at most three of them to an issue's graph, as dashed lines marked "Linked by the model" with the score.
-
-After both pull requests are merged, from the repository root:
+An issue is filed under one section. Its claims carry `passage_id`, so `issue_edges` gives the other sections its passages concern. The analysis graph (`analysis.item_neighbourhood`, drawn in `web/src/analysis-graph.js`) adds at most three of them as dashed lines marked "Linked by the model" with the score (#175).
 
 ```bash
-git apply docs/model-links-f2.patch
 cd outcome-graph && uv run pytest -q tests/test_analysis.py tests/test_analysis_api.py
 ```
-
-The patch was tried on a copy of `f-analysis` at `d6e7c04`. Its 47 tests pass, and 53 of the 200 issues with the most backers get a model edge. We also checked the drawing in a browser, on issue `I012156`.
 
 Keep these edges marked as the model's. An added section was one the author cited 42% of the time on held-out passages.

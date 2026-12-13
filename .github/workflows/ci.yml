@@ -8,6 +8,15 @@ on:
     branches: [main, milestone4]         # Added: run on the working branch too
   pull_request:
 
+# A new push to a pull request cancels its older run. Runs on main always finish, because a deploy
+# waits for them.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The repository variables CI_RUNNER and CI_COMPOSE_RUNNER choose the machine. Delete them to go back
+# to GitHub's own runners. The two compose jobs use the same ports, so only one runner takes them.
+
 permissions:                             # Added: test-reporter needs these
   contents: read
   checks: write
@@ -15,7 +24,7 @@ permissions:                             # Added: test-reporter needs these
 
 jobs:
   test:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     strategy:
       fail-fast: false
       matrix:
@@ -49,7 +58,7 @@ jobs:
           path: ${{ matrix.container }}/coverage.xml
 
   frontend:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     defaults:
       run:
         working-directory: frontend
@@ -58,7 +67,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+          cache: ${{ !vars.CI_RUNNER && 'npm' || '' }}   # our own runner keeps its npm files on disk
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint                                                   # Added
@@ -66,7 +75,7 @@ jobs:
       - run: npm run build
 
   oversight-web:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
     defaults:
       run:
         working-directory: outcome-graph/web
@@ -75,13 +84,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+          cache: ${{ !vars.CI_RUNNER && 'npm' || '' }}   # our own runner keeps its npm files on disk
           cache-dependency-path: outcome-graph/web/package-lock.json
       - run: npm ci
+      - run: npm run lint
+      - run: npm test
       - run: npm run build
 
   oversight-e2e:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_COMPOSE_RUNNER || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v4
       - run: touch .env   # compose validates env_file for every service, even ones not started
@@ -98,7 +109,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+          cache: ${{ !vars.CI_RUNNER && 'npm' || '' }}   # our own runner keeps its npm files on disk
           cache-dependency-path: outcome-graph/e2e/package-lock.json
       - run: npm ci
         working-directory: outcome-graph/e2e
@@ -113,10 +124,10 @@ jobs:
           path: outcome-graph/e2e/playwright-report
           if-no-files-found: warn
       - if: always()
-        run: docker compose down
+        run: docker compose down -v        # -v: our own runner would keep the database between runs
 
   integration:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.CI_COMPOSE_RUNNER || 'ubuntu-24.04' }}
     needs: [test]
     steps:
       - uses: actions/checkout@v4

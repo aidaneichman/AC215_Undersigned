@@ -451,13 +451,9 @@ function setFilter(patch) {
 }
 
 // ------------------------------------------------------------------ reducers
-function hiddenNode(n) {
-  return false;
-}
 function nodeReducer(id, attrs) {
   const n = st.nodes[id];
   const out = { ...attrs };
-  if (hiddenNode(n)) { out.hidden = true; return out; }
   const phase = introState(id);
   if (phase === 0) { out.hidden = true; return out; }
   if (phase === 1) { out.color = ASKED_GREY; out.borderColor = ASKED_GREY; return out; }
@@ -487,7 +483,7 @@ function shownLinks() {
   const seen = new Set();
   const add = (s, t, k, w, cited = false) => {
     const key = s < t ? s + "|" + t : t + "|" + s;
-    if (seen.has(key) || hiddenNode(st.nodes[s]) || hiddenNode(st.nodes[t])) return;
+    if (seen.has(key)) return;
     seen.add(key);
     out.push({ s, t, k, w, cited });
   };
@@ -928,7 +924,7 @@ function focusFor(id) {
   const n = st.nodes[id];
   const s = new Set([id]);
   if (n.kind === "chapter") {
-    for (const [code, ids] of Object.entries(st.columns)) if (st.nodes[ids[0]]?.chapter === n.chapter) ids.forEach((x) => s.add(x));
+    for (const ids of Object.values(st.columns)) if (st.nodes[ids[0]]?.chapter === n.chapter) ids.forEach((x) => s.add(x));
     return s;
   }
   columnOf(id).forEach((x) => s.add(x));
@@ -1043,7 +1039,7 @@ function frame(ids) {
   renderer.getCamera().animate({ x: cx, y: cy, ratio: Math.max(0.6, Math.min(1, span * 1.3)) }, { duration: 750, easing: "cubicInOut" });
 }
 function select(id, { fly: doFly = true } = {}) {
-  try { const n = st.nodes[id]; if (n) beat({ page: "map", label: n.kind === "topic" ? `${n.code} ${n.label}` : n.label, detail: `${RULE.meta?.short || ""} · ${n.kind}`, docket: RULE.meta?.short }); } catch {}
+  try { const n = st.nodes[id]; if (n) beat({ page: "map", label: n.kind === "topic" ? `${n.code} ${n.label}` : n.label, detail: `${RULE.meta?.short || ""} · ${n.kind}`, docket: RULE.meta?.short }); } catch { /* the page works without a heartbeat */ }
   if (!st.nodes[id]) return;
   // a commenter clicked inside the ring glides home instead of jumping
   const from = graph.hasNode(id) && st.nodes[id].kind === "org" ? graph.getNodeAttributes(id) : null;
@@ -1083,7 +1079,6 @@ function clearVisited() {
   st.cited = new Set();
   renderer.refresh({ skipIndexation: true });
 }
-function fly(id) { frame([id]); }
 
 // ------------------------------------------------------------------ legend: one compact row
 function buildLegend() {
@@ -1217,7 +1212,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 function openNode(id) {
-  try { const n = st.nodes[id]; if (n) beat({ page: "map", label: n.kind === "topic" ? `${n.code} ${n.label}` : n.label, detail: `${RULE.meta?.short || ""} · ${n.kind}`, docket: RULE.meta?.short }); } catch {}
+  try { const n = st.nodes[id]; if (n) beat({ page: "map", label: n.kind === "topic" ? `${n.code} ${n.label}` : n.label, detail: `${RULE.meta?.short || ""} · ${n.kind}`, docket: RULE.meta?.short }); } catch { /* the page works without a heartbeat */ }
   if (graph.hasNode(id)) select(id);
   else inspect(id);
 }
@@ -1229,7 +1224,7 @@ function tab(name) {
   if (!document.querySelector(`#tabs button[data-tab="${name}"]`)) name = document.querySelector("#tabs button")?.dataset.tab || "ask";
   document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === name));
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.id === `tab-${name}`));
-  try { if (name === "coach") beat({ page: "coach", label: "Drafting a comment", detail: RULE.meta?.short, docket: RULE.meta?.short }); } catch {}
+  try { if (name === "coach") beat({ page: "coach", label: "Drafting a comment", detail: RULE.meta?.short, docket: RULE.meta?.short }); } catch { /* the page works without a heartbeat */ }
   syncURL();
 }
 document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => { if (b.dataset.tab !== "inspect") st.listOpen = null; tab(b.dataset.tab); }));
@@ -1469,7 +1464,7 @@ async function ask(q) {
           scroll();
         } else if (ev.type === "done") {
           body.classList.remove("cursor");
-          if (ev.usd != null) bot.insertAdjacentHTML("beforeend", `<div class="cost">${(ev.ms / 1000).toFixed(1)} s · $${ev.usd.toFixed(3)}</div>`);
+          if (ev.usd != null) bot.insertAdjacentHTML("beforeend", `<div class="cost">${esc((ev.ms / 1000).toFixed(1))} s · $${esc(ev.usd.toFixed(3))}</div>`);
         } else if (ev.type === "error") {
           body.appendChild(notice(ev, q));
         }
@@ -1966,7 +1961,7 @@ async function toggleHistory() {
   if (st.busy) return;
   if (menu.classList.toggle("on") === false) return;
   if (!signedIn()) {
-    menu.innerHTML = authConfig()?.accounts ? `<div class="hm-empty">Sign in and Iris keeps your conversations, remembers what you asked, and knows what kind of commenter you are.</div>` : `<div class="hm-empty">Accounts are off on this copy.</div>`;
+    menu.innerHTML = `<div class="hm-empty">${esc(authConfig()?.accounts ? "Sign in and Iris keeps your conversations, remembers what you asked, and knows what kind of commenter you are." : "Accounts are off on this copy.")}</div>`;
     return;
   }
   menu.innerHTML = `<div class="hm-empty">Loading…</div>`;

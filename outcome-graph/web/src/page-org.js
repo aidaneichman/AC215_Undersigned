@@ -146,6 +146,6 @@ function wire(what) {
 
 (KEY ? report() : index()).catch((e) => {
   if (!e.status) console.error(e);
-  ui.main.innerHTML = `<div class="op-miss"><h1>${e.status === 404 ? "Not in the record" : "Could not load this page"}</h1>
+  ui.main.innerHTML = `<div class="op-miss"><h1>${esc(e.status === 404 ? "Not in the record" : "Could not load this page")}</h1>
     <p class="muted">${esc(e.detail || "")}. Search for an organization with <kbd>⌘K</kbd>.</p></div>`;
 });

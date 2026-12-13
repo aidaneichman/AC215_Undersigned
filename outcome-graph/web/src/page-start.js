@@ -1,7 +1,8 @@
 // "/": the storefront home (docs/wireframes/storefront.html, step 1). A search box, what the catalog holds,
 // shelves of rules (ready, being built, open for comment), how it works, and Iris in the corner.
-import { $, boot, api, esc, fmt, day } from "./ui.js";
-import { vbar, ringHero, irisFab, howItWorks, skeletonTiles, badge } from "./store.js";
+import { $, boot, api, esc, fmt } from "./ui.js";
+import { ringHero, irisFab, howItWorks, skeletonTiles } from "./store.js";
+import { tile } from "./catalog-tile.js";
 
 const w = await boot("start");
 document.title = "Undersigned";
@@ -27,16 +28,6 @@ main.innerHTML = `
   <section class="sf-sec" id="open-sec" hidden><div class="sf-sec-h"><span class="sf-h2">Open for comment</span><a href="/rules?status=summary">More ›</a></div><div class="sf-shelf" id="open"></div></section>
   <section class="sf-sec"><div class="sf-sec-h"><span class="sf-h2">How it works</span><a href="/methods">Methods and accuracy ›</a></div>${howItWorks()}</section>`;
 
-export function tile(r) {
-  const when = r.status === "ready" ? `Final ${esc(r.final)}` : r.stage === "open" && r.days_left != null ? `${r.days_left} days left to comment` : r.final_on ? `Final ${day(r.final_on)}` : `Proposed ${day(r.proposed_on)}`;
-  let body = "";
-  if (r.status === "ready") body = `${vbar(r.verdicts)}<span class="f"><b>${fmt(r.asks)}</b> asks · <b style="color:var(--sf-em)">${fmt(r.changed)}</b> changed the rule text</span>`;
-  else if (r.status === "requested") body = `<span class="f">${esc(r.request.label)} · ${r.request.n} ${r.request.n === 1 ? "person" : "people"} asked</span>`;
-  else body = `<p class="abs">${esc(r.abstract || "")}</p>`;
-  return `<a class="sf-tile ${esc(r.status)}" href="${esc(r.href)}"><span class="m">${badge(r.status)}<span>${esc(r.agency)} · ${when}</span></span>
-    <h3>${esc(r.title)}</h3>${body}</a>`;
-}
-
 const d = await api("/api/catalog");
 if (d._err) {
   $("#ready").innerHTML = `<div class="sf-state err"><div class="t">The catalog didn't load</div><div>${esc(d._err)}</div><a class="sf-btn sm" href="/">Try again</a></div>`;
@@ -46,7 +37,7 @@ if (d._err) {
   const open = d.rules.filter((r) => r.status === "summary" && r.stage === "open").slice(0, 4);
   const asks = ready.reduce((s, r) => s + (r.asks || 0), 0), changed = ready.reduce((s, r) => s + (r.changed || 0), 0);
   $("#stats").innerHTML = `<span><b>${fmt(asks)}</b>asks traced</span><span><b style="color:var(--sf-em)">${fmt(changed)}</b>changed a rule's text, as asked</span>
-    <span><b>${ready.length}</b>rules with a full record</span><span><b>${building.length}</b>being built now</span>`;
+    <span><b>${fmt(ready.length)}</b>rules with a full record</span><span><b>${fmt(building.length)}</b>being built now</span>`;
   ringHero($("#art"), ready);
   $("#ready").innerHTML = ready.map(tile).join("");
   if (building.length) { $("#building").innerHTML = building.slice(0, 4).map(tile).join(""); $("#building-sec").hidden = false; }

@@ -1,0 +1,238 @@
+{
+  "src/admin.js": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "src/alliances.js": {
+    "no-unsanitized/property": {
+      "count": 9
+    }
+  },
+  "src/analysis-graph.js": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "src/auth.js": {
+    "no-unsanitized/property": {
+      "count": 3
+    }
+  },
+  "src/chrome.js": {
+    "no-unsanitized/property": {
+      "count": 9
+    }
+  },
+  "src/comments.js": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "src/connect.js": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "src/copilot-slot.js": {
+    "no-unsanitized/property": {
+      "count": 3
+    }
+  },
+  "src/developers.js": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "src/explore.js": {
+    "no-unsanitized/property": {
+      "count": 10
+    }
+  },
+  "src/heard.js": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "src/home.js": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "src/landing.js": {
+    "no-unsanitized/property": {
+      "count": 6
+    }
+  },
+  "src/main.js": {
+    "no-unsanitized/method": {
+      "count": 1
+    },
+    "no-unsanitized/property": {
+      "count": 26
+    }
+  },
+  "src/map.js": {
+    "no-unsanitized/property": {
+      "count": 4
+    }
+  },
+  "src/methods.js": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "src/nav.js": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "src/odds.js": {
+    "no-unsanitized/property": {
+      "count": 8
+    }
+  },
+  "src/org.js": {
+    "no-unsanitized/property": {
+      "count": 4
+    }
+  },
+  "src/page-analysis.js": {
+    "no-unsanitized/property": {
+      "count": 12
+    }
+  },
+  "src/page-ask.js": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "src/page-draft.js": {
+    "no-unsanitized/property": {
+      "count": 6
+    }
+  },
+  "src/page-grid.js": {
+    "no-unsanitized/property": {
+      "count": 4
+    }
+  },
+  "src/page-inbox.js": {
+    "no-unsanitized/property": {
+      "count": 4
+    }
+  },
+  "src/page-mycomment.js": {
+    "no-unsanitized/property": {
+      "count": 9
+    }
+  },
+  "src/page-org.js": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "src/page-raised.js": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "src/page-requests.js": {
+    "no-unsanitized/property": {
+      "count": 3
+    }
+  },
+  "src/page-response.js": {
+    "no-unsanitized/property": {
+      "count": 6
+    }
+  },
+  "src/page-soon.js": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "src/page-start.js": {
+    "no-unsanitized/property": {
+      "count": 4
+    }
+  },
+  "src/page-workspace.js": {
+    "no-unsanitized/property": {
+      "count": 9
+    }
+  },
+  "src/prepare.js": {
+    "no-unsanitized/property": {
+      "count": 1
+    }
+  },
+  "src/profile.js": {
+    "no-unsanitized/property": {
+      "count": 3
+    }
+  },
+  "src/queue.js": {
+    "no-unsanitized/property": {
+      "count": 6
+    }
+  },
+  "src/rematch.js": {
+    "no-unsanitized/property": {
+      "count": 4
+    }
+  },
+  "src/rewrite.js": {
+    "no-unsanitized/property": {
+      "count": 3
+    }
+  },
+  "src/rulehub.js": {
+    "no-unsanitized/method": {
+      "count": 1
+    },
+    "no-unsanitized/property": {
+      "count": 9
+    }
+  },
+  "src/shared.js": {
+    "no-unsanitized/property": {
+      "count": 4
+    }
+  },
+  "src/store.js": {
+    "no-unsanitized/property": {
+      "count": 8
+    }
+  },
+  "src/team.js": {
+    "no-unsanitized/property": {
+      "count": 8
+    }
+  },
+  "src/teams.js": {
+    "no-unsanitized/property": {
+      "count": 3
+    }
+  },
+  "src/tour.js": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "src/ui.js": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  },
+  "src/verdict.js": {
+    "no-unsanitized/property": {
+      "count": 6
+    }
+  },
+  "src/watchlist.js": {
+    "no-unsanitized/property": {
+      "count": 2
+    }
+  }
+}

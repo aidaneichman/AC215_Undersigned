@@ -1,6 +1,6 @@
 // Watchlist: the rules, topics, agencies and organizations you follow. What you follow decides what
 // lands on your desk.
-import { $, $$, boot, api, esc, fmt, pct, demo, day, gate, statusBadge, copyRow, wireCopy, toast, STAGE } from "./ui.js";
+import { $, $$, boot, api, esc, fmt, pct, demo, day, gate, statusBadge, copyRow, wireCopy, toast } from "./ui.js";
 
 let D = null, W = null;
 const KIND = { rule: "Rule", topic: "Topic", agency: "Agency", org: "Organization" };

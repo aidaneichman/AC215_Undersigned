@@ -168,7 +168,7 @@ export function mountChrome({ active = "", crumbs = [], rule = null } = {}) {
     nav.innerHTML = h;
     foot.innerHTML = d.me ? a("/team", d.team ? `Team room · ${d.team}` : "Team room", ICON.team, "team") : a("/methods", "How this is built", "", "methods");
     if (import.meta.env.DEV && d.dev) devMenu(acct, d);
-    else if (S.data) accountSlot(acct, d);  // only once sign-in has restored
+    else if (S.data) accountSlot(acct);  // only once sign-in has restored
   }
 
   const load = () => api("/api/chrome").catch(() => ({ me: null, rules: [] }));
@@ -218,7 +218,7 @@ async function seedFromURL() {
 // Production: the real Google sign-in from auth.js. A change of user reloads the page, since every
 // page's content (inbox, my org, drafts) depends on who is signed in.
 let ACCT = false;
-function accountSlot(slot, d) {
+function accountSlot(slot) {
   if (ACCT || !slot) return;
   ACCT = true;
   slot.hidden = false;

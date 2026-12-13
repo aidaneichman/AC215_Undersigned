@@ -1,7 +1,7 @@
 // How the record is built, the automated checks on every ask, people's spot checks, and the limits.
 import "./pages.css";
 import "./account.css";
-import { initAuth, accountWidget, authFetch, onMe, ready, signIn, signedIn, toast } from "./auth.js";
+import { initAuth, accountWidget, authFetch, onMe, signIn, signedIn, toast } from "./auth.js";
 import { esc, fmt, pct, VERDICT, siteHeader, initShared, track } from "./shared.js";
 
 const $ = (s) => document.querySelector(s);

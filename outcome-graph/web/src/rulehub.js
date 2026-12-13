@@ -1,7 +1,7 @@
 // One rule, as tabs: Overview, Sections, Campaigns, Outcomes, Changes, Team.
 // Outcomes is the existing map page and Changes the existing rewrite page. This file draws the rest,
 // and an honest "not built yet" for any tab the rule has no data for.
-import { $, $$, boot, api, esc, fmt, demo, day, ago, who, pipeline, requestDialog, takePendingRequest, slotsNote, gate, STAGE, toast } from "./ui.js";
+import { $, $$, boot, api, esc, fmt, demo, day, ago, who, pipeline, requestDialog, takePendingRequest, slotsNote, requestButtonLabel, gate, STAGE, toast } from "./ui.js";
 import { onMe } from "./auth.js";
 import { ringPreview, loadRing, legend, badge, irisFab } from "./store.js";
 
@@ -18,7 +18,6 @@ const WHAT = {
   team: ["Team", "Your team's assignments, drafts and finds on this rule."],
 };
 let D = null, W = null, IRIS = null;
-const askLabel = (label) => (W?.me ? label : "Sign in to request");
 
 // Small line icons for the tabs, drawn like the sidebar's (15 px, 1.8 stroke).
 const svg = (d) => `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -103,8 +102,8 @@ function overview() {
       </div>
       <aside class="sf-card sf-box">${badge(r.status)}
         ${req ? `${pipeline(req.state, PIPE, LABEL)}<div class="sf-dim" style="font-size:12.5px">${esc(req.label)}. ${req.n} ${req.n === 1 ? "person" : "people"} asked for this rule.${demo(req.demo)}</div>
-            ${req.mine ? `<a class="sf-btn primary" href="/requests?d=${encodeURIComponent(r.docket)}">Track your request</a>` : `<button type="button" class="sf-btn primary" id="req">${askLabel("Add my request")}</button>${slotsNote(W)}`}`
-          : `<div class="sf-dim" style="font-size:12.5px">Request it to get its comments collected, split into passages and linked to sections. The team approves each request.</div><button type="button" class="sf-btn primary" id="req">${askLabel("Request this rule")}</button>${slotsNote(W)}`}
+            ${req.mine ? `<a class="sf-btn primary" href="/requests?d=${encodeURIComponent(r.docket)}">Track your request</a>` : `<button type="button" class="sf-btn primary" id="req">${requestButtonLabel(W, "Add my request")}</button>${slotsNote(W)}`}`
+          : `<div class="sf-dim" style="font-size:12.5px">Request it to get its comments collected, split into passages and linked to sections. The team approves each request.</div><button type="button" class="sf-btn primary" id="req">${requestButtonLabel(W, "Request this rule")}</button>${slotsNote(W)}`}
         <hr><div class="sf-h2" style="font-size:13px">Your work on this rule</div>${work}<hr>${sources}</aside></div>`;
   }
 
@@ -309,7 +308,7 @@ function unbuilt(k) {
   const lcri = k === "sections" || k === "campaigns";
   $("#tab").innerHTML = `<section class="panel unbuilt"><h2>${name} is not built for this rule yet</h2>
     <p>${esc(what)} ${r.status === "ready" ? (k === "changes" ? "The text comparison exists for LCRI and PFAS." : "The passage linker and the campaign builder have only been run on the Lead and Copper Rule Improvements.") : "This rule has only its Federal Register entry."}</p>
-    <div class="up-actions">${lcri ? `<a class="btn" href="/rule/LCRI/${k}">See ${name} on LCRI</a>` : ""}${r.status === "summary" ? `<button type="button" class="btn primary" id="req">${askLabel("Request this rule")}</button>${slotsNote(W)}` : ""}${r.status === "requested" ? `<a class="btn" href="/rule/${esc(r.key)}/overview">See the request</a>` : ""}${r.has.outcomes ? `<a class="btn" href="/rule/${esc(r.key)}">Open Outcomes</a>` : ""}</div></section>`;
+    <div class="up-actions">${lcri ? `<a class="btn" href="/rule/LCRI/${k}">See ${name} on LCRI</a>` : ""}${r.status === "summary" ? `<button type="button" class="btn primary" id="req">${requestButtonLabel(W, "Request this rule")}</button>${slotsNote(W)}` : ""}${r.status === "requested" ? `<a class="btn" href="/rule/${esc(r.key)}/overview">See the request</a>` : ""}${r.has.outcomes ? `<a class="btn" href="/rule/${esc(r.key)}">Open Outcomes</a>` : ""}</div></section>`;
 }
 
 async function load() {

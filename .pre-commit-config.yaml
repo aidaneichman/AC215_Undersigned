@@ -23,7 +23,7 @@ repos:
         args: [--maxkb=2000]               # data goes through DVC, not git
       - id: detect-private-key
       - id: end-of-file-fixer
-        exclude: ^(docs/evidence/|linker-train/logs/)|\.(parquet|dvc|lock|log|tex)$
+        exclude: ^(docs/evidence/|linker-train/logs/|outcome-graph/web/eslint-suppressions\.json$)|\.(parquet|dvc|lock|log|tex)$  # ESLint writes that file without a final newline
       - id: trailing-whitespace
         exclude: ^(docs/evidence/|linker-train/logs/|.*/tests/fixtures/)|\.(parquet|dvc|lock|log|md|tex|txt)$  # markdown uses two trailing spaces for line breaks
 
@@ -46,3 +46,11 @@ repos:
         language: system
         files: ^frontend/.*\.(js|jsx)$
         exclude: ^frontend/dist/
+
+      # Oversight's pages: the same, with outcome-graph/web/eslint.config.js.
+      - id: eslint-oversight
+        name: eslint (outcome-graph/web)
+        entry: bash -c 'cd outcome-graph/web && npx eslint "${@#outcome-graph/web/}"' --
+        language: system
+        files: ^outcome-graph/web/.*\.js$
+        exclude: ^outcome-graph/web/dist/

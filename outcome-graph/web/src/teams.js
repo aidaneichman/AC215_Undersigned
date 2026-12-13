@@ -1,10 +1,9 @@
 // Team workspace: section assignments, one memo, a shared watchlist, drafts and activity.
 // The 3D team room stays at /team. This is the same team, as a page of tables.
-import { $, $$, boot, api, esc, demo, day, ago, who, av, gate, toast, statusBadge, copy } from "./ui.js";
+import { $, $$, boot, api, esc, demo, day, ago, who, av, gate, toast, copy } from "./ui.js";
 
 let D = null, W = null, editing = false;
 const VERB = { stand: "stood with", note: "noted", draft: "shared a draft", find: "found", joined: "" };
-const sBadge = (s) => `<span class="badge ${s === "Done" ? "ok" : s === "Not started" ? "" : "info"}">${esc(s)}</span>`;
 
 function draw() {
   const t = D.team, on = D.members.filter((m) => m.online).length;

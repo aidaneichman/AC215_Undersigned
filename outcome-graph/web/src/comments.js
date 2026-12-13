@@ -1,6 +1,6 @@
 // My comments: draft -> submitted -> outcome. A submitted comment is linked to a commenter in the
 // outcome graph, and each ask that commenter made comes back with the agency's verdict.
-import { $, $$, boot, api, esc, fmt, pct, demo, day, ago, gate, modal, outcomeBar, toast, VERDICT, OUTCOME } from "./ui.js";
+import { $, $$, boot, api, esc, pct, demo, day, ago, gate, modal, outcomeBar, toast, VERDICT, OUTCOME } from "./ui.js";
 
 const Q = new URLSearchParams(location.search);
 let LIST = null, CUR = null, W = null;

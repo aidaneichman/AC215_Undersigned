@@ -32,7 +32,7 @@ function actions(q, manual) {
 async function requests(w) {
   const el = $("#requests");
   const d = await api("/api/admin/requests");
-  if (d._err) { el.innerHTML = `<section class="panel unbuilt" style="margin-top:30px"><h2>${esc(d._err)}</h2><p>${w.dev ? "In local dev, Aidan is the admin. Switch identity in the header." : "Ask a team admin for access."}</p></section>`; return; }
+  if (d._err) { el.innerHTML = `<section class="panel unbuilt" style="margin-top:30px"><h2>${esc(d._err)}</h2><p>${esc(w.dev ? "In local dev, Aidan is the admin. Switch identity in the header." : "Ask a team admin for access.")}</p></section>`; return; }
   const c = d.counts;
   const rows = d.requests.filter((q) => (tab === "open" ? !["ready", "rejected"].includes(q.state) : q.state === tab));
   el.innerHTML = `<div class="up-head"><div><div class="eyebrow">Admin</div><h1>Rule requests</h1>

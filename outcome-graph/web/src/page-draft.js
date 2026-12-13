@@ -53,7 +53,7 @@ async function boot() {
   }
   try {
     S.d = await api(`/api/draft/${encodeURIComponent(keyIn)}`);
-  } catch (e) {
+  } catch {
     ui.main.innerHTML = `<div class="dw-none"><h1>No proposal outline for ${esc(keyIn)}</h1><p class="muted">We do not have this proposal split into sections yet. You can practice on a closed proposal instead.</p>
       <p><a class="b" href="/rule/LCRI/draft">Practice on the LCRI proposal</a></p></div>`;
     return;

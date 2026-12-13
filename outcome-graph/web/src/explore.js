@@ -2,23 +2,18 @@
 // The catalog is searched and sorted on the server; ready rules open at once. The best match is featured,
 // the rest sit on a shelf, and rules found only on the Federal Register follow with a Request button.
 // Nothing found shows what to try and a request by docket ID.
-import { $, $$, boot, api, esc, fmt, day, pipeline, requestDialog, takePendingRequest, slotsNote, slotsFull, modal, STAGE } from "./ui.js";
+import { $, $$, boot, api, esc, fmt, requestDialog, takePendingRequest, slotsNote, slotsFull, requestButtonLabel, modal } from "./ui.js";
 import { onMe } from "./auth.js";
 import { vbar, ringPreview, badge, skeletonTiles } from "./store.js";
+import { tile, when } from "./rules-tile.js";
 
 const URLQ = new URLSearchParams(location.search);
 const st = { rows: [], fr: [], frSeq: 0, seq: 0, q: URLQ.get("q") || "", sort: URLQ.get("sort") === "date" ? "date" : "relevance",
   status: URLQ.get("status") || "all", stage: "", w: null, timer: null };
-const PIPE = ["waiting", "collect", "split", "link", "ready"];
-const LABEL = { waiting: "Waiting for approval", collect: "Collecting comments", split: "Splitting into passages", link: "Linking passages to sections", ready: "Ready", rejected: "Rejected", failed: "Couldn't build" };
 // A Federal Register result's status, mapped to the catalog's stages.
 const FR_STAGE = { awaiting_rtc: "final", open_for_comment: "open", proposed: "closed" };
 
-const when = (r) => (r.status === "ready" ? `Final ${esc(r.final)}` : r.stage === "final" ? `Final ${day(r.final_on)}`
-  : r.stage === "open" ? `Comments close ${day(r.comments_close)}` : `Proposed ${day(r.proposed_on)}`);
 const afterRequest = (docket) => () => { location.href = `/requests?d=${encodeURIComponent(docket)}`; };
-const askLabel = (label) => (st.w?.me ? label : "Sign in to request");
-
 function best(r) {
   return `<div class="sf-best"><a class="art" data-ring="${esc(r.key)}" aria-label="Open the outcome map for ${esc(r.title)}"></a>
     <div>${badge("ready")}<h2><a href="${esc(r.href)}" style="color:inherit;text-decoration:none">${esc(r.title)}</a></h2>
@@ -28,29 +23,12 @@ function best(r) {
     <div class="acts"><a class="sf-btn primary" href="${esc(r.href)}">Open rule</a><a class="sf-btn" href="/rule/${esc(r.key)}">Open the Oversight map</a></div></div>`;
 }
 
-function tile(r) {
-  let body = "", acts = "";
-  if (r.status === "ready") {
-    body = `${vbar(r.verdicts)}<span class="f"><b>${fmt(r.asks)}</b> asks · <b style="color:var(--sf-em)">${fmt(r.changed)}</b> changed the rule text</span>`;
-    acts = `<a class="sf-btn sm" href="${esc(r.href)}">Open rule</a>`;
-  } else if (r.status === "requested") {
-    body = `${pipeline(r.request.state, PIPE, LABEL)}<span class="f">${esc(r.request.label)} · ${r.request.n} ${r.request.n === 1 ? "person" : "people"} asked</span>`;
-    acts = r.request.mine ? `<a class="sf-btn sm" href="/requests?d=${encodeURIComponent(r.docket)}">You asked · track it</a>`
-      : `<button type="button" class="sf-btn sm" data-req="${esc(r.docket)}">${askLabel("Add my request")}</button>`;
-  } else {
-    body = `<p class="abs">${esc(r.abstract || "No abstract in the Federal Register entry.")}</p><span class="f">${r.stage === "open" && r.days_left != null ? `<b>${r.days_left}</b> days left to comment` : esc(STAGE[r.stage] || "")}</span>`;
-    acts = `<button type="button" class="sf-btn sm" data-req="${esc(r.docket)}">${askLabel("Request this rule")}</button><a class="sf-btn sm ghost" href="${esc(r.href)}">Summary</a>`;
-  }
-  return `<div class="sf-tile ${esc(r.status)}"><span class="m">${badge(r.status)}<span>${esc(r.agency)} · ${when(r)}</span></span>
-    <h3><a href="${esc(r.href)}">${esc(r.title)}</a></h3><span class="sf-mono sf-muted">${esc(r.docket)}</span>${body}<div class="acts">${acts}</div></div>`;
-}
-
 function frTile(r) {
   const n = r.comments ? `<b>${fmt(r.comments)}</b> comments on Regulations.gov` : "Found on the Federal Register";  // a final rule's own document reports 0
   return `<div class="sf-tile fr"><span class="m">${badge("fr")}<span>${esc(r.agency || "")} · ${when({ ...r, stage: FR_STAGE[r.status] })}</span></span>
     <h3>${esc(r.title)}</h3><span class="sf-mono sf-muted">${esc(r.docket)}</span><p class="abs">${esc(r.abstract || "No abstract in the Federal Register entry.")}</p>
     <span class="f">${n}</span>
-    <div class="acts"><button type="button" class="sf-btn sm" data-fr="${esc(r.docket)}">${askLabel("Request this rule")}</button>${r.fr_url ? `<a class="sf-btn sm ghost" href="${esc(r.fr_url)}" target="_blank" rel="noopener">Federal Register ↗</a>` : ""}</div></div>`;
+    <div class="acts"><button type="button" class="sf-btn sm" data-fr="${esc(r.docket)}">${requestButtonLabel(st.w, "Request this rule")}</button>${r.fr_url ? `<a class="sf-btn sm ghost" href="${esc(r.fr_url)}" target="_blank" rel="noopener">Federal Register ↗</a>` : ""}</div></div>`;
 }
 
 function emptyState() {
@@ -58,7 +36,7 @@ function emptyState() {
     <div>We searched our catalog${st.q ? ", the Federal Register" : ""} and found nothing${st.status !== "all" || st.stage ? " with these filters" : ""}.</div>
     <ul><li>Try fewer words, or the agency's name.</li>${st.status !== "all" || st.stage ? "<li>Clear the filters.</li>" : ""}<li>If you know the docket ID, request the rule directly.</li></ul>
     <form class="sf-row" style="justify-content:flex-start;gap:8px" id="by-docket"><input class="sf-input" name="docket" placeholder="Docket ID, e.g. EPA-HQ-OW-2022-0801" style="width:300px" aria-label="Docket ID">
-      <button class="sf-btn primary">${askLabel("Find and request")}</button></form></div>`;
+      <button class="sf-btn primary">${requestButtonLabel(st.w, "Find and request")}</button></form></div>`;
 }
 
 function syncUrl() {
@@ -91,7 +69,7 @@ function draw() {
   $$("#best [data-ring]").forEach((a) => ringPreview(a, a.dataset.ring, { labels: 0 }));
   const rest = top ? rows.slice(1) : rows;
   $("#more-h").textContent = top ? "More results" : st.q ? "In the catalog" : "The catalog";
-  $("#more").innerHTML = rest.map(tile).join("");
+  $("#more").innerHTML = rest.map((r) => tile(r, st.w)).join("");
   $("#more-sec").hidden = !rest.length;
   $("#empty").innerHTML = !rows.length && (!st.q || st.fr.length === 0) && st.frDone ? emptyState() : "";
   $("#by-docket")?.addEventListener("submit", (e) => {
@@ -156,7 +134,7 @@ st.w = await boot("explore");
 const main = $("#main");
 main.className = "sf-page";
 main.innerHTML = `
-  <div class="sf-row"><h1 class="sf-h1" id="title">All rules</h1><span class="sf-ask"><button type="button" class="sf-btn sm" id="req-any">${askLabel("Request a rule by docket ID")}</button><span id="req-left">${slotsNote(st.w)}</span></span></div>
+  <div class="sf-row"><h1 class="sf-h1" id="title">All rules</h1><span class="sf-ask"><button type="button" class="sf-btn sm" id="req-any">${requestButtonLabel(st.w, "Request a rule by docket ID")}</button><span id="req-left">${slotsNote(st.w)}</span></span></div>
   <div class="sf-row" style="margin-top:12px">
     <input class="sf-input" id="q" value="${esc(st.q)}" placeholder="Search by rule name, docket ID or topic" style="flex:1;max-width:520px;height:40px" autocomplete="off" spellcheck="false" aria-label="Search rules">
     <div class="sf-row" style="gap:8px"><div class="sf-seg" id="pills"></div>
@@ -209,7 +187,7 @@ onMe(async () => {
   const fresh = await api("/api/platform/me");
   if (fresh._err) return;
   st.w = fresh;
-  $("#req-any").textContent = askLabel("Request a rule by docket ID");
+  $("#req-any").textContent = requestButtonLabel(st.w, "Request a rule by docket ID");
   $("#req-left").innerHTML = slotsNote(st.w);
   draw();
   // draw() leaves the Federal Register tiles alone, so redraw them for their button labels.

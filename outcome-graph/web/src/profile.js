@@ -3,7 +3,7 @@
 import "./pages.css";
 import "./account.css";
 import { initAuth, accountWidget, authFetch, onMe, ready, signIn, signOut, me as getMe, saveProfile, toast, ORG_TYPES, photo } from "./auth.js";
-import { esc, fmt, pct, siteHeader, initShared } from "./shared.js";
+import { esc, fmt, siteHeader, initShared } from "./shared.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 const SHORT = { "EPA-HQ-OW-2017-0300": "LCRR", "EPA-HQ-OW-2022-0114": "PFAS", "EPA-HQ-OW-2022-0801": "LCRI" };

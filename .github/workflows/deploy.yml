@@ -1,0 +1,134 @@
+# Deploy Oversight to GKE on every merge to main (MS5 B3, issue #140).
+#
+# Runs after ci.yml succeeds on main. Builds a code-only image from the one now serving
+# (outcome-graph/Dockerfile.update), pushes it to Artifact Registry tagged with the commit, then
+# runs `pulumi up` with that image as the stack's `oversightImage`, so Pulumi stays the owner of
+# the Deployment and the next `pulumi up` from a laptop does not roll the image back. Pulumi's
+# state is in gs://ac215-undersigned-pulumi (docs/k8s.md). The runner authenticates with Workload
+# Identity Federation: no key file in the repository.
+#
+# Repository variables (Settings > Secrets and variables > Actions > Variables):
+#   GCP_PROJECT          ac215-undersigned
+#   GCP_WIF_PROVIDER     projects/<number>/locations/global/workloadIdentityPools/github/providers/github
+#   GCP_DEPLOY_SA        github-deploy@ac215-undersigned.iam.gserviceaccount.com
+#   AR_REPO              us-central1-docker.pkg.dev/ac215-undersigned/undersigned
+#   PULUMI_BACKEND       gs://ac215-undersigned-pulumi
+#   PULUMI_STACK         dev
+#   GKE_CLUSTER          undersigned-dev
+#   GKE_LOCATION         us-central1
+#
+# A full rebuild with new rule data is still infra/scripts/build-oversight.sh by hand, followed by
+# `pulumi config set oversightImage ...` and `pulumi up`; the next merge then builds from it.
+name: deploy
+
+on:
+  workflow_run:
+    workflows: [ci]            # must equal the `name:` in .github/workflows/ci.yml
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:           # a manual run, for the first deploy and for demos
+
+permissions:
+  contents: read
+  id-token: write              # Workload Identity Federation
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: ${{ vars.AR_REPO }}/outcome-graph
+      PULUMI_BACKEND_URL: ${{ vars.PULUMI_BACKEND }}
+      PULUMI_CONFIG_PASSPHRASE: ""   # the stack's only encrypted value is the public Firebase web key
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Build the page
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: outcome-graph/web/package-lock.json
+      - run: npm ci --silent && npx vite build
+        working-directory: outcome-graph/web
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+        with:
+          install_components: gke-gcloud-auth-plugin
+
+      - name: Log in to Artifact Registry
+        run: gcloud auth configure-docker us-central1-docker.pkg.dev --quiet
+
+      - name: Build the image from the one now serving
+        working-directory: outcome-graph
+        run: |
+          SHA=$(git rev-parse --short HEAD)
+          docker pull "$IMAGE:live"
+          docker build -f Dockerfile.update --build-arg BASE="$IMAGE:live" \
+            -t "$IMAGE:$SHA" -t "$IMAGE:main" .
+          docker push "$IMAGE:$SHA"
+          docker push "$IMAGE:main"
+          DIGEST=$(gcloud artifacts docker images describe "$IMAGE:$SHA" --format 'value(image_summary.digest)')
+          echo "SHA=$SHA" >> "$GITHUB_ENV"
+          echo "DIGEST=$DIGEST" >> "$GITHUB_ENV"
+
+      - name: Install the infra program (Pulumi.yaml uses the uv toolchain)
+        uses: astral-sh/setup-uv@v5
+      - run: uv sync --frozen
+        working-directory: infra
+
+      - name: Preview with Pulumi
+        uses: pulumi/actions@v6
+        with:
+          command: preview
+          stack-name: ${{ vars.PULUMI_STACK }}
+          work-dir: infra
+          config-map: '{"undersigned:oversightImage": {"value": "${{ env.IMAGE }}@${{ env.DIGEST }}", "secret": false}, "undersigned:adminEmails": {"value": "${{ secrets.ADMIN_EMAILS }}", "secret": true}}'
+
+      - name: Roll out with Pulumi
+        uses: pulumi/actions@v6
+        with:
+          command: up
+          stack-name: ${{ vars.PULUMI_STACK }}
+          work-dir: infra
+          config-map: '{"undersigned:oversightImage": {"value": "${{ env.IMAGE }}@${{ env.DIGEST }}", "secret": false}, "undersigned:adminEmails": {"value": "${{ secrets.ADMIN_EMAILS }}", "secret": true}}'
+          comment-on-summary: true
+
+      - name: Wait for the rollout
+        uses: google-github-actions/get-gke-credentials@v2
+        with:
+          cluster_name: ${{ vars.GKE_CLUSTER }}
+          location: ${{ vars.GKE_LOCATION }}
+      - run: kubectl -n oversight rollout status deployment/oversight --timeout=5m
+
+      - name: Move the live tag to this image
+        # A push, because `gcloud artifacts docker tags add` deletes the old tag first and the deploy
+        # account may only create and update tags.
+        run: |
+          docker tag "$IMAGE:$SHA" "$IMAGE:live"
+          docker push "$IMAGE:live"
+
+      - name: Summary
+        run: |
+          {
+            echo "## Deployed \`$SHA\` to GKE"
+            echo
+            echo "Image: \`$IMAGE@$DIGEST\`"
+            echo
+            echo '```'
+            kubectl -n oversight get deployment oversight -o wide
+            kubectl -n oversight get pods
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

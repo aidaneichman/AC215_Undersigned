@@ -48,7 +48,10 @@ The pods use the live Cloud SQL instance `oversight-db`, the same database as th
   service. The browser sign-in key is public: the site sends it to every visitor. It is in the
   stack config as `firebaseWebKey`. To set it from the local file:
   `pulumi config set --secret firebaseWebKey < ../outcome-graph/.firebase-web-key`.
-  `ADMIN_EMAILS` is empty. See the last section for how to set it.
+  `ADMIN_EMAILS` comes from the repository's Actions secret of the same name, with the addresses
+  separated by `;`. It is not in `Pulumi.dev.yaml`, because the stack's passphrase is empty and
+  `--secret` would not hide the addresses. Each deploy from `main` sets it. A `pulumi up` from a
+  laptop without `adminEmails` clears it until the next deploy.
 
 At startup the app creates any missing tables (`CREATE ... IF NOT EXISTS` only) and updates the
 rows of the rules it carries. The Cloud Run site does the same on every cold start. Only deploy an
@@ -204,10 +207,5 @@ Oversight's code does not call it yet. That is issue #123. To take it off the cl
 
 ## What it does not do yet
 
-- **Admin emails.** `ADMIN_EMAILS` is empty, so nobody is an admin on the GKE copy. To set it, run
-  `pulumi config set adminEmails "first@example.edu;second@example.edu"` in `infra/` with the real
-  addresses, then `pulumi up`. Do not commit the change to `Pulumi.dev.yaml`: the repository is
-  public, and the stack's passphrase is empty, so `--secret` would not hide the addresses.
 - **Iris's voice.** Text-to-Speech now runs as `oversight-gke`, which has no role for it. It may
   need one.
-- **Deploys from CI.** A merge to `main` does not yet build the image or run `pulumi up`.

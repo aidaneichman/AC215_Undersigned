@@ -1,0 +1,14 @@
+# Code-only rebuild of Oversight for CI: start from the image now serving (which carries every
+# built rule under /app/data and /app/raw) and replace the code and the page. The rule data is
+# not in the repository, so a runner cannot build Dockerfile. See docs/ms5-plan.md.
+#
+#   docker build -f Dockerfile.update --build-arg BASE=<region>-docker.pkg.dev/<project>/<repo>/outcome-graph:live .
+#
+# BASE is the image the cluster runs now. The workflow passes it. The tag `live` is moved to each
+# image the moment it is deployed, so the next build starts from it.
+ARG BASE
+FROM ${BASE}
+# Clear first, so a module or asset removed or renamed in this commit does not linger from BASE.
+RUN rm -rf ./src ./web/dist
+COPY src/ ./src/
+COPY web/dist/ ./web/dist/

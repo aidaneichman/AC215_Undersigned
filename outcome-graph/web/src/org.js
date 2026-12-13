@@ -72,7 +72,7 @@ function followBtn(o) {
   const b = $("#follow");
   const render = (m) => {
     const on = m?.org_follows?.includes(o.slug);
-    b.innerHTML = on ? "★ Following" : "☆ Follow";
+    b.textContent = on ? "★ Following" : "☆ Follow";
     b.classList.toggle("primary", !on);
     b.title = on ? "You'll get an update when EPA finalizes a rule they commented on" : "Get an update when EPA decides on something they asked for";
   };
@@ -94,7 +94,7 @@ async function claimPage(w) {
   if (w.claim && !new URLSearchParams(location.search).has("pick")) return location.replace(`/org/${w.claim.slug}`);
   main.innerHTML = `<div class="up-head"><div><div class="eyebrow">Org profile</div><h1>Claim your organization</h1><p>Find the name your organization files comments under. Its page then opens from the header, and new submitted comments link to it by default.</p></div></div>
     <section class="panel"><div class="body"><input class="inp" id="q" style="width:100%" placeholder="Search every commenter EPA answered by name" autocomplete="off"><div id="hits"></div></div>
-    <div class="foot">Claims are not verified in this prototype. ${w.team ? `A claim applies to everyone in ${esc(w.team.name)}.` : "Join a team to share one claim."}</div></section>`;
+    <div class="foot">Claims are not verified in this prototype. ${esc(w.team ? `A claim applies to everyone in ${w.team.name}.` : "Join a team to share one claim.")}</div></section>`;
   const q = $("#q"); let t = 0;
   const find = async () => {
     const hits = await api(`/api/orgs?limit=8&q=${encodeURIComponent(q.value.trim())}`);
