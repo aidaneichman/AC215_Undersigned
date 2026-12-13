@@ -9,6 +9,10 @@ Only the rule's regulatory sections are ranked (section refs with a "§", such a
 its best passage's cosine with the comment, as in training. The gap between the first and second
 section is the model's margin; below the cutoff stored with the model, the answer is flagged for
 the reader model (the least sure 20% of the frozen test set).
+
+A passage can concern several sections. `primary` is the first section, and `also_about` lists the
+others whose score is within `also_margin` of it. Both come from the same scores, so the ranking
+does not change. How the margin was chosen: docs/evidence/linker-train/multi-label/.
 """
 
 from __future__ import annotations
@@ -24,6 +28,7 @@ from rule_passages.chunking import Chunk
 from rule_passages.retrieve import clean_query
 
 MODEL_NAME = "undersigned/linker"
+ALSO_MARGIN = 0.03
 
 
 class Embedder(Protocol):
@@ -76,6 +81,8 @@ class SectionLinker:
         self.info = info
         cutoff = os.environ.get("LINK_MARGIN_CUTOFF", info.get("margin_cutoff", 0.0))
         self.margin_cutoff = float(cutoff)
+        also = os.environ.get("LINK_ALSO_MARGIN", info.get("also_margin", ALSO_MARGIN))
+        self.also_margin = float(also)
         self.rules: dict[str, RuleSections] = {}
         by_docket: dict[str, list[Chunk]] = {}
         for c in chunks:
@@ -119,8 +126,21 @@ class SectionLinker:
                 "score": round(float(best[s]), 4),
                 "evidence": {"id": c.id, "text": c.text},
             })  # fmt: skip
+        top = float(best[order[0]])
+        also = [
+            {
+                "section_ref": rule.refs[s],
+                "heading": rule.chunks[best_chunk[s]].heading,
+                "score": round(float(best[s]), 4),
+                "gap": round(top - float(best[s]), 4),
+            }
+            for s in order[1:]
+            if top - float(best[s]) <= self.also_margin
+        ]
         return {
             "docket_id": docket_id,
+            "primary": rule.refs[order[0]],
+            "also_about": also,
             "margin": round(margin, 4),
             "needs_reader": margin < self.margin_cutoff,
             "sections": sections,
@@ -128,7 +148,8 @@ class SectionLinker:
 
     def describe(self) -> dict:
         keep = ("run", "commit", "base_model", "test_acc@1", "reader_share", "margin_cutoff")
-        return {**{k: self.info.get(k) for k in keep}, "margin_cutoff": self.margin_cutoff}
+        info = {k: self.info.get(k) for k in keep}
+        return {**info, "margin_cutoff": self.margin_cutoff, "also_margin": self.also_margin}
 
 
 def open_linker(chunks: list[Chunk]) -> SectionLinker | None:

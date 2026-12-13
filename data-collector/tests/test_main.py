@@ -233,7 +233,7 @@ def test_mismatched_list_exits_1_before_any_api_call(tmp_path, monkeypatch):
 # ----------------------------------------------------------------- MAX_REQUESTS and bad ids
 
 
-class FakeResponse:
+class FakeDetailResponse:
     headers: dict = {}
 
     def __init__(self, cid, status=200):
@@ -252,7 +252,7 @@ def fetch(tmp_path, monkeypatch, ids, max_requests=None, missing=()):
 
     def get(url, **kw):
         cid = url.rsplit("/", 1)[1]
-        return FakeResponse(cid, 404 if cid in missing else 200)
+        return FakeDetailResponse(cid, 404 if cid in missing else 200)
 
     monkeypatch.setattr(client.session, "get", get)
     m.fetch_details(client, "D-1", tmp_path, record_ids=ids)
@@ -275,3 +275,132 @@ def test_a_capped_run_does_not_wait_out_the_hourly_limit():
     pool.rest("k")
     with pytest.raises(m.OutOfRequests):
         m.Client(pool, 10).get("/comments/D-1-0001")
+# --------------------------------------------------------------------------- Client.get / download
+
+
+class FakeResponse:
+    """Just enough of requests.Response for Client.get and Client.download."""
+
+    def __init__(self, status=200, body=None, headers=None, raw=b""):
+        self.status_code = status
+        self.headers = headers or {}
+        self._body = body
+        self._raw = raw
+
+    def json(self):
+        return self._body
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise m.requests.HTTPError(f"{self.status_code}")
+
+    def iter_content(self, size):
+        yield self._raw
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+class FakeSession:
+    """Returns the queued responses in order and records every call."""
+
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.calls = []
+        self.headers = {}
+
+    def get(self, url, **kw):
+        self.calls.append((url, kw))
+        r = self.responses.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        return r
+
+
+def make_client(responses, keys=("key-a", "key-b")):
+    client = m.Client(m.KeyPool(list(keys)))
+    client.session = FakeSession(responses)
+    return client
+
+
+@pytest.fixture(autouse=True)
+def no_sleep(monkeypatch):
+    monkeypatch.setattr(time, "sleep", lambda s: None)
+
+
+def test_get_returns_json_and_sends_the_key():
+    client = make_client([FakeResponse(200, {"data": [1]}, {"X-RateLimit-Remaining": "900"})])
+    assert client.get("/comments", {"page[size]": 5}) == {"data": [1]}
+    url, kw = client.session.calls[0]
+    assert url == f"{m.API}/comments"
+    assert kw["headers"]["X-Api-Key"] == "key-a"
+    assert kw["params"] == {"page[size]": 5}
+    assert client.calls == 1
+    assert client.pool.remaining["key-a"] == 900
+
+
+def test_get_rests_a_rate_limited_key_and_retries_with_the_next():
+    client = make_client(
+        [FakeResponse(429, headers={"Retry-After": "30"}), FakeResponse(200, {"ok": True})]
+    )
+    assert client.get("/comments") == {"ok": True}
+    assert "key-a" in client.pool.rested_until
+    assert client.session.calls[1][1]["headers"]["X-Api-Key"] == "key-b"
+
+
+def test_get_retries_server_errors_and_network_errors():
+    client = make_client(
+        [
+            FakeResponse(503),
+            m.requests.ConnectionError("down"),
+            FakeResponse(200, {"after": "retries"}),
+        ]
+    )
+    assert client.get("/x") == {"after": "retries"}
+    assert len(client.session.calls) == 3
+    assert client.calls == 2  # the network error never reached the API
+
+
+def test_get_gives_up_after_eight_attempts():
+    client = make_client([FakeResponse(500)] * 8)
+    with pytest.raises(RuntimeError, match="gave up"):
+        client.get("/x")
+
+
+def test_get_raises_on_a_client_error():
+    client = make_client([FakeResponse(404)])
+    with pytest.raises(m.requests.HTTPError):
+        client.get("/missing")
+
+
+def test_download_writes_the_file_atomically(tmp_path):
+    client = make_client([FakeResponse(200, raw=b"%PDF-1.4 hello")])
+    dest = tmp_path / "att" / "letter.pdf"
+    dest.parent.mkdir()
+    assert client.download("https://downloads.regulations.gov/x/letter.pdf", dest) is True
+    assert dest.read_bytes() == b"%PDF-1.4 hello"
+    assert not dest.with_suffix(".pdf.part").exists()
+    assert client.failed_downloads == []
+    assert client.session.calls[0][1]["stream"] is True
+
+
+def test_download_records_a_missing_attachment_and_does_not_retry(tmp_path):
+    client = make_client([FakeResponse(404)])
+    dest = tmp_path / "gone.pdf"
+    assert client.download("https://downloads.regulations.gov/x/gone.pdf", dest) is False
+    assert not dest.exists()
+    assert client.failed_downloads == [
+        {"url": "https://downloads.regulations.gov/x/gone.pdf", "status": 404}
+    ]
+    assert len(client.session.calls) == 1
+
+
+def test_download_retries_then_gives_up(tmp_path):
+    client = make_client([m.requests.ConnectionError("reset")] * 5)
+    dest = tmp_path / "flaky.pdf"
+    assert client.download("https://downloads.regulations.gov/x/flaky.pdf", dest) is False
+    assert len(client.session.calls) == 5
+    assert client.failed_downloads[-1]["status"] == "error"

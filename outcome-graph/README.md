@@ -62,12 +62,41 @@ The layout follows the storefront wireframe (`docs/wireframes/storefront.html`);
 | `/rules?q=` | Loading state, the best match, more results, Federal Register results to request, and an empty state with request by docket ID | `GET /api/catalog`, `GET /api/catalog/federal-register`, `POST /api/requests` |
 | `/rule/<KEY>/overview` | The rule as a product page: verdict ring, numbers, sections most argued, campaigns, and an action box (Oversight map, Iris, download) | `GET /api/rule/<KEY>`, `/sections`, `/campaigns` |
 | `/rule/<KEY>/sections`, `/campaigns`, `/team` | Passages citing each section, form-letter groups, the team's work on the rule | as before |
+| `/rule/<KEY>/raised` | What commenters raised and how the agency answered, for anyone | `GET /api/raised/<KEY>` |
+| `/rule/<KEY>/analysis` | The comment analysis, for members of a team (below) | `GET /api/analysis/<KEY>` |
 | `/rule/<KEY>` | The Oversight map, unchanged | as before |
 | `/requests` | Your requests, each with its stages and history, and request by docket ID | `GET /api/requests`, `POST /api/requests` |
 
 Iris is a floating drop on the home and rule pages that opens a slide-over chat (`irisFab` in `store.js`): it
 streams `POST /api/ask`, shows each lookup as it runs, links citations to the asks, and says so plainly when
 Iris is off or a call fails.
+
+## The comment analysis
+
+For staff who have to answer the letters on a rule. It works from what the letters claim, read by
+the argument graph, and not from the agency's response. Built for lead and copper so far.
+
+| Page | What it shows |
+|---|---|
+| `/rule/LCRI/analysis` | Five views (rule sections, themes, organizations, commenter types, issues) and a meter of the letters that belong to no issue |
+| `/rule/LCRI/analysis/<kind>/<id>` | One item in a graph with its most-backed issues, the groups behind them, and a "+N more" node that opens the list |
+| `/rule/LCRI/analysis?view=unplaced` | The letters in no issue. A person can place one by hand; the placement is their team's and can be taken back |
+| `/rule/LCRI/raised` | The public version, read only |
+
+Only members of a team can open the analysis. The server checks this on every call. The public
+version shows EPA's answer to an issue only when two models agreed that EPA's ask is the same request,
+or its opposite. Similar wording is not enough. The public version leaves out staff placements and
+the letters themselves.
+
+[docs/analysis-bundle.md](../docs/analysis-bundle.md) covers the data: how to build it, its schema and
+how it counts. To try the pages without Docker or a database:
+
+```bash
+export OUTCOME_DATA_ROOT=~/Downloads/ac215_Undersigned/data/derived DEV_TEAMS=1 AGENT=0
+uv run uvicorn server:app --app-dir src --port 8077
+(cd web && npx vite)      # in a second terminal
+# open http://127.0.0.1:5177/team?as=Ana, start a team, then /rule/LCRI/analysis
+```
 
 ## What it shows
 
@@ -79,6 +108,9 @@ Iris is off or a call fails.
 | Check a comment | The comment coach, below |
 | Inspect | Topic: EPA's summary and every ask. Ask: EPA's sentence, effect on the final rule, who argued for and against. Commenter: their record. Section: proposal to final as word diffs |
 | Scoreboard | Who got their way by stakeholder group, top and bottom commenters |
+
+The Sections tab counts passages that name a section and passages the linker tied to it, and marks which is
+which. See [docs/model-links.md](../docs/model-links.md).
 
 ## Comment coach
 

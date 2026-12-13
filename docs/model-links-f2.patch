@@ -1,0 +1,48 @@
+--- a/outcome-graph/src/analysis.py
++++ b/outcome-graph/src/analysis.py
+@@ -40,6 +40,7 @@
+ import pandas as pd
+ 
+ import config
++import section_links
+ from build import stakeholder
+ 
+ ROOT = Path(__file__).resolve().parents[2]
+@@ -582,6 +583,11 @@
+         c = c.assign(unit=_units(c))
+         s = _section_short(b, r["section_ref"])
+         spokes.append(_node("section", r["section_ref"], s["label"], int(r["independent"]), title=s["title"]))
++        if section_links.available(docket):  # sections the linker tied to this issue's passages
++            for e in section_links.issue_edges(docket, c["passage_id"], home=r["section_ref"])[:3]:
++                s = _section_short(b, e["section_ref"])
++                spokes.append(_node("section", e["section_ref"], e["label"], e["letters"], title=s["title"],
++                                    how="model", score=e["score"], passages=e["passages"]))  # fmt: skip
+         names = dict(zip(b.organizations["org_key"], b.organizations["name"], strict=True))
+         for (o, side), g in c.dropna(subset=["org_key"]).groupby(["org_key", "side"]):
+             kind_of = g["commenter_type"].iloc[0]
+--- a/outcome-graph/web/src/analysis-graph.js
++++ b/outcome-graph/web/src/analysis-graph.js
+@@ -17,6 +17,7 @@
+ }
+ 
+ function sub(n) {
++  if (n.kind === "section" && n.how === "model") return `Linked by the model, score ${n.score.toFixed(2)}`;
+   if (n.kind === "section") return esc(n.title || "Rule section");
+   if (n.kind === "ask") return `${VERDICT[n.verdict] || esc(n.verdict || "")} ${n.match === "same" ? "by EPA" : n.match === "opposite" ? "by EPA, opposite request" : "by EPA, match not checked"}`;
+   if (n.kind === "campaign") return `${n.side === "against" ? `<span class="ag">Against</span>, ` : ""}counted once`;
+@@ -66,7 +67,7 @@
+   const max = Math.max(20, ...left.concat(right).map((n) => n.weight || 0));
+   const line = (n, [x, y, w], side) => {
+     const x0 = cx + side * wC / 2, x1 = x - side * w / 2, mx = (x0 + x1) / 2;
+-    return `<path data-n="${esc(`${n.kind}:${n.id}`)}" class="${n.side === "against" ? "against" : ""}" stroke-width="${(1 + 4 * Math.sqrt((n.weight || 0) / max)).toFixed(1)}" d="M${x0} ${cy} C${mx} ${cy} ${mx} ${y} ${x1} ${y}"/>`;
++    return `<path data-n="${esc(`${n.kind}:${n.id}`)}" class="${n.side === "against" ? "against" : n.how === "model" ? "model" : ""}" stroke-width="${(1 + 4 * Math.sqrt((n.weight || 0) / max)).toFixed(1)}" d="M${x0} ${cy} C${mx} ${cy} ${mx} ${y} ${x1} ${y}"/>`;
+   };
+   const moreN = { kind: "more", id: "", weight: 0 };
+   el.className = "an-graph";
+--- a/outcome-graph/web/src/analysis.css
++++ b/outcome-graph/web/src/analysis.css
+@@ -149,3 +149,4 @@
+   button.an-node { width: calc(100% - 18px) !important; }
+ }
+ html:has(.an-head), body:has(.an-head) { overflow-x: clip; }  /* the rosette behind the header runs past the window */
++.an-graph path.model { stroke-dasharray: 5 5; }

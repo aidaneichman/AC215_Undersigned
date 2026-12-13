@@ -37,6 +37,9 @@ extend-ignore = ["B008"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# HTTP tests against a running Oversight. Named on the command line they still run; a plain
+# `uv run pytest` stays offline.
+addopts = "--ignore=tests/integration"
 
 [tool.coverage.run]
 source = ["src"]

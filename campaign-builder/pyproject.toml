@@ -29,6 +29,7 @@ source = ["src"]
 [tool.coverage.report]
 show_missing = true
 skip_empty = true
+fail_under = 70
 
 [tool.ruff]
 line-length = 100

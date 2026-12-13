@@ -388,6 +388,9 @@ def create_app(
     def link(body: LinkRequest, request: Request) -> dict:
         """The rule's sections ranked for one comment passage, each with the rule text that matched.
 
+        `primary` is the first section, and `also_about` lists the others scored within
+        `model.also_margin` of it, whatever `k` is.
+
         `needs_reader` is true when the first two sections are too close to call (margin below the
         cutoff stored with the model). Flagging is built; sending flagged passages to a reader model
         is planned, not built.
