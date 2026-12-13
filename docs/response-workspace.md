@@ -1,0 +1,164 @@
+# Response workspace
+
+Agency staff work through the comments on a rule here: who answers which issue, by when, and with what text. It covers section F, items F3, F4, F7, F9 and F11 of `ms5-plan.md`. The analysis it reads is described in `analysis-bundle.md`.
+
+Everything is private to one team. The server takes the team from the sign-in, so no request can name another one. Signed out gives 401. Signed in without a team gives 403. Another team sees its own empty plan.
+
+## Pages
+
+| Page | What it is |
+|---|---|
+| `/rule/LCRI/workspace` | The queue. Tabs: Issues, Sections, Themes, Edits |
+| `/rule/LCRI/workspace/issue/I004421` | One issue: evidence on the left, the response in the middle, the Copilot on the right |
+| `/teams` | Lists the team's response queues and how far each one is |
+
+## API
+
+All routes start with `/api/workspace/<key>`. The key is a rule key (`LCRI`) or a docket id.
+
+| Route | What it does |
+|---|---|
+| `GET ""` | Plan: members, deadline, progress, sections with their owners |
+| `PUT /deadline` | `{date}` or `{date: null}` |
+| `PUT /section` | `{section_ref, assignee}` |
+| `PUT /issues` | `{issue_ids, assignee?, status?}`, up to 200 issues |
+| `GET /queue` | Ranked issues. `kind` and `id` filter by section, theme, organization or type. Also `q`, `status`, `assignee`, `sort`, `reverse`, `limit`, `offset` |
+| `GET /issue/<id>` | Everything about one issue, fields below |
+| `GET /issue/<id>/claims` | Every claim in the issue |
+| `PUT /issue/<id>/response` | `{body, option, version, covers}`. 409 with the saved text when somebody else saved first |
+| `GET /issue/<id>/response.docx` | The response as a Word file |
+| `GET /responses.docx` | Every written response, by section. `?status=final` leaves drafts out |
+| `GET /themes` | Themes after the team's edits, and `built_at` |
+| `GET /edits`, `POST /edits`, `DELETE /edits/<id>` | The edit log, a new edit, undo |
+
+### Fields of `GET /issue/<id>`
+
+| Field | Meaning |
+|---|---|
+| `issue` | Label, section, theme, and counts. `backers` and `opponents` count a campaign once. `n_letters_incl_copies` counts every copy |
+| `work` | Status, assignee, and whether the assignee comes from the section |
+| `quotes` | Up to six claims. Both sides, different kinds of commenter, no repeated wording |
+| `quotes[].checked` | `true`: the quote is word for word in its letter. `false` quotes are never shown. `null`: no letter text on this server, so nothing was checked |
+| `quotes_failed` | How many quotes failed the check |
+| `letters` | Every comment ID that raises the issue. `items[].ids` holds a campaign's copies |
+| `offers` | Claims that bring data, legal arguments or alternatives |
+| `precedent` | Similar asks in **other** rules, the verdict, the agency's words and the page |
+| `similar_ask` | The nearest ask in this rule's own response document. It is matched by wording only. It can be about something else or ask for the opposite. Do not present its verdict as the answer to this issue |
+| `response` | The draft: `body`, `option`, `by`, `at`, `version` |
+| `others` | Drafts of issues that were merged into this one |
+
+On LCRI, 18,226 of 18,230 quotes are word for word in their letter. The other four are never shown.
+
+## What is stored
+
+Rows live in the existing `platform_items` table. There is no new table.
+
+| Kind | One per | Holds |
+|---|---|---|
+| `ws_plan` | rule | deadline |
+| `ws_section` | section | owner |
+| `ws_issue` | issue | assignee, status, `covers` |
+| `ws_response` | issue | text, decision, `version`, `covers` |
+| `ws_edit` | edit | what was renamed, merged or split, and who undid it |
+
+Statuses are unassigned, drafting, in review and final. An issue is unassigned exactly when nobody has it. A section's owner has all its issues unless an issue has its own assignee.
+
+### After a rebuild or a merge
+
+Issue ids change when the analysis is rebuilt. Rows keep the id they were saved under, and every read finds the issue that id belongs to now. When two issues become one:
+
+| | Result |
+|---|---|
+| Assignment | The surviving issue's own. Else the latest |
+| Status | The least advanced of the two, until somebody sets it |
+| Draft | The surviving issue's own is in the editor. The other is shown below it and goes into the Word file |
+
+Nothing is deleted. `covers` lists the old rows somebody has dealt with. When the merge is undone, each issue has its own row again.
+
+## Edits to themes and issues
+
+`src/issue_edits.py` replays the team's edits on top of the bundle. The bundle never changes.
+
+| Edit | Body for `POST /edits` |
+|---|---|
+| Rename an issue | `{kind: "rename_issue", issue, label}` |
+| Merge issues | `{kind: "merge_issues", issue, issues, label?}`. `issue` is the one that stays |
+| Split an issue | `{kind: "split_issue", issue, claims, label}`. The claim an issue is named by has to stay |
+| Rename a theme | `{kind: "rename_theme", theme, label, built_at}` |
+| Merge themes | `{kind: "merge_themes", theme, themes, label?, built_at}` |
+| Move issues to a new theme | `{kind: "split_theme", issues, label}` |
+
+Theme ids are renumbered by a rebuild. A theme edit is saved with the issues the theme held, and the theme is found again as the one that holds most of them. `built_at` guards against a rebuild between opening the page and pressing the button. An edit that no longer fits is skipped, and the Edits tab says why.
+
+Counts are computed again from the claims for every issue and theme an edit touches. Recounting all 18,230 LCRI issues this way gives the builder's numbers exactly.
+
+The analysis pages show a team its own edits, because `server.py` adds `workspace_api.show_edits` to that router. The public page `/rule/LCRI/raised` never does.
+
+## The queue on another page
+
+```js
+import { mountQueue } from "./queue.js";
+mountQueue(el, { key: "LCRI", kind: "section", id: "141.84" });   // section | theme | organization | type
+```
+
+It has the status and assignee menus, search, sorting and paging. Options are listed at the top of `web/src/queue.js`.
+
+## Adding the Copilot
+
+Replace the body of `mountCopilot(panel, ws)` in `web/src/copilot-slot.js`. Nothing else on the page changes.
+
+| Call | What it does |
+|---|---|
+| `ws.key`, `ws.docket`, `ws.issueId` | The open issue |
+| `ws.data` | The reply described above |
+| `ws.api(url, opts)` | Fetch as the signed-in person |
+| `ws.draft()` | `{body, option, version, dirty}` as it is in the editor |
+| `ws.insert(text)`, `ws.setBody(text)`, `ws.setOption(key)` | Change the editor. The draft autosaves and the person can undo |
+| `ws.save()` | Save now |
+| `ws.on("change" \| "saved", fn)` | Listen. Returns a function that stops it |
+
+On the server, `workspace_api.member(request)` gives the person and team, or raises 401 or 403. Put new routes behind `Depends(workspace_api.staff)`, so they see the team's edits. Use `quote_check(docket, passage_id, quote)` before showing any quote a model wrote.
+
+## Word and Google Docs
+
+The download works today. It is a plain `.docx` written by `src/docx_out.py` with the standard library. Google Docs opens it through File, Open, Upload.
+
+Live integrations are not built. No OAuth client was created and no setting was changed. This is what they need.
+
+### Save to Google Docs
+
+Drive converts a Word file to a Google Doc when the upload asks for the type `application/vnd.google-apps.document`, so the same `.docx` can be sent. A multipart upload takes up to 5 MB.
+
+| Needs | Detail |
+|---|---|
+| Drive API | Enabled on the project |
+| OAuth consent screen | App name, support email, privacy policy, domain |
+| OAuth client | Type Web application. Origin: the Oversight site |
+| Scope | `drive.file` only. Google lists it as non-sensitive: basic verification, no security assessment. It reaches only files the app made or the person picked |
+| Code | A button that asks for a token in the browser and uploads the file. The token stays in the browser, so there is no new secret |
+
+Avoid the full `drive` scope. It is restricted and can need a security assessment. One-way export is the small version. Reading edits back from the Doc needs the Docs API and a rule for who wins when both copies changed.
+
+Steps for a project Owner (Livia):
+
+1. `gcloud services enable drive.googleapis.com --project=ac215-undersigned`
+2. Cloud console, Google Auth Platform: fill in Branding, set Audience to External, add the scope `.../auth/drive.file` under Data access.
+3. Clients, Create client, Web application. Add the site as an authorized JavaScript origin. Give the client id to whoever writes the button. The client id is public. The client secret is not used.
+4. Publish the app. While it is in Testing, only listed test users can sign in.
+
+### Word add-in
+
+An add-in is a web page in Word's side panel plus a manifest file. Word's JavaScript API can insert a whole file with `insertFileFromBase64`, so the panel can list issues and insert the same `.docx`.
+
+| Needs | Detail |
+|---|---|
+| A page | For example `/word`, served over HTTPS from the Oversight site, loading Microsoft's `office.js` |
+| A manifest | Names the page, the icons and the permission to change the document |
+| Sign-in | Word's panel is an embedded browser, so sign-in has to open in an Office dialog and pass the token back. This is the main work |
+| To test | Sideload the manifest. No account or approval needed |
+| For one agency | Their Microsoft 365 administrator deploys it. Government clouds have no Integrated apps portal and use Centralized Deployment, which takes only the older add-in only manifest |
+| For everybody | Microsoft Marketplace, with a certification review |
+
+Suggested order: keep the download, add Google Docs export next, and build the add-in only if an agency asks for it.
+
+Sources: [Drive scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth), [Drive uploads](https://developers.google.com/workspace/drive/api/guides/manage-uploads), [publishing Office add-ins](https://learn.microsoft.com/en-us/office/dev/add-ins/publish/publish), [Word API](https://learn.microsoft.com/en-us/javascript/api/word/word.document).

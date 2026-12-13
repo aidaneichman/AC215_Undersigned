@@ -5,7 +5,8 @@ import { resolve } from "node:path";
 // and the platform pages (home, watchlist, comments, teams, explore, rulehub, developers).
 const PAGES = ["index", "rule", "org", "methods", "connect", "prepare", "admin", "profile", "heard", "alliances", "odds", "rewrite", "rematch", "verdict", "team",
   "home", "map", "watchlist", "comments", "teams", "explore", "rulehub", "developers",
-  "start", "ask", "grid", "inbox", "soon", "draft", "orgreport", "requests", "analysis", "raised"];  // the platform pages on the shared chrome (src/chrome.js)
+  "start", "ask", "grid", "inbox", "soon", "draft", "orgreport", "requests", "analysis", "raised",
+  "workspace", "response"];  // the platform pages on the shared chrome (src/chrome.js)
 
 // In production FastAPI maps /team, /rule/LCRI, /org/<slug> and so on to the built pages. The dev
 // server needs the same map, or every pretty URL falls back to the landing page.
@@ -23,6 +24,7 @@ const prettyUrls = () => ({
       else if (seg[0] === "rules" && seg.length === 2) page = "grid";
       else if (seg[0] === "org" && seg.length === 4 && seg[2] === "rule") page = "orgreport";  // org outcome report (src/page-org.js)
       else if (seg[0] === "rule" && seg.length === 3 && seg[2] === "draft") page = "draft";  // draft workspace (src/page-draft.js)
+      else if (seg[0] === "rule" && seg[2] === "workspace") page = seg[3] === "issue" ? "response" : "workspace";  // staff response queue and one issue (src/page-workspace.js, src/page-response.js)
       else if (seg[0] === "rule" && seg[2] === "analysis") page = "analysis";  // team view of the letters (src/page-analysis.js)
       else if (seg[0] === "rule" && seg[2] === "raised") page = "raised";  // its public version (src/page-raised.js)
       else if (seg[0] === "landing" && seg.length === 1) page = "index";
@@ -38,7 +40,7 @@ const prettyUrls = () => ({
   },
 });
 
-const API = "http://127.0.0.1:8077";
+const API = process.env.OVERSIGHT_API || "http://127.0.0.1:8077";
 export default defineConfig({
   plugins: [prettyUrls()],
   server: { host: "127.0.0.1", port: 5177, proxy: { "/api": API, "/calendar.ics": API, "/mcp": API, "/og": API, "/rtc": API } },
