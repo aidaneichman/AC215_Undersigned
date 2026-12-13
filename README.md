@@ -438,8 +438,6 @@ Every container has unit tests that run offline (Oversight's include the Copilot
 
 **Oversight does not call `api-service` yet.** The API runs on Cloud Run and inside the cluster, but the Sections tab reads its own data (#123). Both running copies are updated by hand and may be behind the code. ChromaDB as its own service on the cluster is #137.
 
-**The Regulations.gov key is not in Secret Manager yet.** Until it is, the intake job cannot fetch cited comments itself; they were fetched on a laptop for the copper smelting test (#152; hourly processing of approved requests, #153).
-
 **The Copilot is not evaluated.** Its evaluation, replaying EPA's lead and copper responses, is designed in [`docs/copilot-evaluation.md`](docs/copilot-evaluation.md) and not run (#168). It is limited to 40 calls a person and 200 in all per day; with no model, the evidence and checks tabs still work. The model has no tools and letters are treated as data; six injection attacks are tried against it in `outcome-graph/eval/copilot_injection.py`.
 
 **Tests.** Nine containers are held to 70% line coverage in CI; `linker-train` (24%) and `infra` are reported without a floor because most of their code runs only in a training job or against GCP. The functions and modules without tests are listed in [`docs/testing.md`](docs/testing.md#what-lacks-tests).
