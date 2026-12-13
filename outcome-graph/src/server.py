@@ -35,6 +35,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import agent
+import analysis_api
 import asks_api
 import config
 import db
@@ -45,6 +46,7 @@ import mycomment
 import platform_api
 import report_api
 import teams
+import workspace_api
 from auth import Caller, caller, require_user
 from coach import Coach, agent_system, parse_reply
 from mcp_server import build as build_tools
@@ -656,6 +658,7 @@ def _startup() -> None:
         db.migrate()
         teams.migrate()
         platform_api.migrate()
+        analysis_api.migrate()
         from jobs.watch_rules import ready_rows
 
         for r in ready_rows(available(config.DATA_ROOT)):
@@ -679,6 +682,9 @@ app.include_router(platform_api.router)
 app.include_router(asks_api.router)
 app.include_router(draft_api.router)
 app.include_router(report_api.router)
+app.include_router(workspace_api.router)
+app.include_router(workspace_api.pages)
+app.include_router(analysis_api.router, dependencies=[Depends(workspace_api.show_edits)])  # a team's edits show there too
 app.include_router(mycomment.router)
 app.mount("/mcp", MCP.streamable_http_app())
 
