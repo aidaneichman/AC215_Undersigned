@@ -1,6 +1,9 @@
 # frontend
 
-The rule page: a rule's sections with how many comment passages and letters cite each one, and a panel
+The old Milestone 2 rule page. Oversight, in `outcome-graph/`, is the rule page now:
+http://localhost:8080. This container stays so CI can check that nginx forwards `/api` to api-service.
+
+It shows a rule's sections with how many comment passages and letters cite each one, and a panel
 with the citing passages for the section you click. React built with Vite, served by nginx on port 3000.
 The page calls relative `/api/...` URLs, and nginx (`nginx.conf`) forwards them to api-service.
 

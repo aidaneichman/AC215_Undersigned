@@ -32,6 +32,8 @@ from __future__ import annotations
 import json
 import re
 import threading
+from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
@@ -184,8 +186,19 @@ _CACHE: dict[str, tuple[float, Bundle]] = {}
 _LOCK = threading.Lock()
 
 
+# Staff edits (issue_edits.py): a function that takes the built bundle and returns the one this request
+# sees. Every function below reads through load(), so every view shows a team's edits.
+EDITS: ContextVar[Callable[[Bundle], Bundle] | None] = ContextVar("analysis_edits", default=None)
+
+
 def load(docket: str) -> Bundle:
-    """The bundle, kept in memory until its manifest is rewritten (a rebuild)."""
+    """The bundle, with the calling team's edits when there are any."""
+    b, edit = built(docket), EDITS.get()
+    return edit(b) if edit else b
+
+
+def built(docket: str) -> Bundle:
+    """The bundle as it was built, kept in memory until its manifest is rewritten (a rebuild)."""
     d = bundle_dir(docket)
     m = d / "manifest.json"
     if not m.exists():

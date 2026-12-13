@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+.pulumi/
+loadtest/results/*/locust_stats_history.csv
+loadtest/results/*/locust_exceptions.csv
+loadtest/results/*/locust_failures.csv

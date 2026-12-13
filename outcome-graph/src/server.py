@@ -42,9 +42,11 @@ import db
 import draft_api
 import hub
 import mcp_remote
+import mycomment
 import platform_api
 import report_api
 import teams
+import workspace_api
 from auth import Caller, caller, require_user
 from coach import Coach, agent_system, parse_reply
 from mcp_server import build as build_tools
@@ -680,7 +682,10 @@ app.include_router(platform_api.router)
 app.include_router(asks_api.router)
 app.include_router(draft_api.router)
 app.include_router(report_api.router)
-app.include_router(analysis_api.router)
+app.include_router(workspace_api.router)
+app.include_router(workspace_api.pages)
+app.include_router(analysis_api.router, dependencies=[Depends(workspace_api.show_edits)])  # a team's edits show there too
+app.include_router(mycomment.router)
 app.mount("/mcp", MCP.streamable_http_app())
 
 
@@ -790,6 +795,11 @@ if WEB.exists():
         base = str(request.base_url).rstrip("/").replace("http://", "https://") if "run.app" in str(request.base_url) else str(request.base_url).rstrip("/")
         return _page("orgreport", f"{o['name']} · Undersigned", f"{pct} of {o['decided']} decided asks went their way on {', '.join(o['rules'])}. "
                      "What EPA did with their comments, from EPA's own response documents.", f"{base}/og/org/{o['slug']}.png")
+
+    @app.get("/my-comment")
+    def my_comment_page():
+        return _page("mycomment", "Find EPA's response to your comment · Undersigned",
+                     "Type your Regulations.gov comment ID or your organization's name and see what EPA said back.")
 
     @app.get("/methods")
     def methods_page():

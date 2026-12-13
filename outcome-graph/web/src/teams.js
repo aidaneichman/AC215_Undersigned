@@ -34,6 +34,7 @@ function draw() {
           ${D.drafts.map((c) => `<tr><td>${c.by_id === D.me.id ? `<a href="/comments?c=${esc(c.id)}"><b>${esc(c.title)}</b></a>` : `<b>${esc(c.title)}</b>`}${demo(c.demo)}</td><td>${who(c.by)}</td><td class="clip"><a href="${esc(c.rule.href)}" title="${esc(c.rule.title)}">${esc(c.rule.short || c.rule.title)}</a>${c.rule.days_left != null ? `<small>closes in ${c.rule.days_left} d</small>` : ""}</td><td class="n">${c.points.total ? `${c.points.done} of ${c.points.total}` : ""}</td><td class="nowrap dim">${ago(c.updated_at)}</td></tr>`).join("")}</tbody></table></div>` : `<div class="none">Nobody has a draft in progress.</div>`}</section>
     </div>
     <aside class="up-stack">
+      <section class="panel" id="queues" hidden><header><h2>Response queues</h2></header><ul class="mini"></ul></section>
       <section class="panel"><header><h2>Members</h2><a class="more" href="/team">Team room</a></header><ul class="mini">${D.members.map((m) => `<li><div class="row"><span class="who-cell">${av(m.name)}<b style="font-weight:500">${esc(m.name)}</b>${m.id === D.me.id ? ` <span class="dim">you</span>` : ""}</span><span class="dim">${m.role === "owner" ? "owner" : ""}${m.online ? ` <span class="badge ok">online</span>` : ""}</span></div>${m.online && m.status?.label ? `<small>${esc(m.status.label)}</small>` : ""}</li>`).join("")}</ul></section>
       <section class="panel"><header><h2>Shared watchlist</h2><a class="more" href="/watchlist">Edit</a></header>
         ${D.watch.length ? `<ul class="mini">${D.watch.map((w) => `<li>${w.kind === "rule" ? `<a href="${esc(w.rule?.href || "#")}">${esc(w.label)}</a>` : `<b style="font-weight:500">"${esc(w.key)}"</b> <span class="dim">topic</span>`}${demo(w.demo)}<small>${w.kind === "rule" && w.rule ? (w.rule.days_left != null ? `comments close in ${w.rule.days_left} d` : w.rule.status === "ready" ? `final ${esc(w.rule.final)}` : "") + " · " : ""}added by ${esc(w.by || "")}</small></li>`).join("")}</ul>` : `<div class="none">Nothing shared yet.</div>`}</section>
@@ -52,7 +53,16 @@ async function fillSections() {
   f.section.innerHTML = SECS[key].filter((s) => !taken.has(s.label)).map((s) => `<option value="${esc(s.label)}">${esc(s.label)} ${esc(s.title.slice(0, 40))} (${s.passages})</option>`).join("");
 }
 
+/** Rules whose letters are analyzed, and how far the team is with its responses (src/page-workspace.js). */
+async function queues() {
+  const r = await api("/api/workspace");
+  if (r._err || !r.rules.length) return;
+  $("#queues .mini").innerHTML = r.rules.map((q) => { const n = Object.values(q.progress).reduce((a, b) => a + b, 0); return `<li><a href="/rule/${encodeURIComponent(q.key)}/workspace">${esc(q.title)}</a><small>${(n - q.progress.unassigned).toLocaleString()} of ${n.toLocaleString()} issues assigned, ${q.progress.final.toLocaleString()} final${q.deadline ? `. Due ${day(q.deadline.date)}` : ""}</small></li>`; }).join("");
+  $("#queues").hidden = false;
+}
+
 function wire() {
+  queues();
   const set = (r) => { if (r._err) return toast(r._err); D = r; draw(); };
   $$("select[data-a]").forEach((s) => s.addEventListener("change", async () => set(await api(`/api/team/assignments/${s.dataset.a}`, { method: "PUT", json: { [s.dataset.f]: s.value } }))));
   $$("[data-del]").forEach((b) => b.addEventListener("click", async () => set(await api(`/api/team/assignments/${b.dataset.del}`, { method: "DELETE" }))));
