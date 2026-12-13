@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 
 test("home shows the catalog's ready rules", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator(".sf-top .sf-places a")).toHaveText(["Rules", "Teams", "Requests", "Methods"]);
+  await expect(page.locator(".sf-top .sf-places a")).toHaveText(["Rules", "Your comment", "Teams", "Requests", "Methods"]);
   await expect(page.locator("#ready .sf-tile")).toHaveCount(3);
   await expect(page.locator("#ready")).toContainText("Lead and Copper Rule Improvements");
 });
