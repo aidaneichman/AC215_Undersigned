@@ -123,13 +123,14 @@ coalitions and agency offices can share the work on a rule as a team.
 Look up any comment by its author and read EPA's answer to each request it made, with the verdict on
 each.
 
-![Find your comment and read EPA's answer to each request.](gif-find-my-comment.gif){fig-alt="Using Find my comment on the lead pipe rule to look up the American Water Works Association and read EPA's answer and verdict for each thing it asked for."}
+![Find your comment and read EPA's answer to each request.](gif-find-my-comment.gif){loading="lazy" fig-alt="Using Find my comment on the lead pipe rule to look up the American Water Works Association and read EPA's answer and verdict for each thing it asked for."}
 
 #### The outcome map
 
 EPA states its decisions in prose, topic by topic. The map turns them into one picture: each dot is
 one of the lead rule's 832 requests, colored by EPA's verdict and ringed if it changed the rule's
-text. It opens on the Natural Resources Defense Council, an environmental group; click any dot to read EPA's own words.
+text. It opens on the Natural Resources Defense Council, an environmental group; click any dot to read EPA's own words. On a
+phone, use the filters and the list.
 
 ```{=html}
 <iframe src="map/index.html?n=org:0" title="Undersigned's outcome map of the Lead and Copper Rule Improvements, opened on the Natural Resources Defense Council and the requests it took a side on" loading="lazy" style="width:100%;height:1180px;border:1px solid #e3e7ee;border-radius:12px"></iframe>
@@ -140,7 +141,7 @@ text. It opens on the Natural Resources Defense Council, an environmental group;
 Iris answers questions from the record itself. The requests she reads light up on the map, and
 every claim in her answer links to its source.
 
-![Ask Iris, and watch her sources light up on the map. A real reply, sped up.](gif-iris.gif){fig-alt="Iris answers a question about service line replacement; the requests she reads light up on the map, and each claim in her answer links to the request it cites."}
+![Ask Iris, and watch her sources light up on the map. A real reply, sped up.](gif-iris.gif){loading="lazy" fig-alt="Iris answers a question about service line replacement; the requests she reads light up on the map, and each claim in her answer links to the request it cites."}
 
 ### Commenting on an open rule
 
@@ -149,15 +150,13 @@ every claim in her answer links to its source.
 Search any federal rule and open it on the sections commenters argue most, with the campaigns
 behind them. Follow a rule and its deadlines and final text come to your desk.
 
-![Search any federal rule and open its record in two clicks.](gif-tour.gif){fig-alt="Searching 'lead' on Undersigned, opening the Lead and Copper Rule Improvements, and seeing which sections commenters argued most."}
-
 #### Check a draft with Coach
 
 Coach sets each point of a draft against the record: how EPA answered similar requests before, and
 what the final text already says. It suggests edits; it does not predict success.
 
 ```{=html}
-<video src="clip-coach.mp4" autoplay muted loop playsinline aria-label="Coach checks a draft comment on the PFAS rule against past requests on the map, then shows the draft rewritten with suggested edits." style="width:100%;border-radius:8px"></video>
+<video src="clip-coach.mp4" autoplay muted loop controls playsinline aria-label="Coach checks a draft comment on the PFAS rule against past requests on the map, then shows the draft rewritten with suggested edits." style="width:100%;border-radius:8px"></video>
 <p class="figure-caption" style="margin-top:4px">Coach checks a draft against how EPA answered similar requests. A real check, sped up.</p>
 ```
 
@@ -175,14 +174,14 @@ Undersigned groups the 18,230 claims in the lead rule's 1,553 letters into issue
 campaign of 300 copies counts once, and shows what states, utilities and advocacy groups raised. The groupings
 are model output, not yet checked against staff judgment.
 
-![Issues ranked by independent backers, where a campaign counts once, then the same letters by commenter type.](gif-staff-issues.gif){fig-alt="The lead pipe rule's comment analysis page ranks issues by independent backers under a coverage meter, then switches to a table of commenter types."}
+![Issues ranked by distinct letters, for and against, then the same letters by commenter type.](gif-staff-issues.gif){loading="lazy" fig-alt="The lead pipe rule's comment analysis page ranks issues by distinct letters under a coverage meter, then switches to a table of commenter types."}
 
 #### Draft the response with Copilot
 
 For each issue, Copilot lays out adopt, partly adopt, decline or clarify with the supporting
 comments, and drafts the response a person picks. Code then checks every quote against its letter.
 
-![Copilot sets out the options and their evidence, and drafts a response for staff to edit.](gif-staff-copilot.gif){fig-alt="The Copilot panel lists four response options with their evidence, then shows a draft response written by the model."}
+![Copilot sets out the options and their evidence, and drafts a response for staff to edit.](gif-staff-copilot.gif){loading="lazy" fig-alt="The Copilot panel lists four response options with their evidence, then shows a draft response written by the model."}
 :::
 
 ## How it works

@@ -86,4 +86,11 @@
       window.open(LIVE + href, "_blank", "noopener");
     }
   }, true);
+
+  // The ring would catch every scroll and swipe that crosses it. Pass them to the post instead;
+  // pinch, or the wheel with Ctrl or Cmd held, still zooms.
+  const onRing = (e) => e.target.closest && e.target.closest("#stage"), opts = { capture: true, passive: true };
+  addEventListener("wheel", (e) => { if (onRing(e) && !e.ctrlKey && !e.metaKey) e.stopImmediatePropagation(); }, opts);
+  addEventListener("touchstart", (e) => { if (onRing(e) && e.touches.length < 2) e.preventDefault = () => {}; }, opts);
+  addEventListener("touchmove", (e) => { if (onRing(e) && e.touches.length < 2) e.stopImmediatePropagation(); }, opts);
 })();

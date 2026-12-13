@@ -8,14 +8,14 @@
   :root {
     --bg: #ffffff; --surface: #f6f7f9; --line: rgba(15, 23, 42, 0.10); --line2: rgba(15, 23, 42, 0.18);
     --ink: #0f1726; --ink2: #3b4658; --ink3: #5f6b7e; --ink4: #98a2b3;
-    --em: #0f9e6e; --sec: #0e8fa8; --sec-soft: #e6f6f9;
+    --em: #0b7f58; --sec: #0e8fa8; --sec-soft: #e6f6f9;
     --adopted: #12a06a; --partly: #c48a0c; --already: #7c5ce6; --clarified: #64748b; --declined: #dc4646;
     --ease: cubic-bezier(0.16, 1, 0.3, 1);
   }
   * { box-sizing: border-box; }
   body { margin: 0; font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
   .card { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 14px; }
-  h2 { margin: 0 0 2px; font-size: 17px; color: #0f9e6e; }
+  h2 { margin: 0 0 2px; font-size: 17px; color: #0b7f58; }
   .lede { margin: 0 0 12px; color: var(--ink2); }
   .steps { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
   .steps button.step { border: 1px solid var(--line); background: var(--surface); padding: 6px 11px; border-radius: 999px; font: inherit; font-size: 13px; color: var(--ink3); cursor: pointer; }
@@ -71,7 +71,7 @@ const VERDICT = { adopted: ["Adopted", "var(--adopted)"], partly_adopted: ["Part
 const nSections = new Set(DATA.passages.flatMap((p) => p.sections.map((s) => s.ref))).size;
 const nAsks = DATA.passages.reduce((n, p) => n + p.asks.length, 0);
 const STEPS = [
-  ["The letter", `The comment from the <b>${DATA.organization}</b>, as it was filed.`],
+  ["The letter", `The comment from the <b>${DATA.organization}</b>, as text extracted from its PDF.`],
   ["Passages", `Undersigned splits it into <b>${DATA.passages.length} passages</b> of about 120 words, the unit every later step works on.`],
   ["Rule sections", `The linker ties each passage to the sections of the rule it argues about: <b>${nSections} sections</b> in all.`],
   ["EPA's answers", `From EPA's response, Undersigned finds the <b>${nAsks} requests</b> EPA quoted from this letter and its verdict on each.`],

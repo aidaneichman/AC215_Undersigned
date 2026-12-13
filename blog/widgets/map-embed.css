@@ -28,3 +28,7 @@ html, body, #loading { background: #ffffff !important; }
 
 /* Headings in Undersigned's green, to match the post. */
 #brand h1, .ins-title { color: #0f9e6e !important; }
+
+/* Swipes scroll the post, and the two controls that need the live server are left out. */
+#stage, #stage * { touch-action: pan-y !important; }
+#i-wrong, #c-team { display: none !important; }

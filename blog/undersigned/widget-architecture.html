@@ -29,8 +29,10 @@
   .node span { font-size: 9.5px; color: var(--ink3); line-height: 1.15; margin-top: 2px; }
   .node .ic { width: 16px; height: 16px; flex: none; margin-bottom: 3px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .node.focus { box-shadow: 0 0 0 3px rgba(15, 23, 42, .85); transform: scale(1.04); z-index: 2; }
-  .node.dim { opacity: .45; }
-  .node:focus-visible { outline: none; }
+  .node.dim { opacity: .75; }
+  .node:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .scroll { overflow-x: auto; padding: 6px 4px; margin: 0 -4px; }
+  @media (max-width: 700px) { .stage { min-width: 760px; } }
   .lane { position: absolute; left: 0; font: 600 9.5px/1 ui-monospace, "JetBrains Mono", monospace; letter-spacing: .08em; color: #98a2b3; }
   .cap { margin-top: 8px; min-height: 3.1em; border-top: 1px solid var(--line); padding-top: 8px; color: var(--ink2); }
   .cap b { color: var(--ink); }
@@ -51,9 +53,9 @@
       <button class="r" data-k="ArrowRight" aria-label="Right">→</button>
     </div>
   </div>
-  <div class="stage" id="stage" tabindex="0" aria-label="Architecture diagram">
+  <div class="scroll" id="scroll"><div class="stage" id="stage" tabindex="0" aria-label="Architecture diagram">
     <svg viewBox="0 0 760 290" preserveAspectRatio="none" id="svg" aria-hidden="true"></svg>
-  </div>
+  </div></div>
   <p class="cap" id="cap" aria-live="polite"></p>
   <div class="key">
     <span><i style="border-color:var(--source)"></i>public sources</span><span><i style="border-color:var(--process)"></i>processing</span>
@@ -150,6 +152,7 @@ function focusOn(id) {
   }
   for (const k in byId) { byId[k].el.classList.toggle("focus", k === id); byId[k].el.classList.toggle("dim", !near.has(k)); }
   cap.innerHTML = ""; const b = document.createElement("b"); b.textContent = n.label + ". "; cap.append(b, document.createTextNode(n.say));
+  const sc = document.getElementById("scroll"), el = n.el; sc.scrollTo({ left: el.offsetLeft - (sc.clientWidth - el.offsetWidth) / 2, behavior: "smooth" });
 }
 // Arrow keys move to the nearest box in that direction.
 function move(key) {
@@ -166,9 +169,10 @@ function move(key) {
   }
   if (best) focusOn(best);
 }
-addEventListener("keydown", (e) => { if (e.key.startsWith("Arrow")) { e.preventDefault(); move(e.key); } });
+document.getElementById("stage").addEventListener("keydown", (e) => { if (e.key.startsWith("Arrow")) { e.preventDefault(); move(e.key); } });
 document.querySelectorAll(".pad button").forEach((b) => b.addEventListener("click", () => move(b.dataset.k)));
-focusOn(cur);
+for (const k in byId) byId[k].el.addEventListener("focus", () => focusOn(k));
+cap.textContent = "Pick a box to see what it does and what it connects to.";
 </script>
 <script>
 // Tell the page how tall this widget is, so its frame fits it exactly (index.qmd listens).

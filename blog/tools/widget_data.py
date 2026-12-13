@@ -139,7 +139,11 @@ FOLLOW_SKIP = {0}  # passage 0 is the letterhead, which lists officers by name
 
 def without_contact(text: str) -> str:
     """The passage without the closing line that gives a person's name, phone number and email."""
-    return re.split(r"\s*Should you have any (?:inquiries|questions)", text)[0]
+    text = re.split(r"\s*Should you have any (?:inquiries|questions)", text)[0]
+    for broken, whole in (("T herefore", "Therefore"), ("enhanc e", "enhance"), ("high -risk", "high-risk"),
+                          ("non- lead", "non-lead"), ("six -month", "six-month")):  # spaces the PDF reader added
+        text = text.replace(broken, whole)
+    return text
 
 
 def follow_letter(analysis: Path, extras: Path, outcomes: Path) -> dict:

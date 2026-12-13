@@ -43,6 +43,8 @@ s = s.replace(old_intro, "const APPEAR = 590, REVEAL0 = 680, REVEAL = 680, INTRO
 old = "  const out = { ...attrs };"
 assert s.count(old) == 1
 s = s.replace(old, old + '\n  if (id === st.selected && n.kind === "org") out.size = attrs.size * 3;')
+assert s.count("Via Oversight") == 1
+s = s.replace("Via Oversight", "Via Undersigned")
 open(p, "w").write(s)
 PY
 
