@@ -16,6 +16,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+import privacy
+
 ROOT = Path(__file__).resolve().parents[2]
 DOCKET = os.environ.get("DOCKET", "EPA-HQ-OW-2022-0801")
 VERDICT_ORDER = ["adopted", "partly_adopted", "declined", "clarified", "already_required"]
@@ -89,6 +91,7 @@ class Store:
         for n in g["nodes"]:
             if n["kind"] == "org" and re.match(r"mass comment campaign", n.get("label", ""), re.IGNORECASE):
                 n["stakeholder"] = "campaign"
+        renamed = privacy.hide_people(g["nodes"])  # people's names never leave the server
         for n in g["nodes"]:  # organizations get a scorecard page; people and campaigns do not
             if n["kind"] == "org" and n.get("stakeholder") not in ("individual", "campaign") and org_key(n["label"]):
                 n["slug"] = org_key(n["label"])
@@ -113,7 +116,8 @@ class Store:
         excerpts = base / f"responses/{docket}/entries.parquet"
         if excerpts.exists():
             self.entries = pd.read_parquet(excerpts)
-            self.entries["organization"] = self.entries["organization"].fillna("Unknown").str.strip()
+            orgs = self.entries["organization"].fillna("Unknown").str.strip()
+            self.entries["organization"] = orgs.map(lambda o: renamed.get(o, o))
         else:
             self.entries = pd.DataFrame(
                 columns=["entry_id", "organization", "code", "excerpt", "response", "record_id"]

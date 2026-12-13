@@ -11,10 +11,24 @@ const LABEL = { "view:landing": "Opened the home page", "view:rule": "Opened a r
   "ask:sent": "Asked Iris", "coach:run": "Ran the coach", "view:org": "Opened a scorecard", signin: "Signed in" };
 
 // ------------------------------------------------------------------ rule requests
-// Approve starts the pipeline. In this prototype nothing runs behind the states: an admin moves a
-// request along by hand to show the flow (collect -> split -> link -> ready).
+// The hourly job works on approved requests: it finds the agency's response document, and builds the map
+// once an admin approves the build too (model calls cost money). Without a database no job runs, and an
+// admin moves a request along by hand to show the flow (collect -> split -> link -> ready).
 const NEXT = { collect: "Mark collected", split: "Mark split", link: "Mark linked" };
 let tab = "open";
+function schedule(d) {
+  if (!d.schedule) return "";
+  const s = d.schedule, at = s.last_run && new Date(s.last_run);
+  return `<p class="note" id="schedule" style="margin-top:8px">Processing runs hourly; ${at ? `last run ${at.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}${s.summary ? ` (${esc(s.summary)})` : ""}` : "it has not run yet"}. At most ${s.max_builds} builds start in an hour.</p>`;
+}
+function actions(q, manual) {
+  const b = (act, label, kind = "") => `<button type="button" class="btn sm${kind}" data-act="${act}" data-d="${esc(q.docket)}">${label}</button>`;
+  if (q.state === "waiting") return b("approve", "Approve", " primary") + b("reject", "Reject", " danger");
+  if (q.state === "rejected" || q.state === "failed") return b("reopen", "Reopen");
+  if (manual && NEXT[q.state]) return b("advance", NEXT[q.state]);
+  if (!manual && q.can_build) return b("build", "Approve build", " primary") + b("reject", "Reject", " danger");
+  return q.state === "ready" ? `<a class="btn sm" href="${esc(q.href || "#")}">Open</a>` : `<span class="dim">Nothing to do</span>`;
+}
 async function requests(w) {
   const el = $("#requests");
   const d = await api("/api/admin/requests");
@@ -22,14 +36,14 @@ async function requests(w) {
   const c = d.counts;
   const rows = d.requests.filter((q) => (tab === "open" ? !["ready", "rejected"].includes(q.state) : q.state === tab));
   el.innerHTML = `<div class="up-head"><div><div class="eyebrow">Admin</div><h1>Rule requests</h1>
-      <p>Approving a request starts the pipeline: collect the comments, split them into passages, link passages to sections. For a final rule, src/jobs/process_request.py finds the agency's response document in the docket and downloads it; its result shows under the state.</p></div>
+      <p>An approved request is picked up by the next run: it finds the agency's response document and downloads it. Building the map costs model calls, so it needs a second approval. A finished map goes live at the next deploy, and everyone who asked hears then.</p>${schedule(d)}</div>
       <div class="pills">${[["open", "Open", c.waiting + c.running + (c.failed || 0)], ["ready", "Ready", c.ready], ["rejected", "Rejected", c.rejected]].map(([k, l, n]) => `<button type="button" data-t="${k}" class="${tab === k ? "on" : ""}">${l} <span>${n}</span></button>`).join("")}</div></div>
     <div class="stats4"><div class="stat"><b>${c.waiting}</b><span>waiting for approval</span></div><div class="stat"><b>${c.running}</b><span>in the pipeline</span></div><div class="stat"><b>${c.ready}</b><span>finished</span></div><div class="stat"><b>${c.rejected}</b><span>rejected</span></div></div>
     <section class="panel">${rows.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Rule</th><th>Requested by, and why</th><th>State</th><th>Updated</th><th>Action</th></tr></thead><tbody>
       ${rows.map((q) => { const first = q.requesters[0] || {}; const why = q.requesters.map((x) => x.why).filter(Boolean)[0]; return `<tr><td style="min-width:230px"><a href="${esc(q.href || "#")}"><b>${esc(q.title)}</b></a>${demo(q.demo)}<small class="mono">${esc(q.docket)}</small></td>
         <td style="min-width:200px">${esc(first.name || "")}${q.requesters.length > 1 ? ` <span class="dim">and ${q.requesters.length - 1} more, merged</span>` : first.org ? ` <span class="dim">· ${esc(first.org)}</span>` : ""}<small>${esc(why || "No reason given")}</small></td>
-        <td class="nowrap">${pipeline(q.state, d.pipeline, d.labels)}<small>${esc(d.labels[q.state])}</small>${[...q.history].reverse().find((h) => h.note) ? `<small class="dim" style="white-space:normal;max-width:320px">${esc([...q.history].reverse().find((h) => h.note).note)}</small>` : ""}</td><td class="nowrap dim">${ago(q.history[q.history.length - 1]?.at || q.updated_at)}<small>by ${esc(q.history[q.history.length - 1]?.by || "")}</small></td>
-        <td class="nowrap"><div class="form-row">${q.state === "waiting" ? `<button type="button" class="btn sm primary" data-act="approve" data-d="${esc(q.docket)}">Approve</button><button type="button" class="btn sm danger" data-act="reject" data-d="${esc(q.docket)}">Reject</button>` : NEXT[q.state] ? `<button type="button" class="btn sm" data-act="advance" data-d="${esc(q.docket)}">${NEXT[q.state]}</button>` : q.state === "rejected" || q.state === "failed" ? `<button type="button" class="btn sm" data-act="reopen" data-d="${esc(q.docket)}">Reopen</button>` : `<a class="btn sm" href="${esc(q.href || "#")}">Open</a>`}</div></td></tr>`; }).join("")}</tbody></table></div>`
+        <td class="nowrap">${pipeline(q.state, d.pipeline, d.labels)}<small>${esc(q.label)}</small>${[...q.history].reverse().find((h) => h.note) ? `<small class="dim" style="white-space:normal;max-width:320px">${esc([...q.history].reverse().find((h) => h.note).note)}</small>` : ""}</td><td class="nowrap dim">${ago(q.history[q.history.length - 1]?.at || q.updated_at)}<small>by ${esc(q.history[q.history.length - 1]?.by || "")}</small></td>
+        <td class="nowrap"><div class="form-row">${actions(q, d.manual)}</div></td></tr>`; }).join("")}</tbody></table></div>`
       : `<div class="none">${tab === "open" ? "No open requests." : tab === "ready" ? "No request has finished yet." : "Nothing rejected."}</div>`}
       <div class="foot">A second request for the same rule joins the first, and everyone who asked hears when it is ready.${d.manual ? " Prototype: no job runs behind these states here. An admin moves a request along by hand to show the flow, and reaching Ready does not build the rule." : ""}</div></section>`;
   el.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.t; requests(w); }));

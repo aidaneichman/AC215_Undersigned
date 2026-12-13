@@ -4,12 +4,12 @@ Milestone 4 · AC215, Fall 2026 · Aidan Eichman, Aadil Jamari, Livia Jonnatan, 
 
 Undersigned reads a federal rule's whole comment record and shows what the public asked for, which section each ask is about, and what the agency did with it. This document describes the application as built: its screens, the components behind them, how data moves from the public APIs to the browser, the API the frontend calls, and how the code is laid out. Why each part is built the way it is lives in [`decisions.md`](decisions.md). Every file and field the pipeline reads and writes is in [`../schema.md`](../schema.md). How to test it is in [`testing.md`](testing.md).
 
-There are two web pages in the repository, and both start with `docker compose up`:
+Oversight is the application. The React page in `frontend/` is the old Milestone 2 rule page. Compose still starts it, and CI checks port 3000, because that is how nginx's proxy to `api-service` is tested. Both start with `docker compose up`:
 
 | Page | Address | What it is |
 |---|---|---|
-| **Oversight** (`outcome-graph/`) | `http://localhost:8080` | The application. Search rules, read a rule's record, ask Iris, request a rule, work as a team |
-| **Rule page** (`frontend/` + `api-service/`) | `http://localhost:3000`, API on `http://localhost:8000` | The MS2 and MS3 page over the retrieval and linker API. It shows one docket's sections and the passages that cite them |
+| **Oversight** (`outcome-graph/`) | `http://localhost:8080` | The application, and the rule page. Search rules, read a rule's record, ask Iris, request a rule, work as a team |
+| **Old rule page** (`frontend/` + `api-service/`) | `http://localhost:3000`, API on `http://localhost:8000` | The MS2 and MS3 page over the retrieval and linker API. It shows one docket's sections and the passages that cite them |
 
 Oversight reads the pipeline's output files, including the section linker's results. It does not call `api-service`.
 
@@ -19,7 +19,7 @@ Oversight reads the pipeline's output files, including the section linker's resu
 
 ![MS2 wireframe: pick a section, see who cites it, read the letter on regulations.gov](wireframe.png)
 
-*The MS2 wireframe: one rule, its sections, and the comments that cite each one. The rule page at `localhost:3000` follows it, and it became the Sections tab in Oversight.*
+*The MS2 wireframe: one rule, its sections, and the comments that cite each one. The old rule page at `localhost:3000` follows it, and it became the Sections tab in Oversight.*
 
 ![MS4 storefront wireframe: twelve screens from home to team](wireframes/png/flow-storefront.png)
 

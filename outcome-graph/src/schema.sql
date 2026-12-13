@@ -24,6 +24,7 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS profile jsonb NOT NULL DEFAULT '{}'::
 --   ready             bundle built and served
 --   awaiting_rtc      final rule published; the agency's response-to-comments document is not in yet
 --   processing        pipeline running
+--   built             bundle built by the job, not served by the site yet (see publish.py)
 --   open_for_comment  proposed rule with an open comment period
 --   proposed          proposed rule, comment period closed, no final rule yet
 --   failed            pipeline error, see error

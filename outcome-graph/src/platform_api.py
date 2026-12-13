@@ -37,6 +37,7 @@ import config
 import db
 import federal_register
 import hub
+import request_queue
 import teams
 from store import ROOT, available
 
@@ -48,6 +49,12 @@ PIPELINE = ["waiting", "collect", "split", "link", "ready"]  # a request's state
 PIPE_LABEL = {"waiting": "Waiting for approval", "collect": "Collecting comments", "split": "Splitting into passages",
               "link": "Linking passages to sections", "ready": "Ready", "rejected": "Rejected",
               "failed": "Couldn't build"}  # fmt: skip
+
+
+def _pipe_label(q: dict) -> str:
+    """The state in words. A built map waits in "link" until the site serves it (publish.py)."""
+    return request_queue.BUILT_LABEL if request_queue.is_built(q) else PIPE_LABEL[q["state"]]
+
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS platform_items (
@@ -238,7 +245,7 @@ def catalog(u: dict | None = None) -> list[dict]:
                      "proposed_on": d["proposed_on"], "final_on": d["final_on"], "comments_close": d["comments_close"],
                      "fr_url": d["fr_url"], "fr_cite": d["fr_cite"], "abstract": d["abstract"], "asks": m.get("asks"),
                      "changed": _changed(docket), "comments": m.get("comments"), "verdicts": m.get("verdicts"),
-                     "has": {"outcomes": True, "changes": m.get("short") in changes,
+                     "has": {"raised": _has(docket, "analysis", "manifest.json"), "outcomes": True, "changes": m.get("short") in changes,
                              "sections": _has(docket, "passages", "links.parquet"),
                              "campaigns": _has(docket, "campaigns", "campaigns.parquet")}})  # fmt: skip
     if db.enabled():
@@ -289,7 +296,7 @@ def _d(iso: str | None) -> str:
 
 def _request_public(q: dict, u: dict | None) -> dict:
     who = q.get("requesters") or []
-    return {"state": q["state"], "label": PIPE_LABEL[q["state"]], "n": len(who), "demo": bool(q.get("demo")),
+    return {"state": q["state"], "label": _pipe_label(q), "n": len(who), "demo": bool(q.get("demo")),
             "mine": bool(u) and any(w["id"] == u["id"] for w in who)}  # fmt: skip
 
 
@@ -941,14 +948,16 @@ class RequestIn(BaseModel):
 
 
 class Advance(BaseModel):
-    action: str  # approve | reject | advance | reopen
+    action: str  # approve | build | reject | advance | reopen
 
 
 def _request_admin(q: dict, rows: dict[str, dict]) -> dict:
     r = rows.get(q["id"]) or {}
     return {"docket": q["id"], "title": r.get("title") or q.get("title") or q["id"], "href": r.get("href"), "stage": r.get("stage"),
-            "state": q["state"], "label": PIPE_LABEL[q["state"]], "requesters": q.get("requesters") or [], "history": q.get("history") or [],
-            "demo": bool(q.get("demo")), "created_at": q.get("created_at"), "updated_at": q.get("updated_at")}  # fmt: skip
+            "state": q["state"], "label": _pipe_label(q), "requesters": q.get("requesters") or [], "history": q.get("history") or [],
+            "demo": bool(q.get("demo")), "created_at": q.get("created_at"), "updated_at": q.get("updated_at"),
+            "built": request_queue.is_built(q), "can_build": request_queue.can_approve_build(q),
+            "build_approved": request_queue.build_approved(q)}  # fmt: skip
 
 
 MAX_OPEN_REQUESTS = 3  # per account: requests still waiting or running
@@ -980,14 +989,14 @@ def _follow(u: dict, docket: str) -> None:
         db.follow(u["id"], docket, True)
 
 
-def record_pipeline(docket: str, note: str, state: str | None = None) -> dict | None:
+def record_pipeline(docket: str, note: str, state: str | None = None, **marks: bool) -> dict | None:
     """Add a pipeline note to a request's history, and move it to `state` if given. None when there is
-    no request for the docket."""
+    no request for the docket. marks (building, built) are kept on the entry for request_queue.py."""
     q = _get("request", docket)
     if not q:
         return None
     s = state or q["state"]
-    hist = (q.get("history") or []) + [{"state": s, "at": _now(), "by": "pipeline", "note": note}]
+    hist = (q.get("history") or []) + [{"state": s, "at": _now(), "by": "pipeline", "note": note, **marks}]
     return _put("request", docket, {"title": q.get("title"), "state": s, "requesters": q.get("requesters") or [],
                                     "history": hist, "demo": q.get("demo")})  # fmt: skip
 
@@ -1062,22 +1071,25 @@ def admin_requests(request: Request) -> dict:
     return {"requests": items, "pipeline": PIPELINE, "labels": PIPE_LABEL,
             "counts": {"waiting": count("waiting"), "running": count("collect", "split", "link"), "ready": count("ready"), "rejected": count("rejected"),
                        "failed": count("failed")},
-            "manual": SEEDED or not db.enabled()}  # fmt: skip
+            "manual": SEEDED or not db.enabled(), "schedule": request_queue.schedule()}  # fmt: skip
 
 
 @router.post("/api/admin/requests/{docket}")
 def admin_advance(docket: str, body: Advance, request: Request) -> dict:
-    """Approve, reject, or move a request one stage along. In this prototype nothing runs behind
-    the states: an admin advances them by hand to show the flow."""
+    """Approve or reject a request, approve its build (model calls, so it is a separate yes), or reopen
+    it. The hourly job (jobs/process_request.py) does the rest. "advance" moves a request along by hand,
+    which only the prototype without a database needs."""
     u = _need(request)
     if not _is_admin(u):
         raise HTTPException(403, "This page is for admins.")
     q = _get("request", docket)
     if not q:
         raise HTTPException(404, "No such request")
-    s = q["state"]
+    s, extra = q["state"], {}
     if body.action == "approve" and s == "waiting":
         s = "collect"
+    elif body.action == "build" and request_queue.can_approve_build(q):
+        extra = {"build": True, "note": "Build approved. It starts at the next hourly run."}
     elif body.action == "reject" and s != "ready":
         s = "rejected"
     elif body.action == "advance" and s in PIPELINE[1:-1]:
@@ -1086,7 +1098,7 @@ def admin_advance(docket: str, body: Advance, request: Request) -> dict:
         s = "waiting"
     else:
         raise HTTPException(400, f"Can't {body.action} a request that is {PIPE_LABEL[q['state']].lower()}.")
-    hist = (q.get("history") or []) + [{"state": s, "at": _now(), "by": u["name"]}]
+    hist = (q.get("history") or []) + [{"state": s, "at": _now(), "by": u["name"], **extra}]
     _put("request", docket, {"title": q.get("title"), "state": s, "requesters": q.get("requesters") or [], "history": hist, "demo": q.get("demo")})
     return admin_requests(request)
 
@@ -1141,7 +1153,7 @@ def home(request: Request) -> dict:
     # 4. requests I made
     for q in _all("request"):
         if any(x["id"] == u["id"] for x in q.get("requesters") or []):
-            feed.append({"kind": "request", "title": f"Your rule request: {q.get('title') or q['id']}", "body": PIPE_LABEL[q["state"]] + ".",
+            feed.append({"kind": "request", "title": f"Your rule request: {q.get('title') or q['id']}", "body": _pipe_label(q) + ".",
                          "href": f"/rule/{q['id']}/overview", "when": (q.get("updated_at") or "")[:10], "demo": bool(q.get("demo")), "rank": 5})  # fmt: skip
     # 5. assignments that are mine
     assigns = []

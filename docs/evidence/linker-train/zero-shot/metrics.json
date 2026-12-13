@@ -1,0 +1,251 @@
+{
+ "n": 490,
+ "distinct_passages": 489,
+ "comments": 145,
+ "model": "opus",
+ "batch": 10,
+ "seed": 0,
+ "methods": {
+  "linker": {
+   "n": 490,
+   "comments": 145,
+   "acc@1": [
+    0.6551,
+    0.6075,
+    0.7022
+   ],
+   "acc@3": [
+    0.8347,
+    0.7988,
+    0.8697
+   ],
+   "acc@5": [
+    0.902,
+    0.872,
+    0.9319
+   ],
+   "mrr": 0.76,
+   "mrr@5": 0.7496,
+   "by_docket": {
+    "ED-2021-OCR-0166": [
+     0.73,
+     0.6391,
+     0.8171
+    ],
+    "EPA-HQ-OAR-2017-0355": [
+     0.4667,
+     0.3273,
+     0.6028
+    ],
+    "EPA-HQ-OW-2022-0801": [
+     0.525,
+     0.3978,
+     0.6579
+    ],
+    "HHS-OS-2022-0012": [
+     0.72,
+     0.6226,
+     0.82
+    ],
+    "MSHA-2023-0001": [
+     0.6,
+     0.451,
+     0.7593
+    ],
+    "PHMSA-2021-0039": [
+     0.76,
+     0.6696,
+     0.8442
+    ]
+   }
+  },
+  "zero_shot": {
+   "n": 490,
+   "comments": 145,
+   "acc@1": [
+    0.7592,
+    0.714,
+    0.7995
+   ],
+   "acc@3": [
+    0.9245,
+    0.9,
+    0.9479
+   ],
+   "acc@5": [
+    0.9592,
+    0.9413,
+    0.9762
+   ],
+   "mrr": 0.8433,
+   "mrr@5": 0.8429,
+   "by_docket": {
+    "ED-2021-OCR-0166": [
+     0.84,
+     0.7619,
+     0.9035
+    ],
+    "EPA-HQ-OAR-2017-0355": [
+     0.7167,
+     0.5909,
+     0.8382
+    ],
+    "EPA-HQ-OW-2022-0801": [
+     0.6875,
+     0.5714,
+     0.8001
+    ],
+    "HHS-OS-2022-0012": [
+     0.67,
+     0.5634,
+     0.7753
+    ],
+    "MSHA-2023-0001": [
+     0.84,
+     0.717,
+     0.9535
+    ],
+    "PHMSA-2021-0039": [
+     0.81,
+     0.7049,
+     0.901
+    ]
+   },
+   "minus_linker_points": {
+    "acc@1": [
+     10.4,
+     6.1,
+     14.8
+    ],
+    "acc@3": [
+     9.0,
+     6.1,
+     12.0
+    ],
+    "acc@5": [
+     5.7,
+     3.4,
+     8.1
+    ]
+   }
+  },
+  "rerank_linker_top10": {
+   "n": 490,
+   "comments": 145,
+   "acc@1": [
+    0.7612,
+    0.7176,
+    0.8004
+   ],
+   "acc@3": [
+    0.9122,
+    0.8874,
+    0.9366
+   ],
+   "acc@5": [
+    0.9429,
+    0.9219,
+    0.9614
+   ],
+   "mrr": 0.8398,
+   "mrr@5": 0.8374,
+   "by_docket": {
+    "ED-2021-OCR-0166": [
+     0.85,
+     0.7549,
+     0.9205
+    ],
+    "EPA-HQ-OAR-2017-0355": [
+     0.7167,
+     0.6176,
+     0.8077
+    ],
+    "EPA-HQ-OW-2022-0801": [
+     0.7,
+     0.5889,
+     0.8148
+    ],
+    "HHS-OS-2022-0012": [
+     0.66,
+     0.56,
+     0.7563
+    ],
+    "MSHA-2023-0001": [
+     0.8,
+     0.6665,
+     0.925
+    ],
+    "PHMSA-2021-0039": [
+     0.83,
+     0.7273,
+     0.9159
+    ]
+   },
+   "minus_linker_points": {
+    "acc@1": [
+     10.6,
+     6.6,
+     15.0
+    ],
+    "acc@3": [
+     7.8,
+     5.2,
+     10.3
+    ],
+    "acc@5": [
+     4.1,
+     1.8,
+     6.4
+    ]
+   }
+  }
+ },
+ "cost": {
+  "zero_shot": {
+   "calls": 49,
+   "reasked_calls": 0,
+   "usd": 2.6212,
+   "usd_per_1000_passages": 5.36,
+   "model_seconds_per_passage": 0.36,
+   "median_seconds_per_call": 3.49,
+   "tokens": {
+    "input_tokens": 98,
+    "cache_creation_input_tokens": 277987,
+    "cache_read_input_tokens": 338254,
+    "output_tokens": 16462
+   },
+   "models": [
+    "claude-opus-5-5"
+   ]
+  },
+  "rerank_linker_top10": {
+   "calls": 49,
+   "reasked_calls": 0,
+   "usd": 2.7452,
+   "usd_per_1000_passages": 5.61,
+   "model_seconds_per_passage": 0.35,
+   "median_seconds_per_call": 3.41,
+   "tokens": {
+    "input_tokens": 98,
+    "cache_creation_input_tokens": 293331,
+    "cache_read_input_tokens": 356358,
+    "output_tokens": 16346
+   },
+   "models": [
+    "claude-opus-5-5"
+   ]
+  }
+ },
+ "parallel_calls": 6,
+ "problems_after_reask": {
+  "zero_shot": {},
+  "rerank_linker_top10": {}
+ },
+ "total_usd_this_run": 0.0,
+ "total_usd_all_calls": 5.3664,
+ "linker_latency": {
+  "seconds_per_passage": 0.0486,
+  "passages": 490,
+  "device": "CPU, one passage at a time"
+ }
+}

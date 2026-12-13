@@ -27,14 +27,19 @@ import datetime as dt
 import os
 import sys
 import time
+from collections import Counter
+from html import escape
 from pathlib import Path
 
 import httpx
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [str(Path(__file__).resolve().parents[1]), str(Path(__file__).resolve().parent)]
+import pipeline
+
 import config
 import db
 import federal_register as fr
+import publish
 from store import available
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -79,17 +84,20 @@ def once(build: bool = False) -> dict:
     log = []
     built = available(config.DATA_ROOT)
     prev = {r["docket"]: r["status"] for r in db.rules()}
+    if live := publish.publish_built():
+        log.append(f"now live: {', '.join(live)}")
     for r in ready_rows(built):
         db.upsert_rule(r)
     before = set(prev)
-    known = [d for d, status in prev.items() if status not in ("ready", "processing")]
+    known = [d for d, status in prev.items() if status not in ("ready", "processing", "built")]
     seen, rows = watched(dt.date.today(), built, known, log)
     for r in rows:
         db.upsert_rule(r)
         if r["status"] == "awaiting_rtc" and (ROOT / f"data/raw/{r['docket']}/rtc/rtc.pdf").exists():
             log.append(f"{r['docket']}: response document on disk, ready to build")
             if build:
-                log.append(_build(r["docket"]))
+                built, say = _build(r["docket"])
+                log.append(f"{r['docket']}: {'built' if built else 'build failed'}, {say}")
     new = [r["docket"] for r in rows if r["docket"] not in before]
     try:
         log.append(notify(prev, rows + ready_rows(built), dt.date.today()))
@@ -103,7 +111,7 @@ def once(build: bool = False) -> dict:
 
 
 LABEL = {"open_for_comment": "Open for comment", "proposed": "Comment period closed", "awaiting_rtc": "Final rule published",
-         "ready": "Mapped: see what the agency did with every comment", "processing": "Being mapped",
+         "ready": "Mapped: see what the agency did with every comment", "processing": "Being mapped", "built": "Mapped, going live soon",
          "failed": "Couldn't be mapped yet"}  # fmt: skip
 
 
@@ -137,7 +145,8 @@ def notify(prev: dict[str, str], rows: list[dict], today: dt.date) -> str:
     if newly_ready:  # tell people following an organization that its record on the new rule is in
         import hub
         from store import Store
-        hub.setup(lambda dk: Store(dk, data_root=config.DATA_ROOT), None)
+        if not getattr(hub, "_S", None):  # the site has set it up already, with its own stores and coach
+            hub.setup(lambda dk: Store(dk, data_root=config.DATA_ROOT), None)
         ix = hub.org_index()["orgs"]
         for f in db.q("SELECT user_id, org_key FROM org_follows"):
             o = ix.get(f["org_key"])
@@ -151,49 +160,50 @@ def notify(prev: dict[str, str], rows: list[dict], today: dt.date) -> str:
     return f"notifications: {sent} new"
 
 
+EMAIL_DAYS = 7  # turning email on must not send everyone their whole inbox
+
+
 def email_digest() -> str:
     """Email unread, unsent inbox items, if an email provider is configured (RESEND_API_KEY, EMAIL_FROM).
-    Without one the inbox in the app is the only channel."""
+    Without one the inbox in the app is the only channel. EMAIL_FROM has to be at a domain verified in
+    Resend: from resend.dev it answers 403 for every address but the account owner's."""
     key, sender, base = os.environ.get("RESEND_API_KEY"), os.environ.get("EMAIL_FROM"), os.environ.get("PUBLIC_URL", "")
     if not (key and sender):
         return "email: not configured"
     rows = db.q("""SELECT n.id, n.title, n.body, n.url, u.email FROM notifications n JOIN users u ON u.id = n.user_id
                    WHERE n.emailed_at IS NULL AND n.read_at IS NULL AND n.kind <> 'welcome' AND u.email IS NOT NULL
-                   ORDER BY u.email, n.created_at""")  # fmt: skip
+                     AND n.created_at > now() - make_interval(days => %s)
+                   ORDER BY u.email, n.created_at""", EMAIL_DAYS)  # fmt: skip
     by: dict[str, list[dict]] = {}
     for r in rows:
         by.setdefault(r["email"], []).append(r)
-    sent = 0
+    sent, refused = 0, Counter()
     for to, items in by.items():
-        html = "".join(f'<p><a href="{base}{i["url"]}"><b>{i["title"]}</b></a><br>{i["body"] or ""}</p>' for i in items)
-        r = httpx.post("https://api.resend.com/emails", timeout=20, headers={"Authorization": f"Bearer {key}"},
-                       json={"from": sender, "to": [to], "subject": items[0]["title"] if len(items) == 1 else f"{len(items)} updates from Oversight",
-                             "html": html + f'<p style="color:#888">From Oversight. <a href="{base}/#yours">Manage what you follow</a>.</p>'})  # fmt: skip
+        html = "".join(f'<p><a href="{base}{escape(i["url"] or "")}"><b>{escape(i["title"])}</b></a><br>{escape(i["body"] or "")}</p>' for i in items)
+        try:
+            r = httpx.post("https://api.resend.com/emails", timeout=20, headers={"Authorization": f"Bearer {key}"},
+                           json={"from": sender, "to": [to], "subject": items[0]["title"] if len(items) == 1 else f"{len(items)} updates from Oversight",
+                                 "html": html + f'<p style="color:#888">From Oversight. <a href="{base}/#yours">Manage what you follow</a>.</p>'})  # fmt: skip
+        except httpx.HTTPError as e:
+            refused[type(e).__name__] += 1
+            continue
         if r.status_code < 300:
             db.q("UPDATE notifications SET emailed_at = now() WHERE id = ANY(%s)", [i["id"] for i in items])
             sent += 1
-    return f"email: {sent} sent"
+        else:  # left unsent, so the next run tries again
+            refused[r.status_code] += 1
+    return f"email: {sent} sent" + "".join(f", {n} refused ({why})" for why, n in refused.items())
 
 
-def _build(docket: str) -> str:
-    """Run the pipeline for one rule. Each step caches its model calls and has a spend cap."""
-    import subprocess
-    steps = [
-        ["uv", "run", "--project", "response-index", "python", "response-index/src/main.py"],
-        ["uv", "run", "--project", "outcome-graph", "python", "outcome-graph/src/extract.py", "--docket", docket, "--budget", "25"],
-        ["uv", "run", "--project", "outcome-graph", "python", "outcome-graph/src/assign.py", "--docket", docket, "--budget", "22"],
-        ["uv", "run", "--project", "outcome-graph", "python", "outcome-graph/src/build.py", "--docket", docket],
-    ]  # fmt: skip
-    if db.enabled():  # a run on a laptop without the database just builds
+def _build(docket: str, save=lambda: None) -> tuple[bool, str]:
+    """Run the pipeline for one rule (jobs/pipeline.py). Works without a database: a laptop run, or the
+    job on a docket nobody requested, just builds."""
+    if db.enabled():
         db.q("UPDATE rules SET status = 'processing', updated_at = now() WHERE docket = %s", docket)
-    for cmd in steps:
-        env = {"DOCKET_IDS": docket, "DATA_DIR": str(ROOT / "data")}
-        r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, env={**os.environ, **env}, check=False)
-        if r.returncode:
-            if db.enabled():
-                db.q("UPDATE rules SET status = 'failed', error = %s WHERE docket = %s", r.stderr[-1500:], docket)
-            return f"{docket}: failed at {cmd[-3] if len(cmd) > 3 else cmd}"
-    return f"{docket}: built"
+    built, say = pipeline.build(docket, save)
+    if not built and db.enabled():
+        db.q("UPDATE rules SET status = 'failed', error = %s WHERE docket = %s", say, docket)
+    return built, say
 
 
 def main() -> int:

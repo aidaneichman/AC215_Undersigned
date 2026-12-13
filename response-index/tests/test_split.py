@@ -2,7 +2,7 @@
 Plan, copper smelting), waste (hazardous substance response plans), chemicals (carbon tetrachloride)
 and water (meat and poultry)."""
 
-from split import heading, record_ids, split
+from split import heading, record_ids, said_by, split
 
 AIR = """\
 Response to Comments on the Good Neighbor Plan
@@ -142,3 +142,21 @@ def test_headings():
     assert heading("45 See 33 U.S.C. § 1311(d).") is None  # a footnote
     assert heading("2.0 mg/l is the limit") is None
     assert heading("1.1 General Comments ........................ 1-1") is None  # contents
+
+
+def test_a_wrapped_citation_is_not_a_heading():
+    assert heading("85 Fed. Reg. 42074") is None
+    assert heading("42 U.S.C. 7412") is None
+    assert heading("4.1 Flaring Emissions") == ("4.1", "Flaring Emissions")
+
+
+def test_sentences_go_to_the_commenter_they_are_about():
+    text = ("Commenter -0134 asked for time. The commenter added costs. Commenter -0105 agreed. "
+            "Several commenters objected.")  # fmt: skip
+    about = said_by(text, "D-OAR-2020-0430")
+    assert about["D-OAR-2020-0430-0134"] == (
+        "Commenter -0134 asked for time. The commenter added costs. Several commenters objected."
+    )
+    assert about["D-OAR-2020-0430-0105"] == (
+        "Commenter -0105 agreed. Several commenters objected."
+    )

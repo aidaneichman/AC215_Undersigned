@@ -10,6 +10,10 @@ and writes to `data/derived/responses/<docket>/`:
   unchanged, modified, added or removed, with a word diff for modified ones
 - summary.json: counts, coverage and the sha256 of the inputs
 
+When the cited comments have been collected, commenters.parquet (data-processor) says which
+organization sent each one. An entry the document leaves unnamed takes its name from there, and one that
+answers several organizations becomes one entry each. A person is "Individual commenter", never named.
+
 The span lets every link from a comment to a response be checked against the letter itself, and the
 entries are the labels the comment-to-response matcher is scored on.
 
@@ -37,7 +41,7 @@ import pandas as pd
 from locate import locate, normalize
 from parse import clean, parse, references
 from rule_diff import diff, sections
-from split import split
+from split import Item, said_by, split
 
 VERBATIM = 0.5  # share of 8-word chunks found for an excerpt to count as located
 CODE_COLUMNS = ["docket_id", "code", "title", "page", "summary_response"]
@@ -86,11 +90,30 @@ def best_span(
     return best, best_lid
 
 
-def build(docket: str, text: str, letters: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, str]:
+SENDER = {"individual": "Individual commenter", "anonymous": "Anonymous public comment"}
+
+
+def commenter_names(path: Path) -> dict[str, str]:
+    """record_id -> the organization that sent it, or what kind of person did. Empty when the cited
+    comments have not been collected."""
+    if not path.exists():
+        return {}
+    rows = pd.read_parquet(path)
+    names = {
+        r.record_id: SENDER.get(r.kind) if pd.isna(r.organization) else r.organization
+        for r in rows.itertuples()
+    }
+    return {rid: name for rid, name in names.items() if name}
+
+
+def build(
+    docket: str, text: str, letters: pd.DataFrame, names: dict[str, str] | None = None
+) -> tuple[pd.DataFrame, pd.DataFrame, str]:
     """Codes and entries, and which layout was read: "lcri" (parse.py) or "general" (split.py)."""
+    names = names or {}
     codes, entries = parse(text)
     if not codes:
-        return (*build_general(docket, text, letters), "general")
+        return (*build_general(docket, text, letters, names), "general")
     code_rows = [
         {
             "docket_id": docket,
@@ -116,7 +139,7 @@ def build(docket: str, text: str, letters: pd.DataFrame) -> tuple[pd.DataFrame, 
                 "entry_id": f"{docket}:rtc:{k:05d}",
                 "docket_id": docket,
                 "code": e.code,
-                "organization": e.organization,
+                "organization": e.organization or names.get(rid),
                 "doc_number": e.doc_number,
                 "record_id": rid,
                 "doc_part": e.part,
@@ -135,11 +158,32 @@ def build(docket: str, text: str, letters: pd.DataFrame) -> tuple[pd.DataFrame, 
     return pd.DataFrame(code_rows), pd.DataFrame(rows), "lcri"
 
 
+def senders(
+    item: Item, record_ids: list[str], names: dict[str, str], docket: str
+) -> list[tuple[str | None, list[str], str]]:
+    """(organization, its records, what the agency says it said), one per sender of this comment.
+    Just one, as the document has it, when the document names the sender or the records are unknown."""
+    printed = item.organization()
+    if printed or not any(r in names for r in record_ids):
+        return [(printed, record_ids, item.comment)]
+    about = said_by(item.comment, docket)
+    by: dict[str | None, list[str]] = {}
+    for r in record_ids:
+        by.setdefault(names.get(r), []).append(r)
+    return [
+        (org, rids, " ".join(dict.fromkeys(about.get(r, item.comment) for r in rids)))
+        for org, rids in by.items()
+    ]
+
+
 def build_general(
-    docket: str, text: str, letters: pd.DataFrame
+    docket: str, text: str, letters: pd.DataFrame, names: dict[str, str] | None = None
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """A layout parse.py does not know: one code per section (summary left empty), one entry per
-    response, with every commenter it cites in record_ids and the first in record_id."""
+    response, with every commenter it cites in record_ids and the first in record_id. With names
+    (record_id -> sender), an unnamed response becomes one entry per sender, each with the sentences
+    about them."""
+    names = names or {}
     by_record = index_letters(letters)
     code_rows: list[dict] = []
     rows: list[dict] = []
@@ -149,32 +193,33 @@ def build_general(
             code_rows.append({"docket_id": docket, "code": code, "title": item.title,
                               "page": str(item.page), "summary_response": ""})  # fmt: skip
         record_ids = item.record_ids(docket)
-        first = record_ids[0] if record_ids else None
-        best, best_lid = best_span(item.comment, record_ids, by_record)
-        located = best is not None and best["share"] >= VERBATIM
-        rows.append(
-            {
-                "entry_id": f"{docket}:rtc:{k:05d}",
-                "docket_id": docket,
-                "code": code,
-                "organization": item.organization(),
-                "doc_number": int(first.rsplit("-", 1)[1]) if first else None,
-                "record_id": first,
-                "doc_part": None,
-                "sbc": None,
-                "page": str(item.page),
-                "excerpt": item.comment,
-                "response": item.response or None,
-                "response_refs": references(item.response),
-                "letter_id": best_lid if located else None,
-                "has_letter": any(r in by_record for r in record_ids),
-                "verbatim_share": best["share"] if best else None,
-                "span_start": best["start"] if located else None,
-                "span_end": best["end"] if located else None,
-                "record_ids": record_ids,
-                "comment_start": item.comment_start,
-            }
-        )
+        for n, (organization, rids, excerpt) in enumerate(senders(item, record_ids, names, docket)):
+            first = rids[0] if rids else None
+            best, best_lid = best_span(excerpt, rids, by_record)
+            located = best is not None and best["share"] >= VERBATIM
+            rows.append(
+                {
+                    "entry_id": f"{docket}:rtc:{k:05d}" + (f"-{n}" if n else ""),
+                    "docket_id": docket,
+                    "code": code,
+                    "organization": organization,
+                    "doc_number": int(first.rsplit("-", 1)[1]) if first else None,
+                    "record_id": first,
+                    "doc_part": None,
+                    "sbc": None,
+                    "page": str(item.page),
+                    "excerpt": excerpt,
+                    "response": item.response or None,
+                    "response_refs": references(item.response),
+                    "letter_id": best_lid if located else None,
+                    "has_letter": any(r in by_record for r in rids),
+                    "verbatim_share": best["share"] if best else None,
+                    "span_start": best["start"] if located else None,
+                    "span_end": best["end"] if located else None,
+                    "record_ids": rids,
+                    "comment_start": item.comment_start,
+                }
+            )
     columns = ENTRY_COLUMNS + ["record_ids", "comment_start"]
     return pd.DataFrame(code_rows, columns=CODE_COLUMNS), pd.DataFrame(rows, columns=columns)
 
@@ -257,13 +302,19 @@ def run(docket: str, data_dir: Path) -> dict | None:
     else:  # comments not collected for this rule yet: the entries are kept, just not located
         print(f"[{docket}] no letters at {letters_path}; entries will not be located in letters")
         letters = pd.DataFrame({"letter_id": [], "record_id": [], "text": []})
-    codes, entries, layout = build(docket, pdf_text(pdf), letters)
+    names = commenter_names(letters_path.with_name("commenters.parquet"))
+    codes, entries, layout = build(docket, pdf_text(pdf), letters, names)
     out = data_dir / "derived" / "responses" / docket
     out.mkdir(parents=True, exist_ok=True)
     codes.to_parquet(out / "codes.parquet", index=False)
     entries.to_parquet(out / "entries.parquet", index=False)
     summary = summarize(docket, pdf, letters_path, data_dir, letters, codes, entries)
     summary["layout"] = layout
+    named = entries["organization"].dropna()
+    organizations = named[~named.isin(SENDER.values())]
+    summary["senders_known"] = len(names)
+    summary["entries_without_a_sender"] = len(entries) - len(named)
+    summary["organizations"] = int(organizations.nunique())
     summary["rule_diff"] = write_rule_diff(docket, data_dir, out)
     (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(
