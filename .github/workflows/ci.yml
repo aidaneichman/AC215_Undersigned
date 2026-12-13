@@ -169,9 +169,7 @@ jobs:
         if: always()
         with:
           name: integration
-          path: |
-            api-service/junit-integration.xml
-            outcome-graph/junit-integration.xml
+          path: api-service/junit-integration.xml,outcome-graph/junit-integration.xml
           reporter: java-junit
       - if: always()
         run: docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v
