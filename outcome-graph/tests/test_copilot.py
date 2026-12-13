@@ -78,6 +78,29 @@ def test_every_route_needs_a_signed_in_member_of_a_team(team):
 
 
 # ------------------------------------------------------------------ evidence and checks, no model
+def test_a_claim_with_no_stated_ask_does_not_break_the_panel(team, bundle):
+    import os
+
+    import pandas as pd
+
+    import analysis as A
+
+    f, stamp = A.bundle_dir(D) / "claims.parquet", A.bundle_dir(D) / "manifest.json"
+    before = f.read_bytes()
+    t = pd.read_parquet(f)
+    t["ask"] = t["ask"].astype(object)
+    t.loc[t.index[::2], "ask"] = None
+    try:
+        t.to_parquet(f)
+        A._CACHE.clear()
+        os.utime(stamp)
+        assert A.built(D).claims["ask"].map(lambda v: v is None or isinstance(v, str)).all()
+        assert get(team, f"/issue/{YEARS}/copilot")["comments"]
+    finally:
+        f.write_bytes(before)
+        A._CACHE.clear()
+
+
 def test_the_panel_shows_evidence_with_the_model_off(team):
     d = get(team, f"/issue/{YEARS}/copilot")
     assert d["model"]["on"] is False and d["model"]["message"] == C.OFF
