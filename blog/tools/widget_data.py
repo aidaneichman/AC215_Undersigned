@@ -1,4 +1,4 @@
-"""Build the data for the blog's two widgets and write the finished widget pages.
+"""Build the data for the blog's widgets and write the finished widget pages.
 
 Reads the lead and copper (LCRI) bundles that Oversight ships on the showcase-calm branch:
 - the analysis bundle (outcome-graph/demo/analysis.tgz), for issues and their backers;
@@ -43,7 +43,49 @@ def without_signature(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+def map_asks() -> dict:
+    """The requests on the post's own copy of the outcome map, by id."""
+    return {a["id"]: a for a in json.loads((BLOG / "undersigned/map/data/asks.json").read_text())}
+
+
+def backers(ask: dict) -> int:
+    """How many different commenters EPA cited in support of a request."""
+    return len({name for name, _, stance, _ in ask["orgs"] if stance == "supports"})
+
+
+# The requests in "Did EPA say yes?", in order, chosen to show the range. Every quote and page was
+# checked against EPA's response document. (id, question, short name, what happened in plain words)
+GUESS = [
+    ("ask:9.6:0", "Make water systems pay to replace the whole lead pipe, so homeowners don't have to.",
+     "Water systems pay for the whole pipe", None),
+    ("ask:11.5:0", "Give water systems more than three calendar days to send people their lead test results.",
+     "More time to send test results", "Three calendar days became three business days, so weekends no longer count."),
+    ("ask:9.1:3", "Require copper, not plastic, for the pipes that replace lead.", "Copper, not plastic", None),
+    ("ask:7.6:1", "Allow GPS coordinates on the pipe inventory where a property has no street address.",
+     "GPS where there is no address", "The rule's text now gives GPS coordinates as an example."),
+    ("ask:5.9:2", "Keep the proposed lower limit for action on lead: 10 parts per billion, down from 15.",
+     "Act at 10 parts per billion", None),
+]
+
+
+def guess() -> dict:
+    asks = map_asks()
+    rows = []
+    for ask_id, question, short, result in GUESS:
+        a = asks[ask_id]
+        row = {"ask": question, "short": short, "result": result, "verdict": a["verdict"], "quote": a["quote"],
+               "page": a["page"], "backers": backers(a)}
+        if row["backers"] == 1:
+            name = next(n for n, _, stance, _ in a["orgs"] if stance == "supports")
+            row["who"] = f"EPA cited one commenter asking for this: {name}"
+        rows.append(row)
+    big = [a for a in asks.values() if backers(a) >= 20]
+    return {"asks": rows, "totals": {"asks": len(asks), "changed": sum(bool(a["changed"]) for a in asks.values()),
+                                     "big": len(big), "big_declined": sum(a["verdict"] == "declined" for a in big)}}
+
+
 def loudest(analysis: Path) -> dict:
+    asks = map_asks()
     issues = pd.read_parquet(analysis / DOCKET / "issues.parquet")
     sections = pd.read_parquet(analysis / DOCKET / "sections.parquet").set_index("section_ref")
     by_copies = issues.sort_values("n_letters_incl_copies", ascending=False).head(TOP)
@@ -59,6 +101,8 @@ def loudest(analysis: Path) -> dict:
             "copies": int(r.n_letters_incl_copies),
             "independent": int(r.independent),
             "campaigns": int(r.n_campaigns),
+            # only where the point and EPA's request say the same thing, not the opposite
+            "epa": {k: asks[r.ask_id][k] for k in ("label", "verdict", "page")} if r.ask_match == "same" else None,
         })
     return {"rows": rows, "letters": int(pd.read_parquet(analysis / DOCKET / "letters.parquet").shape[0])}
 
@@ -93,10 +137,14 @@ FOLLOW = "EPA-HQ-OW-2022-0801-0816"
 FOLLOW_SKIP = {0}  # passage 0 is the letterhead, which lists officers by name
 
 
+def without_contact(text: str) -> str:
+    """The passage without the closing line that gives a person's name, phone number and email."""
+    return re.split(r"\s*Should you have any (?:inquiries|questions)", text)[0]
+
+
 def follow_letter(analysis: Path, extras: Path, outcomes: Path) -> dict:
     """One organization's letter: its passages, the rule sections each is linked to, and the
     requests EPA quoted from each passage with EPA's verdict and sentence."""
-    import re
     norm = lambda s: re.sub(r"\W+", " ", (s or "").lower()).strip()  # noqa: E731
     passages = pd.read_parquet(extras / "data/passages" / DOCKET / "passages.parquet")
     claims = pd.read_parquet(analysis / DOCKET / "claims.parquet")
@@ -120,7 +168,7 @@ def follow_letter(analysis: Path, extras: Path, outcomes: Path) -> dict:
             n = nodes[e["ask"]]
             asks.append({"label": n["label"], "verdict": n.get("verdict"), "changed": bool(n.get("changed")),
                          "quote": details.get(e["ask"], {}).get("quote")})
-        out.append({"text": p.text, "sections": [{"ref": sections.loc[r, "label"], "title": sections.loc[r, "title"]} for r in refs],
+        out.append({"text": without_contact(p.text), "sections": [{"ref": sections.loc[r, "label"], "title": sections.loc[r, "title"]} for r in refs],
                     "asks": asks})
     return {"organization": letters.loc[FOLLOW, "organization"], "letters": int(letters.shape[0]), "passages": out}
 
@@ -139,6 +187,7 @@ def main() -> None:
     parser.add_argument("--reworded", type=Path, required=True)
     parser.add_argument("--outcomes", type=Path, required=True, help="folder holding <docket>/graph.json")
     args = parser.parse_args()
+    write_widget("guess", guess())
     write_widget("loudest", loudest(args.analysis))
     write_widget("follow-letter", follow_letter(args.analysis, args.extras, args.outcomes))
 

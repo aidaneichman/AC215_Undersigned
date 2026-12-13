@@ -16,7 +16,7 @@
   .card { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 14px; }
   h2 { margin: 0 0 2px; font-size: 17px; color: #0f9e6e; }
   .lede { margin: 0 0 12px; color: var(--ink2); }
-  .switch { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 3px; margin-bottom: 12px; }
+  .switch { display: inline-flex; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 3px; margin-bottom: 12px; }
   .switch button { border: 0; background: transparent; padding: 7px 14px; border-radius: 999px; font: inherit; color: var(--ink2); cursor: pointer; }
   .switch button[aria-pressed="true"] { background: var(--ink); color: #fff; }
   .switch button:focus-visible { outline: 2px solid var(--em); outline-offset: 2px; }
@@ -33,32 +33,46 @@
   .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
   .row.new .label { color: var(--em); }
   .row.new .rank::before { content: "▲ "; color: var(--em); font-size: 10px; }
+  .epa { display: none; margin-top: 2px; font-size: 13px; color: var(--ink3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .epa b { font-weight: 600; }
+  .board.said .epa { display: block; } .board.said .bar { display: none; }
   .foot { margin: 10px 0 0; color: var(--ink3); font-size: 12px; }
   .key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+  @media (max-width: 520px) {
+    :root { --row: 68px; }
+    .label { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
+    .label small { display: none; }
+    .epa { white-space: normal; }
+    .row { grid-template-columns: 30px minmax(0, 1fr) 34px; gap: 8px; }
+    .switch { display: flex; flex-direction: column; } .switch button { text-align: left; min-height: 40px; }
+  }
   @media (prefers-reduced-motion: reduce) { .row, .bar i { transition: none; } }
 </style>
 </head>
 <body>
 <div class="card">
   <h2>Who is loudest?</h2>
-  <p class="lede">The ten points made most often in comments on the lead pipe rule. Switch the count and see which stay on top.</p>
+  <p class="lede">The ten points raised most often in comments on the lead pipe rule. Switch the count and see which stay on top, then see what EPA said.</p>
   <div class="switch" role="group" aria-label="How to count">
     <button type="button" data-mode="copies" aria-pressed="true">Count every letter</button>
     <button type="button" data-mode="independent" aria-pressed="false">Count each campaign once</button>
+    <button type="button" data-mode="epa" aria-pressed="false">What EPA said</button>
   </div>
   <div class="board" id="board" aria-live="polite"></div>
   <p class="foot" id="foot"></p>
 </div>
 <script>
-const DATA = {"rows": [{"id": "I004353", "label": "Have lead pipes removed as soon as safely possible.", "section": "§ 141.84", "section_title": "Service line inventory and replacement requirements", "copies": 442, "independent": 138, "campaigns": 15}, {"id": "I000049", "label": "Remove lead from drinking water to protect human health.", "section": "§ 141.154", "section_title": "Required additional health information", "copies": 384, "independent": 77, "campaigns": 8}, {"id": "I000963", "label": "Adopt a strong lead and copper rule to stop lead contamination of drinking water.", "section": "§ 141.202", "section_title": "Tier 1 Public Notice--Form, manner, and frequency of …", "copies": 384, "independent": 72, "campaigns": 11}, {"id": "I012017", "label": "Thank you for proposing stronger regulations to protect people from lead in drinking water.", "section": "§ 141.85", "section_title": "Public education and supplemental monitoring and …", "copies": 345, "independent": 55, "campaigns": 8}, {"id": "I012015", "label": "Keep lead and other dangerous substances out of drinking water.", "section": "§ 141.85", "section_title": "Public education and supplemental monitoring and …", "copies": 330, "independent": 55, "campaigns": 4}, {"id": "I004223", "label": "In California, we would derive $5,557,500,000 in public health cost savings from full lead service line replacement and $239,400,000 for Hawaii.", "section": "§ 141.84", "section_title": "Service line inventory and replacement requirements", "copies": 317, "independent": 23, "campaigns": 7}, {"id": "I001377", "label": "Lower the lead action level as proposed.", "section": "§ 141.80", "section_title": "General requirements and action level", "copies": 309, "independent": 78, "campaigns": 9}, {"id": "I004197", "label": "Ensure that water utilities complete lead service line removal within ten years.", "section": "§ 141.84", "section_title": "Service line inventory and replacement requirements", "copies": 286, "independent": 115, "campaigns": 18}, {"id": "I004293", "label": "Ensure that lead pipes are not replaced with PVC or chlorinated PVC pipes.", "section": "§ 141.84", "section_title": "Service line inventory and replacement requirements", "copies": 284, "independent": 108, "campaigns": 5}, {"id": "I001025", "label": "Lead is especially dangerous for children. We need safe water.", "section": "§ 141.202", "section_title": "Tier 1 Public Notice--Form, manner, and frequency of …", "copies": 282, "independent": 13, "campaigns": 3}, {"id": "I004189", "label": "Require water utilities to cover the full cost of lead service line replacement.", "section": "§ 141.84", "section_title": "Service line inventory and replacement requirements", "copies": 196, "independent": 88, "campaigns": 13}, {"id": "I001363", "label": "Lower the lead action level to 5 ppb.", "section": "§ 141.80", "section_title": "General requirements and action level", "copies": 250, "independent": 63, "campaigns": 10}, {"id": "I004225", "label": "Mandate the removal of lead service lines.", "section": "§ 141.84", "section_title": "Service line inventory and replacement requirements", "copies": 277, "independent": 62, "campaigns": 8}, {"id": "I004236", "label": "Ensure that individual households do not pay for lead service line replacement.", "section": "§ 141.84", "section_title": "Service line inventory and replacement requirements", "copies": 214, "independent": 61, "campaigns": 9}], "letters": 1553};
+const DATA = {"rows": [{"id": "I004353", "label": "Have lead pipes removed as soon as safely possible.", "section": "§ 141.84", "section_title": "Service line inventory and replacement requirements", "copies": 442, "independent": 138, "campaigns": 15, "epa": null}, {"id": "I000963", "label": "Adopt a strong lead and copper rule to stop lead contamination of drinking water.", "section": "§ 141.202", "section_title": "Tier 1 Public Notice--Form, manner, and frequency of …", "copies": 384, "independent": 72, "campaigns": 11, "epa": null}, {"id": "I000049", "label": "Remove lead from drinking water to protect human health.", "section": "§ 141.154", "section_title": "Required additional health information", "copies": 384, "independent": 77, "campaigns": 8, "epa": null}, {"id": "I012017", "label": "Thank you for proposing stronger regulations to protect people from lead in drinking water.", "section": "§ 141.85", "section_title": "Public education and supplemental monitoring and …", "copies": 345, "independent": 55, "campaigns": 8, "epa": null}, {"id": "I012015", "label": "Keep lead and other dangerous substances out of drinking water.", "section": "§ 141.85", "section_title": "Public education and supplemental monitoring and …", "copies": 330, "independent": 55, "campaigns": 4, "epa": null}, {"id": "I004223", "label": "In California, we would derive $5,557,500,000 in public health cost savings from full lead service line replacement and $239,400,000 for Hawaii.", "section": "§ 141.84", "section_title": "Service line inventory and replacement requirements", "copies": 317, "independent": 23, "campaigns": 7, "epa": null}, {"id": "I001377", "label": "Lower the lead action level as proposed.", "section": "§ 141.80", "section_title": "General requirements and action level", "copies": 309, "independent": 78, "campaigns": 9, "epa": {"label": "Keep the proposed lead action level of 0.010 mg/L.", "verdict": "adopted", "page": 1090}}, {"id": "I004197", "label": "Ensure that water utilities complete lead service line removal within ten years.", "section": "§ 141.84", "section_title": "Service line inventory and replacement requirements", "copies": 286, "independent": 115, "campaigns": 18, "epa": null}, {"id": "I004293", "label": "Ensure that lead pipes are not replaced with PVC or chlorinated PVC pipes.", "section": "§ 141.84", "section_title": "Service line inventory and replacement requirements", "copies": 284, "independent": 108, "campaigns": 5, "epa": {"label": "Require copper piping instead of plastic when replacing lead service lines.", "verdict": "declined", "page": 1439}}, {"id": "I001025", "label": "Lead is especially dangerous for children. We need safe water.", "section": "§ 141.202", "section_title": "Tier 1 Public Notice--Form, manner, and frequency of …", "copies": 282, "independent": 13, "campaigns": 3, "epa": null}, {"id": "I004189", "label": "Require water utilities to cover the full cost of lead service line replacement.", "section": "§ 141.84", "section_title": "Service line inventory and replacement requirements", "copies": 196, "independent": 88, "campaigns": 13, "epa": {"label": "Require water systems to pay for full service line replacement, or prohibit cost sharing with customers", "verdict": "declined", "page": 1786}}, {"id": "I001363", "label": "Lower the lead action level to 5 ppb.", "section": "§ 141.80", "section_title": "General requirements and action level", "copies": 250, "independent": 63, "campaigns": 10, "epa": {"label": "Lower the lead action level to 0.005 mg/L or below.", "verdict": "declined", "page": 1096}}, {"id": "I004225", "label": "Mandate the removal of lead service lines.", "section": "§ 141.84", "section_title": "Service line inventory and replacement requirements", "copies": 277, "independent": 62, "campaigns": 8, "epa": null}, {"id": "I004236", "label": "Ensure that individual households do not pay for lead service line replacement.", "section": "§ 141.84", "section_title": "Service line inventory and replacement requirements", "copies": 214, "independent": 61, "campaigns": 9, "epa": {"label": "Prohibit charging customers for replacing their portion of the lead service line.", "verdict": "declined", "page": 3413}}], "letters": 1553};
 const board = document.getElementById("board");
 const foot = document.getElementById("foot");
-const ROW = 46;
+
+const VERDICT = { adopted: ["EPA adopted it", "#0b7f58"], partly_adopted: ["EPA partly adopted it", "#8a5f00"],
+  already_required: ["Already in the rule", "#6b4fc0"], clarified: ["EPA explained, no change", "#5f6b7e"], declined: ["EPA declined", "#c0343c"] };
 const rows = DATA.rows.map((r) => {
   const el = document.createElement("div");
   el.className = "row";
   el.innerHTML = `<span class="rank"></span>
-    <div class="body"><div class="label" title=""></div><div class="bar"><i></i></div></div>
+    <div class="body"><div class="label" title=""></div><div class="bar"><i></i></div><div class="epa"></div></div>
     <span class="num"></span>`;
   el.querySelector(".label").textContent = r.label;
   const sec = document.createElement("small");
@@ -66,18 +80,26 @@ const rows = DATA.rows.map((r) => {
   sec.title = r.section_title;
   el.querySelector(".label").appendChild(sec);
   el.querySelector(".label").title = `${r.label} (${r.section}, ${r.section_title})`;
+  const said = el.querySelector(".epa");
+  if (r.epa) {
+    const [word, color] = VERDICT[r.epa.verdict];
+    const b = document.createElement("b"); b.textContent = word; b.style.color = color;
+    said.append(b, ` (PDF page ${r.epa.page.toLocaleString()})`);
+    said.title = `${word}: ${r.epa.label}`;
+  } else said.textContent = "No single matching request";
   board.appendChild(el);
   return { ...r, el };
 });
 
 function show(mode) {
   const key = mode === "copies" ? "copies" : "independent";
+  board.classList.toggle("said", mode === "epa");
   const order = [...rows].sort((a, b) => b[key] - a[key]);
   const topCopies = new Set([...rows].sort((a, b) => b.copies - a.copies).slice(0, 10).map((r) => r.id));
   const max = order[0][key];
   order.forEach((r, i) => {
     const visible = i < 10;
-    r.el.style.transform = `translateY(${(visible ? i : 10) * ROW}px)`;
+    r.el.style.transform = `translateY(calc(var(--row) * ${visible ? i : 10}))`;
     r.el.style.opacity = visible ? 1 : 0;
     r.el.setAttribute("aria-hidden", visible ? "false" : "true");
     r.el.querySelector(".rank").textContent = visible ? i + 1 : "";
@@ -87,9 +109,11 @@ function show(mode) {
     bar.style.background = key === "copies" ? "var(--copy)" : "var(--em)";
     r.el.classList.toggle("new", key === "independent" && visible && !topCopies.has(r.id));
   });
-  foot.innerHTML = key === "copies"
-    ? `<span class="key" style="background:var(--copy)"></span>Every letter that makes the point, form-letter copies included. Out of ${DATA.letters.toLocaleString()} letters on the Lead and Copper Rule Improvements (2024).`
-    : `<span class="key" style="background:var(--em)"></span>Distinct letters, with all copies of one form letter counted once. <b style="color:var(--em)">▲</b> marks points that only reach the top ten this way.`;
+  foot.innerHTML = mode === "epa"
+    ? "The same ten points, with EPA's verdict on the request that matches. The matches were made by a model."
+    : key === "copies"
+    ? `<span class="key" style="background:var(--copy)"></span>Every letter that raises the point, form-letter copies included. Out of ${DATA.letters.toLocaleString()} letters on the Lead and Copper Rule Improvements (2024).`
+    : `<span class="key" style="background:var(--em)"></span>Distinct letters that raise the point, for or against, with all copies of one form letter counted once. <b style="color:var(--em)">▲</b> marks points that only reach the top ten this way.`;
   document.querySelectorAll(".switch button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
 }
 
