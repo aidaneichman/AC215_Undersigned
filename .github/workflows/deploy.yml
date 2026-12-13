@@ -95,7 +95,7 @@ jobs:
           command: preview
           stack-name: ${{ vars.PULUMI_STACK }}
           work-dir: infra
-          config-map: '{"undersigned:oversightImage": {"value": "${{ env.IMAGE }}@${{ env.DIGEST }}", "secret": false}}'
+          config-map: '{"undersigned:oversightImage": {"value": "${{ env.IMAGE }}@${{ env.DIGEST }}", "secret": false}, "undersigned:adminEmails": {"value": "${{ secrets.ADMIN_EMAILS }}", "secret": true}}'
 
       - name: Roll out with Pulumi
         uses: pulumi/actions@v6
@@ -103,7 +103,7 @@ jobs:
           command: up
           stack-name: ${{ vars.PULUMI_STACK }}
           work-dir: infra
-          config-map: '{"undersigned:oversightImage": {"value": "${{ env.IMAGE }}@${{ env.DIGEST }}", "secret": false}}'
+          config-map: '{"undersigned:oversightImage": {"value": "${{ env.IMAGE }}@${{ env.DIGEST }}", "secret": false}, "undersigned:adminEmails": {"value": "${{ secrets.ADMIN_EMAILS }}", "secret": true}}'
           comment-on-summary: true
 
       - name: Wait for the rollout

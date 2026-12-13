@@ -133,7 +133,7 @@ env = {
     "TTS_VOICE": "en-US-Chirp3-HD-Aoede",
     "FIREBASE_PROJECT": PROJECT,
     "FIREBASE_AUTH_DOMAIN": f"{PROJECT}.firebaseapp.com",
-    "ADMIN_EMAILS": config.get("adminEmails") or "",
+    "ADMIN_EMAILS": config.get_secret("adminEmails") or "",  # a secret so Pulumi keeps the addresses out of CI logs
 }
 web_key = pulumi.Output.unsecret(config.require_secret("firebaseWebKey"))
 # The app reads secrets from the environment, so the command copies the mounted files there first.
