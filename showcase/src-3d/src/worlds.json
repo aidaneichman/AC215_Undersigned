@@ -1,0 +1,112 @@
+{
+ "worlds": [
+  {
+   "id": "smelter",
+   "name": "Copper smelters",
+   "agency": "EPA",
+   "asks": 173,
+   "changed": 42,
+   "counts": {
+    "a": 39,
+    "p": 22,
+    "r": 1,
+    "e": 24,
+    "d": 87
+   }
+  },
+  {
+   "id": "hearing",
+   "name": "Over-the-counter hearing aids",
+   "agency": "FDA",
+   "asks": 157,
+   "changed": 25,
+   "counts": {
+    "a": 17,
+    "p": 8,
+    "r": 8,
+    "e": 18,
+    "d": 106
+   }
+  },
+  {
+   "id": "drones",
+   "name": "Drone remote ID",
+   "agency": "FAA",
+   "asks": 524,
+   "changed": 105,
+   "counts": {
+    "a": 81,
+    "p": 47,
+    "r": 25,
+    "e": 110,
+    "d": 261
+   }
+  },
+  {
+   "id": "bat",
+   "name": "Northern long-eared bat",
+   "agency": "Fish and Wildlife",
+   "asks": 30,
+   "changed": 5,
+   "counts": {
+    "a": 2,
+    "p": 3,
+    "r": 3,
+    "e": 10,
+    "d": 12
+   }
+  },
+  {
+   "id": "nursery",
+   "name": "Infant sleep products",
+   "agency": "CPSC",
+   "asks": 69,
+   "changed": 15,
+   "counts": {
+    "a": 11,
+    "p": 7,
+    "r": 7,
+    "e": 17,
+    "d": 27
+   }
+  }
+ ],
+ "water": [
+  {
+   "name": "Lead and copper, 2021",
+   "asks": 1362,
+   "changed": 290,
+   "counts": {
+    "a": 215,
+    "p": 108,
+    "r": 97,
+    "e": 341,
+    "d": 601
+   }
+  },
+  {
+   "name": "PFAS, 2024",
+   "asks": 526,
+   "changed": 107,
+   "counts": {
+    "a": 112,
+    "p": 29,
+    "r": 35,
+    "e": 94,
+    "d": 256
+   }
+  },
+  {
+   "name": "Lead pipes, 2024",
+   "asks": 832,
+   "changed": 139,
+   "counts": {
+    "a": 141,
+    "p": 41,
+    "r": 56,
+    "e": 152,
+    "d": 442
+   }
+  }
+ ]
+}
