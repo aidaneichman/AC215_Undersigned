@@ -123,7 +123,7 @@ Each of these five requests has an answer somewhere in EPA's 3,529-page response
 decided?
 
 ```{=html}
-<iframe src="widget-guess.html" title="What did the EPA decide? Guess EPA's decision on five real requests, then read its answer" loading="lazy" style="width:100%;height:290px;border:0"></iframe>
+<iframe src="widget-guess.html" title="Did EPA say yes? Guess EPA's decision on five real requests, then read its answer" loading="lazy" style="width:100%;height:290px;border:0"></iframe>
 ```
 
 ## The problem Undersigned solves
@@ -290,9 +290,16 @@ We thank the AC215 teaching staff, the Harvard Kennedy School and the Computatio
 ```{=html}
 <script>
 // Each widget reports its height; its frame is resized to fit, so no gap or clipping at any width.
-// Clips load only when they come near the screen, then play.
+// Clips load only when they come near the screen, then play. A clip that leaves the screen pauses,
+// and plays again when it comes back, unless the reader paused it.
 const clips = new IntersectionObserver((seen) => {
-  for (const s of seen) if (s.isIntersecting) { const v = s.target; v.src = v.dataset.src; v.play().catch(() => {}); clips.unobserve(v); }
+  for (const s of seen) {
+    const v = s.target;
+    if (s.isIntersecting) {
+      if (!v.src) { v.src = v.dataset.src; v.play().catch(() => {}); }
+      else if (v.dataset.offscreen) { delete v.dataset.offscreen; v.play().catch(() => {}); }
+    } else if (!v.paused) { v.pause(); v.dataset.offscreen = "yes"; }
+  }
 }, { rootMargin: "300px" });
 document.querySelectorAll("video[data-src]").forEach((v) => clips.observe(v));
 addEventListener("message", (e) => {
