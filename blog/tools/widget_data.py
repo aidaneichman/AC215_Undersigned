@@ -53,7 +53,7 @@ def backers(ask: dict) -> int:
     return len({name for name, _, stance, _ in ask["orgs"] if stance == "supports"})
 
 
-# The requests in "Did EPA say yes?", in order, chosen to show the range. Every quote and page was
+# The requests in "What did the EPA decide?", in order, chosen to show the range. Every quote and page was
 # checked against EPA's response document. (id, question, short name, what happened in plain words)
 GUESS = [
     ("ask:9.6:0", "Make water systems pay to replace the whole lead pipe, so homeowners don't have to.",
