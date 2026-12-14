@@ -54,6 +54,9 @@ def test_node_endpoint_per_kind(client):
     org = client.get("/api/node/org:0").json()
     assert org["ask_record"] == {"won": 1, "partly": 0, "lost": 1, "no_change": 0}
     assert org["excerpt_count"] == 1 and org["excerpts"][0]["response"] == "Adopted."
+    # a missing EPA response (NaN in the table) is an empty string, not a 500
+    r = client.get("/api/node/org:2")
+    assert r.status_code == 200 and r.json()["excerpts"][0]["response"] == ""
     sec = client.get("/api/node/sec:141.84").json()
     assert sec["change_count"] == 1 and sec["changes"][0]["op"] == "modified"
     ch = client.get("/api/node/ch:9").json()
@@ -124,3 +127,16 @@ def test_startup_lifespan_runs_without_a_database(server):
 
     with TestClient(server.app) as c:
         assert c.get("/api/health").json()["ok"] is True
+
+
+def test_page_routes_take_no_query_parameters(server, monkeypatch):
+    # /rewrite?t=0 once served page "0": a lambda's default arguments are query parameters
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    # web/dist is not built in tests, so _page is a stand-in that echoes what it was asked for
+    monkeypatch.setattr(server, "_page", lambda *a: list(a), raising=False)
+    app = FastAPI()
+    app.add_api_route("/rewrite", server._page_route("rewrite", "The rewrite · Oversight", "d"))
+    r = TestClient(app).get("/rewrite", params={"t": "0", "ti": "x", "d": "y", "name": "z"})
+    assert r.status_code == 200 and r.json() == ["rewrite", "The rewrite · Oversight", "d"]

@@ -165,6 +165,19 @@ def test_node_and_search(tmp_path):
     assert s.search("denver", kind="org")[0]["id"] == "org:0"
 
 
+def test_ask_lists_every_supporter(tmp_path):
+    make(tmp_path)
+    path = tmp_path / f"outcomes/{DOCKET}/graph.json"
+    g = json.loads(path.read_text())
+    for i in range(2, 27):  # 25 more supporters on top of org:0
+        g["nodes"].append({"id": f"org:{i}", "kind": "org", "label": f"Water utility {i}"})
+        g["edges"].append({"source": f"org:{i}", "target": "ask:9.7:0", "kind": "supports",
+                           "weight": 1})  # fmt: skip
+    path.write_text(json.dumps(g))
+    a = Store(DOCKET, data_root=tmp_path).node("ask:9.7:0")
+    assert len(a["supporters"]) == 26 and a["opponents"] == []
+
+
 def test_stakeholder_tags():
     assert stakeholder("Denver Water") == "utility"
     assert stakeholder("Texas Commission on Environmental Quality (TCEQ)") == "state"
