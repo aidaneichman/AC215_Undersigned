@@ -106,7 +106,9 @@ def write(root: Path) -> None:
         "org:0": {"record": {"won": 1, "lost": 1},
                   "entries": [{"excerpt": "Please use an average.", "response": "Adopted."}]},
         "org:1": {"entries": [], "record": {"won": 1}},
-        "org:2": {"entries": [], "record": {"lost": 1}},
+        # build.py copies the parquet table, so a missing response reaches details.json as NaN
+        "org:2": {"entries": [{"excerpt": "Keep the old rate.", "response": float("nan")}],
+                  "record": {"lost": 1}},
         "sec:141.84": {"diff": [{"marker": "(d)", "op": "modified", "diff": "[-5-] {+10+}"}]},
         "ch:9": {},
     }  # fmt: skip

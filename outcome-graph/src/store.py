@@ -273,9 +273,9 @@ class Store:
             out.update(d)
             out["topic"] = self.neighbors(nid, "topic", 1)
             out["sections"] = self.neighbors(nid, "section", 10)
-            orgs = self.neighbors(nid, "org", 200)
-            out["supporters"] = [o for o in orgs if o["edge"] == "supports"][:20]
-            out["opponents"] = [o for o in orgs if o["edge"] == "opposes"][:20]
+            orgs = self.neighbors(nid, "org", 10_000)  # every commenter on the ask; the panel folds the list
+            out["supporters"] = [o for o in orgs if o["edge"] == "supports"]
+            out["opponents"] = [o for o in orgs if o["edge"] == "opposes"]
             out["excerpts_for"] = n.get("for", 0)
             out["excerpts_against"] = n.get("against", 0)
             if nid in self.cites:
@@ -293,11 +293,13 @@ class Store:
             out["ask_count"] = len(every)
             # the record in asks, the unit people quote; the excerpt-level record stays as "record"
             out["ask_record"] = {k: sum(a["outcome"] == k for a in every) for k in ("won", "partly", "lost", "no_change")}
+            # details.json is built from the parquet table, so a missing excerpt or response can be NaN
+            text = lambda v: v if isinstance(v, str) else ""
             out["excerpts"] = [
                 {
                     **e,
-                    "excerpt": (e["excerpt"] or "")[:400],
-                    "response": (e["response"] or "")[:300],
+                    "excerpt": text(e["excerpt"])[:400],
+                    "response": text(e["response"])[:300],
                 }
                 for e in ents[offset : offset + 12]
             ]

@@ -705,6 +705,17 @@ app.mount("/mcp", MCP.streamable_http_app())
 # to are cached normally.
 NO_CACHE = {"Cache-Control": "no-cache"}
 
+
+def _page_route(name: str, title: str, desc: str | None = None):
+    """A GET handler that serves one page and takes no query parameters. Not a lambda with default
+    arguments: FastAPI reads those as query parameters, so /rewrite?t=0 would ask for page "0"."""
+
+    def handler():
+        return _page(name, title, desc)
+
+    return handler
+
+
 if WEB.exists():
     app.mount("/assets", StaticFiles(directory=WEB / "assets"), name="assets")
 
@@ -768,7 +779,7 @@ if WEB.exists():
 
     for _name, _title in (("watchlist", "Watchlist"), ("comments", "My comments"), ("teams", "Team workspace"),
                           ("explore", "Explore rules"), ("developers", "Developers"), ("requests", "Requests")):  # fmt: skip
-        app.add_api_route(f"/{_name}", (lambda n=_name, t=_title: _page(n, f"{t} · Undersigned")), methods=["GET"], include_in_schema=False)
+        app.add_api_route(f"/{_name}", _page_route(_name, f"{_title} · Undersigned"), methods=["GET"], include_in_schema=False)
 
     @app.get("/org")
     def org_claim_page():
@@ -832,7 +843,7 @@ if WEB.exists():
         ("rematch", "The rematch", "The same asks, made to EPA in 2021 and again in 2024. Which ones won the second time."),
         ("verdict", "Beat the model", "Guess how EPA answered real public comments, against our model."),
     ):
-        app.add_api_route(f"/{_tool}", (lambda t=_tool, ti=_title, d=_desc: _page(t, f"{ti} · Oversight", d)), methods=["GET"], include_in_schema=False)
+        app.add_api_route(f"/{_tool}", _page_route(_tool, f"{_title} · Oversight", _desc), methods=["GET"], include_in_schema=False)
 
     @app.get("/team")
     def team_page():
