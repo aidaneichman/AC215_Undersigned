@@ -60,9 +60,9 @@ html[data-themable] body.page { background: var(--sf-bg); }
   .sf-top { flex-wrap: wrap; align-content: center; gap: 8px 12px; }
   .sf-places { order: 3; width: 100%; gap: 18px; overflow-x: auto; scrollbar-width: none; }
   .sf-places a { height: 34px; white-space: nowrap; }
-  .sf-right { flex: 1; min-width: 0; }
-  .sf-search { min-width: 0; }
-  .sf-k { display: none; }
+  .sf-search { display: none; }  /* no room beside Sign in; the home and rules pages have their own search */
+  .sf-right { gap: 6px; }
+  .sf-right .acct button { white-space: nowrap; padding: 0 9px; font-size: 12px; }
 }
 
 /* The older shells under the nav: the left-sidebar pages (chrome.js) sit below it. */
