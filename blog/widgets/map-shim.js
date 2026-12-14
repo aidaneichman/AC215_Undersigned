@@ -2,7 +2,7 @@
 // that blog/tools/build_map.py wrote to ./data/, so the page needs no server. Sign-in, Iris and Coach
 // are off; links to other pages open the live site in a new tab.
 (function () {
-  const LIVE = "https://undersigned.me";
+  const LIVE = "https://k8s.undersigned.me";
   const DATA = new URL("./data/", document.currentScript.src).href;
   const SHARDS = 64;
   const cache = {};
