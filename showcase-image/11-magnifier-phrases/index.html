@@ -1,0 +1,81 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:1600px;height:900px;overflow:hidden}svg{display:block;position:absolute;left:0;top:0}</style></head><body><svg id="S" width="1600" height="900" viewBox="0 0 1600 900"><defs id="defs"></defs><g id="g"></g><rect id="gr" width="1600" height="900" opacity="0.10" style="mix-blend-mode:multiply"/></svg><script>
+const NS='http://www.w3.org/2000/svg';
+function E(par,tag,at){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);(typeof par=='string'?document.getElementById(par):par).appendChild(e);return e}
+let seed=23;function R(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+const INK='#141B2E',CREAM='#F2ECDD',PAPER='#FFFBF1',GREEN='#2E9461',OCHRE='#E3A92B',SLATE='#8C97B0',RED='#E2492D';
+document.getElementById('defs').innerHTML=`<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .2  0 0 0 0 .15  0 0 0 0 .1  0 0 0 -1.6 1.05"/></filter><clipPath id="lens"><circle id="lc"/></clipPath>`;
+document.getElementById('gr').setAttribute('filter','url(#grain)');
+const P=window.P||Object.fromEntries(new URLSearchParams(location.search));
+const DARK=P.theme!='light';
+const TH=DARK?{ground:INK,pg:['#B4AFA4','#ABA69B','#BDB8AD'],bar:'#7E7A72',lensGround:'#232C47',ring:PAPER,ring2:'#CFC8B6',handle:PAPER,ferr:'#CFC8B6',t1:'#C9C4B8',t2:PAPER,sh:'#060A16'}
+              :{ground:'#E9E2D1',pg:['#BDB7A9','#B5AFA1','#C4BEB0'],bar:'#948E81',lensGround:'#FFFBF1',ring:INK,ring2:'#2B3552',handle:INK,ferr:'#2B3552',t1:INK,t2:RED,sh:'#3A3528'};
+E('g','rect',{width:1600,height:900,fill:TH.ground});
+// ---- 3,529 sheets, one per real page: 99 x 43 grid minus a 56 x 13 block for the phrase
+const FS=P.fs||102, TX=P.tx||48, TY2=P.ty||844, TY1=TY2-FS*1.0;
+const COLS=99,ROWS=43,BC=P.notext?0:(+P.bc||56),BR=+P.br||13,NP=3529, pw=12, ph=15.6, px=15.8, py=20.4;
+const mx0=(1600-((COLS-1)*px+pw))/2, my0=(900-((ROWS-1)*py+ph))/2;
+const sheets=E('g','g',{});let placed=0,lastRow=0;
+for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){ if(c<BC&&r>=ROWS-BR)continue;
+ const x=mx0+c*px+(R()-.5)*1.1,y=my0+r*py+(R()-.5)*1.1,rot=(R()-.5)*5;placed++;lastRow=y+ph;
+ const g=E(sheets,'g',{transform:`translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${rot.toFixed(1)} ${pw/2} ${ph/2})`});
+ E(g,'rect',{width:pw,height:ph,fill:TH.pg[(R()*3)|0]});
+ for(let k=0;k<4;k++)E(g,'rect',{x:1.8,y:2.4+k*3,width:(pw-3.6)*(k==3?.3+R()*.5:1),height:1.2,fill:TH.bar});
+}
+// ---- lens
+const cx=P.cx||1132,cy=P.cy||408,rr=P.r||338,M=P.m||6.5;
+const lc=document.getElementById('lc');lc.setAttribute('cx',cx);lc.setAttribute('cy',cy);lc.setAttribute('r',rr);
+const shadowLayer=E('g','g',{});E(shadowLayer,'circle',{cx:cx+12,cy:cy+20,r:rr+28,fill:TH.sh,opacity:DARK?.55:.22});
+const L=E('g','g',{'clip-path':'url(#lens)'});
+E(L,'rect',{x:cx-rr,y:cy-rr,width:2*rr,height:2*rr,fill:TH.lensGround});
+const T={d:[RED,'#B93419'],n:[SLATE,'#6F7A95'],a:[GREEN,'#1F7549'],p:[OCHRE,'#BE8612']};
+const W=pw*M,H=ph*M,PX=px*M,PY=py*M;
+const cells=[];
+for(let r=-6;r<=6;r++)for(let c=-6;c<=6;c++){const x=cx+(c+(P.hc||0))*PX-W/2,y=cy+(r+(P.hr||0))*PY-H/2;
+ const d=Math.hypot(x+W/2-cx,y+H/2-cy); if(d<rr+Math.hypot(W,H)/2)cells.push({x,y,d,in:d<rr-(P.inset||20)});}
+const vis=cells.filter(c=>c.in),n=vis.length;
+let na=Math.round(n*.17),np=Math.round(n*.07),nn=Math.round(n*.28),nd=n-na-np-nn;
+let bag=[];for(let i=0;i<nd;i++)bag.push('d');for(let i=0;i<nn;i++)bag.push('n');for(let i=0;i<na;i++)bag.push('a');for(let i=0;i<np;i++)bag.push('p');
+seed=P.shuf||7;for(let i=bag.length-1;i>0;i--){const j=(R()*(i+1))|0;[bag[i],bag[j]]=[bag[j],bag[i]]}
+const edge=P.edge||'dndddndndd';let ei=0,vi=0;
+const F=10*M/5.6; // dog-ear size
+cells.forEach(c=>{const v=c.in?bag[vi++]:edge[(ei++)%edge.length];const [col,dk]=T[v];
+ const g=E(L,'g',{transform:`translate(${c.x.toFixed(1)},${c.y.toFixed(1)}) rotate(${((R()-.5)*3.4).toFixed(1)} ${W/2} ${H/2})`});
+ const fold=W*.24;
+ const outline=`M0,0 H${W-fold} L${W},${fold} V${H} H0 Z`;
+ E(g,'path',{d:outline,fill:TH.sh,opacity:DARK?.6:.25,transform:'translate(5,7)'});
+ E(g,'path',{d:outline,fill:col});
+ E(g,'path',{d:`M${W-fold},0 L${W},${fold} H${W-fold} Z`,fill:dk});
+ const lh=4.6,m=9;
+ [[1-fold/W-.06],[1],[.62]].forEach((w,k)=>E(g,'rect',{x:m,y:10+k*9.5,width:(W-2*m)*w[0],height:lh,fill:dk}));
+ [[1],[1],[.45]].forEach((w,k)=>E(g,'rect',{x:m,y:H-33+k*9.5,width:(W-2*m)*w[0],height:lh,fill:dk}));
+ const mx=W/2,my=H/2+2,s=W*.52,sw=11.5;
+ if(v=='d')E(g,'path',{d:`M${mx-s*.4},${my-s*.4} L${mx+s*.4},${my+s*.4} M${mx+s*.4},${my-s*.4} L${mx-s*.4},${my+s*.4}`,stroke:PAPER,'stroke-width':sw,fill:'none'});
+ else if(v=='n')E(g,'path',{d:`M${mx-s*.4},${my-s*.2} h${s*.8} M${mx-s*.4},${my+s*.2} h${s*.8}`,stroke:PAPER,'stroke-width':sw,fill:'none'});
+ else if(v=='a')E(g,'path',{d:`M${mx-s*.46},${my+s*.02} L${mx-s*.14},${my+s*.32} L${mx+s*.46},${my-s*.36}`,stroke:PAPER,'stroke-width':sw,fill:'none'});
+ else E(g,'path',{d:`M${mx-s*.46},${my+s*.02} L${mx-s*.14},${my+s*.32} L${mx+s*.14},${my}`,stroke:PAPER,'stroke-width':sw,fill:'none'});
+});
+// ---- handle (collar, ferrule, tapered grip) then ring
+const ang=P.ang||42,hx=cx+Math.cos(ang*Math.PI/180)*(rr+20),hy=cy+Math.sin(ang*Math.PI/180)*(rr+20);
+const hd=`M0,-20 H46 V-30 H84 V-36 L640,-52 V52 L84,36 V30 H46 V20 H0 Z`;
+E(shadowLayer,'path',{d:hd,fill:TH.sh,opacity:.55,transform:`translate(${hx+12},${hy+20}) rotate(${ang})`});
+const Hg=E('g','g',{transform:`translate(${hx},${hy}) rotate(${ang})`});
+E(Hg,'path',{d:hd,fill:TH.handle});
+E(Hg,'path',{d:`M0,-20 H46 V20 H0 Z`,fill:TH.ring2});
+E(Hg,'path',{d:`M84,12 L640,20 V52 L84,36 Z`,fill:TH.ferr,opacity:.6});
+E(Hg,'rect',{x:46,y:-30,width:38,height:60,fill:TH.handle});
+E(Hg,'rect',{x:54,y:-30,width:5,height:60,fill:INK,opacity:.8});
+E(Hg,'rect',{x:71,y:-30,width:5,height:60,fill:INK,opacity:.8});
+E('g','circle',{cx,cy,r:rr+14,fill:'none',stroke:TH.ring,'stroke-width':30});
+E('g','circle',{cx,cy,r:rr+2.5,fill:'none',stroke:TH.ring2,'stroke-width':7});
+E('g','circle',{cx,cy,r:rr+21,fill:'none',stroke:INK,'stroke-width':2,opacity:.55});
+// ---- phrase: l1 (may contain | for line breaks, muted), l2 (bright); fit to the reserved block
+if(!P.notext){const st={'font-family':'Georgia, serif','font-weight':'700','font-size':100,'letter-spacing':'-2'};
+ const l1=P.l1===undefined?'3,529 pages.':P.l1, l2=P.l2===undefined?'Who was heard?':P.l2;
+ const lines=(l1?l1.split('|').map(s=>[s,TH.t1]):[]).concat(l2.split('|').map(s=>[s,TH.t2]));
+ const els=lines.map(([s,c])=>{const e=E('g','text',Object.assign({x:TX,y:0,fill:c},st));e.textContent=s;return e});
+ const maxW=BC*15.8-(+P.mr||150), maxH=BR*20.4-40, lh=1.06;
+ const w=Math.max(...els.map(e=>e.getComputedTextLength()));
+ const fs=Math.min(100*maxW/w, maxH/(lines.length*lh), +P.fsmax||150);
+ els.forEach((e,i)=>{e.setAttribute('font-size',fs);e.setAttribute('y',TY2-(lines.length-1-i)*fs*lh)});}
+document.title=JSON.stringify({placed,lastRow,n,nd,nn,na,np});
+</script></body></html>

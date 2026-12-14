@@ -1,0 +1,59 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:1600px;height:900px;overflow:hidden;background:#F2ECDD}svg{display:block;position:absolute;left:0;top:0}</style></head><body><svg id="S" width="1600" height="900" viewBox="0 0 1600 900"><defs id="defs"></defs><g id="g"></g><rect id="gr" width="1600" height="900" opacity="0.10" style="mix-blend-mode:multiply"/></svg><script>
+const NS='http://www.w3.org/2000/svg';
+function E(par,tag,at,txt){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);(typeof par=='string'?document.getElementById(par):par).appendChild(e);if(txt!=null)e.textContent=txt;return e}
+let seed=7;function R(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+const INK='#141B2E',NAVY='#1B2542',CREAM='#F2ECDD',PAPER='#FFFBF1',GREEN='#2E9461',OCHRE='#E3A92B',SLATE='#7F8BA8',RED='#E2492D',STONE='#B9B2A3';
+const DK={[GREEN]:'#1F7A4C',[OCHRE]:'#C68D12',[SLATE]:'#66728F',[RED]:'#C4361C'};
+document.getElementById('defs').innerHTML=`<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .2  0 0 0 0 .15  0 0 0 0 .1  0 0 0 -1.6 1.05"/></filter>`;
+document.getElementById('gr').setAttribute('filter','url(#grain)');
+E('g','rect',{width:1600,height:900,fill:CREAM});
+const P=window.P||{};
+const rot=P.rot??-4;
+const G=E('g','g',{transform:`rotate(${rot} 800 450)`});
+// geometry (unrotated)
+const cx0=P.cx0??-80,cx1=P.cx1??960,cy0=P.cy0??52,cy1=P.cy1??765;   // cover
+const dX=P.dX??150,dY=P.dY??112;                                      // depth vector of the page block
+// back cover (bottom edge only)
+E(G,'path',{d:`M${cx0+dX},${cy1+dY-2} L${cx1+dX+4},${cy1+dY-2} L${cx1+dX+4},${cy1+dY+15} L${cx0+dX},${cy1+dY+15} Z`,fill:INK});
+// bottom face of page block
+E(G,'path',{d:`M${cx0},${cy1} L${cx1},${cy1} L${cx1+dX},${cy1+dY} L${cx0+dX},${cy1+dY} Z`,fill:PAPER});
+// right face
+E(G,'path',{d:`M${cx1},${cy0} L${cx1+dX},${cy0+dY} L${cx1+dX},${cy1+dY} L${cx1},${cy1} Z`,fill:'#E4DAC2'});
+// page lines
+const NL=44;
+for(let i=1;i<NL;i++){const t=i/NL,w=(i%6==0)?1.6:0.9,op=(i%6==0)?.5:.3;
+  E(G,'path',{d:`M${cx0+dX*t},${cy1+dY*t} L${cx1+dX*t},${cy1+dY*t} L${cx1+dX*t},${cy0+dY*t}`,fill:'none',stroke:'#7E765F','stroke-width':w,opacity:op});}
+// tabs
+const SEQ=P.seq||'RGRNRRYNRGNRRN';
+const COL={R:RED,G:GREEN,N:SLATE,Y:OCHRE};
+const n=SEQ.length, TH=P.th??50, L=P.L??360;
+const usable=(cy1-cy0)-8-TH, pitch=usable/(n-1);
+function glyph(p,k,x,y,s){const c=PAPER,sw=s*.27;
+ if(k=='G')E(p,'path',{d:`M${x-s*.5},${y+s*.04} L${x-s*.14},${y+s*.38} L${x+s*.5},${y-s*.38}`,fill:'none',stroke:c,'stroke-width':sw});
+ if(k=='R')E(p,'path',{d:`M${x-s*.4},${y-s*.4} L${x+s*.4},${y+s*.4} M${x+s*.4},${y-s*.4} L${x-s*.4},${y+s*.4}`,fill:'none',stroke:c,'stroke-width':sw});
+ if(k=='N')E(p,'path',{d:`M${x-s*.42},${y-s*.2} L${x+s*.42},${y-s*.2} M${x-s*.42},${y+s*.2} L${x+s*.42},${y+s*.2}`,fill:'none',stroke:c,'stroke-width':sw*1.0});
+ if(k=='Y'){E(p,'rect',{x:x-s*.4,y:y-s*.4,width:s*.8,height:s*.8,fill:'none',stroke:c,'stroke-width':sw*.55});E(p,'rect',{x:x-s*.4,y:y-s*.4,width:s*.4,height:s*.8,fill:c});}
+}
+for(let i=n-1;i>=0;i--){const k=SEQ[i],col=COL[k],t=(i+.7)/(n+.4);
+  const x=cx1+dX*t, y=cy0+dY*t+4+i*pitch, len=L+(R()-.5)*30, a=(R()-.5)*1.6;
+  const g=E(G,'g',{transform:`rotate(${a} ${x} ${y+TH/2})`});
+  const r=7;
+  E(g,'path',{d:`M${x},${y} L${x+len-r},${y} Q${x+len},${y} ${x+len},${y+r} L${x+len},${y+TH-r} Q${x+len},${y+TH} ${x+len-r},${y+TH} L${x},${y+TH} Z`,fill:col});
+  E(g,'rect',{x:x,y:y,width:16,height:TH,fill:DK[col]});
+  E(g,'rect',{x:x,y:y+TH-5,width:len-4,height:5,fill:DK[col],opacity:.55});
+  glyph(g,k,x+len-TH*.78,y+TH/2-2,TH*.74);
+}
+// front cover
+E(G,'rect',{x:cx0,y:cy0,width:cx1-cx0,height:cy1-cy0,fill:NAVY});
+E(G,'rect',{x:cx0,y:cy0,width:cx1-cx0,height:cy1-cy0,fill:'none',stroke:INK,'stroke-width':3});
+// ruled frame, like a printed report cover
+const fi=30;
+E(G,'rect',{x:cx0+fi,y:cy0+fi,width:cx1-cx0-2*fi,height:cy1-cy0-2*fi,fill:'none',stroke:'#6470A0','stroke-width':3.5});
+E(G,'rect',{x:cx0+fi+9,y:cy0+fi+9,width:cx1-cx0-2*fi-18,height:cy1-cy0-2*fi-18,fill:'none',stroke:'#6470A0','stroke-width':1.5});
+// cover type
+const tx=P.tx??140;
+E(G,'rect',{x:tx,y:cy0+128,width:170,height:12,fill:OCHRE});
+E(G,'text',{x:tx,y:cy0+262,'font-family':'Georgia, serif','font-weight':700,'font-size':90,fill:CREAM,'letter-spacing':-1.4},'3,529 pages.');
+E(G,'text',{x:tx,y:cy0+408,'font-family':'Georgia, serif','font-weight':700,'font-size':136,fill:CREAM,'letter-spacing':-2.6},'Who was');
+E(G,'text',{x:tx,y:cy0+546,'font-family':'Georgia, serif','font-weight':700,'font-size':136,fill:CREAM,'letter-spacing':-2.6},'heard?');
+</script></body></html>

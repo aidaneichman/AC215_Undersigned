@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Undersigned</title><link rel="stylesheet" href="fonts.css"><style>html,body{margin:0;width:1600px;height:900px;overflow:hidden}#stage{position:relative;width:1600px;height:900px;overflow:hidden}</style><script src="lib.js"></script></head><body><div id="stage"><canvas id="c"></canvas></div><script>
+document.fonts.load("800 70px Inter").then(()=>{seed(5);const g=hi('c');
+g.fillStyle=C.cream;g.fillRect(0,0,1600,900);
+// numerals: Inter 800 mask, filled row by row. Each row span gets evenly spaced figures flush to its edges.
+const m=document.createElement('canvas');m.width=1600;m.height=900;const mg=m.getContext('2d');mg.font='800 600px Inter';mg.textAlign='left';mg.textBaseline='alphabetic';mg.fillText('277',70,548);
+const dd=mg.getImageData(0,0,1600,900).data;const ins=(x,y)=>dd[(Math.round(y)*1600+Math.round(x))*4+3]>128;
+function build(u){const rows=[];let ytop=0,ybot=0;for(let y=0;y<900;y++){let any=false;for(let x=0;x<1600;x+=4)if(ins(x,y)){any=true;break}if(any){if(!ytop)ytop=y;ybot=y}}
+ const nr=Math.round((ybot-ytop)/u);const v=(ybot-ytop-u)/(nr-1);
+ for(let r=0;r<nr;r++){const y=ytop+u/2+r*v;let x=0;while(x<1600){while(x<1600&&!ins(x,y))x++;if(x>=1600)break;const x0=x;while(x<1600&&ins(x,y))x++;const L=x-x0;if(L<u*.5)continue;rows.push({y,x0,L,n:Math.max(1,Math.round(L/u))})}}
+ return rows}
+let rows,u;for(u=40;u>16;u-=.05){rows=build(u);if(rows.reduce((a,r)=>a+r.n,0)>=277)break}
+let tot=rows.reduce((a,r)=>a+r.n,0);while(tot>277){let bi=0,bv=1e9;rows.forEach((r,i)=>{if(r.n>1){const sp=r.L/r.n;if(sp<bv){bv=sp;bi=i}}});rows[bi].n--;tot--}
+const P=[];for(const r of rows){for(let k=0;k<r.n;k++){const x=r.n==1?r.x0+r.L/2:r.x0+u*.42+(r.L-u*.84)*k/(r.n-1);P.push([x,r.y])}}
+const X0=70,w=0,Hh=0;const yb=548;
+document.title='n='+P.length;
+const by=640,bh=96,py=by+bh*1786/3529;
+g.fillStyle='#DDD5C4';g.fillRect(96,by,1408,bh);g.strokeStyle='rgba(31,42,68,.3)';g.lineWidth=1;for(let y=by+4;y<by+bh;y+=4){g.beginPath();g.moveTo(96,y);g.lineTo(1504,y);g.stroke()}
+g.strokeStyle='rgba(200,69,45,.36)';g.lineWidth=1.2;for(const p of P){g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(800,py);g.stroke()}
+for(const p of P)asker(g,p[0],p[1],u*.8,C.navy);
+g.fillStyle=C.red;g.fillRect(76,py-5,1448,10);g.beginPath();g.arc(800,py,11,0,7);g.fill();
+g.fillStyle=C.navy;g.font='800 92px Inter';g.textAlign='left';g.fillText('asked.',1226,yb);
+g.fillStyle=C.red;g.font='800 96px Inter';g.fillText('One answer: declined.',92,846);
+grain(.04);});
+</script></body></html>

@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><style>html,body{margin:0;width:1600px;height:900px;overflow:hidden;background:#FFCB05}</style>
+<svg id="s" xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<defs><filter id="g" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -0.9 0.62"/></filter>
+<path id="m" d="M-3.6,-5.4 h7.2 a2.6,2.6 0 0 1 2.6,2.6 v3.2 a2.6,2.6 0 0 1 -2.6,2.6 h-7.8 l-4.6,3.2 l1.8,-3.6 a2.6,2.6 0 0 1 -0.8,-2.2 v-3.2 a2.6,2.6 0 0 1 2.6,-2.6 z"/></defs>
+<rect width="1600" height="900" fill="#FFCB05"/>
+<g id="dots"></g>
+<!-- the answer that came back -->
+<g fill="#16171B"><rect x="1066" y="150" width="494" height="292" rx="46"/><polygon points="1500,436 1420,436 1528,500"/></g>
+<text x="1313" y="396" text-anchor="middle" font-family="Futura" font-weight="700" font-size="270" fill="#FFCB05" style="font-stretch:condensed" letter-spacing="-4">536</text>
+<g font-family="Helvetica Neue" font-weight="700" font-size="80" fill="#16171B" letter-spacing="-1">
+<text x="1070" y="606">of 2,720</text><text x="1070" y="694">changed</text><text x="1070" y="782">the rule</text></g>
+<rect width="1600" height="900" filter="url(#g)" opacity=".16" style="mix-blend-mode:multiply"/>
+</svg>
+<script>
+const N=2720,H=536,cx=530,cy=392;
+function body(x,y,s){const a=500*s,b=330*s;return Math.pow(Math.abs((x-cx)/a),3)+Math.pow(Math.abs((y-cy)/b),3)<=1}
+function tail(x,y,s){
+  const T=[[cx-300*s,cy+260*s],[cx-110*s,cy+285*s],[cx-360*s,cy+490*s]];
+  const sg=(p,q,r)=>(p[0]-r[0])*(q[1]-r[1])-(q[0]-r[0])*(p[1]-r[1]);
+  const P=[x,y],d1=sg(P,T[0],T[1]),d2=sg(P,T[1],T[2]),d3=sg(P,T[2],T[0]);
+  return !((d1<0||d2<0||d3<0)&&(d1>0||d2>0||d3>0));
+}
+const p=15.7;
+function gen(s){const o=[];let r=0;for(let y=40;y<880;y+=p*0.866,r++)for(let x=cx-40*p+(r%2)*p/2;x<1100;x+=p){const b=body(x,y,s);if(b||tail(x,y,s))o.push([x,y,b])}return o}
+let best=null;for(let m=.9;m<1.1;m+=.00002){const g=gen(m);if(g.length===N){best=g;break}if(g.length>N&&(!best||g.length<best.length))best=g}
+let pts=best;pts.sort((a,b)=>a[1]-b[1]);while(pts.length>N)pts.pop();
+// filled = lowest 536 marks of the body; the tail stays open
+const bodyPts=pts.filter(q=>q[2]).sort((a,b)=>b[1]-a[1]||a[0]-b[0]);
+const hot=new Set(bodyPts.slice(0,H));
+let h='';pts.forEach(q=>{const t=`transform="translate(${q[0].toFixed(1)} ${q[1].toFixed(1)})"`;
+ h+= hot.has(q)?`<use href="#m" ${t} fill="#16171B" stroke="#16171B" stroke-width="1.7" stroke-linejoin="round"/>`:`<use href="#m" ${t} fill="none" stroke="#16171B" stroke-width="1.7" stroke-linejoin="round"/>`});
+document.getElementById('dots').innerHTML=h;
+document.body.setAttribute("data-n",pts.length+"/"+hot.size+"/tail"+pts.filter(q=>!q[2]).length);
+</script>
