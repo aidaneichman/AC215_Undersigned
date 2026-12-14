@@ -17,6 +17,9 @@ categories: [LLM, Fine-tuning, RAG, Kubernetes]
 image: cover.jpg
 image-alt: "Illustration: a tall stack of comment letters feeds hundreds of small verdict cards, marked adopted, declined or unchanged, arranged in the shape of the United States, while a magnifying glass over the northern border shows three commenters, each with a speech bubble in a verdict color. The headline reads: Millions of comments. How many changed the law?"
 other-links:
+  - text: Live site
+    icon: globe
+    href: https://undersigned.me
   - text: Code on GitHub
     icon: github
     href: https://github.com/aidaneichman/ac215_Undersigned
@@ -104,7 +107,8 @@ decided?
 ## The problem Undersigned solves
 
 **Agency staff** must consider every letter, and many are copies of a few form letters: on the lead
-rule, 469 of the 1,553 letters belong to 51 campaigns.
+rule, 469 of the 1,553 letters belong to 51 campaigns. Answering them can take anywhere from months
+to years.
 
 **Advocacy and grassroots groups** spend weeks writing comments, then search thousands of pages of
 prose to learn what happened.
@@ -120,10 +124,11 @@ Switch the count below to see the ranking change, then see what EPA said.
 <iframe src="widget-loudest.html" title="Who is loudest? The ten points made most often on the lead pipe rule, counted two ways" loading="lazy" style="width:100%;height:675px;border:0"></iframe>
 ```
 
-To show who was heard, every letter has to be traced from its words to the agency's verdict. A
-Florida utility council was one of the 43 commenters who asked for more time to send lead test
+To show who was heard, every letter has to be traced from its words to the agency's verdict.
+
+A Florida utility council was one of the 43 commenters who asked for more time to send lead test
 results. EPA had proposed three calendar days, the council suggested five, and the final rule says
-three business days. No single letter can take the credit, but the council can now see EPA's answer.
+three *business* days. Follow the council's letter below to see EPA's verdict on each of its requests.
 
 ```{=html}
 <iframe src="widget-follow-letter.html#4" title="Follow one letter: a utility council's comment split into passages, linked to rule sections and to EPA's verdicts" loading="lazy" style="width:100%;height:618px;border:0"></iframe>
@@ -132,7 +137,7 @@ three business days. No single letter can take the credit, but the council can n
 ## One platform, three uses
 
 Undersigned builds one record of each rule: every letter, each request in it, the section it concerns
-and the agency's verdict. The same record serves all three groups.
+and the agency's verdict. The same record serves all three groups below:
 
 ::: {.panel-tabset}
 ### Analyzing a final rule
@@ -189,8 +194,8 @@ Undersigned groups the 18,230 claims in the lead rule's letters into issues, and
 copies counts once. The groupings are model output, not yet checked by agency staff.
 
 ```{=html}
-<figure class="clip"><video data-src="clip-staff-issues.mp4" autoplay muted loop playsinline controls preload="none" aria-label="The lead pipe rule's comment analysis page ranks issues by distinct letters under a coverage meter, then switches to a table of commenter types." style="width:100%;border-radius:8px"></video>
-<figcaption class="figure-caption">Issues ranked by distinct letters, for and against, then the same letters by commenter type.</figcaption></figure>
+<figure class="clip"><video data-src="clip-staff-issues.mp4" autoplay muted loop playsinline controls preload="none" aria-label="The lead pipe rule's comment analysis page: a meter shows how many of the 1,553 letters belong to an issue, then the issues are ranked by distinct backers and the list scrolls down." style="width:100%;border-radius:8px"></video>
+<figcaption class="figure-caption">Issues ranked by distinct letters, for and against, with every copy of a campaign counted once.</figcaption></figure>
 ```
 
 #### Draft the response with Copilot
@@ -233,10 +238,10 @@ branch is tested, then deployed automatically.
 
 ## Impact
 
-We tested Undersigned at the Harvard Kennedy School and with researchers at the Computational Policy
-Lab, and built the agency tools in response to their feedback.
+We tested Undersigned at the Harvard Kennedy School and with researchers at the [Computational Policy
+Lab](https://policylab.hks.harvard.edu/), and built the agency tools in response to their feedback.
 
-The record also offers a new view of American democracy at work: which voices move a federal agency.
+Undersigned also offers a new view of American democracy at work: which voices move a federal agency.
 Across 1,021 EPA decisions in two 2024 drinking water
 rules, EPA adopted about one in three, fully or in part. Among requests on the same topic, those
 backed by an advocacy group were adopted about 19 percentage points more often (95% interval 8 to
