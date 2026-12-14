@@ -8,14 +8,14 @@ The project started as campaign detection in MS1. Testing that plan on full dock
 
 MS2 docket: EPA-HQ-OW-2022-0801 (Lead and Copper Rule Improvements, 88 FR 84878). Development docket from MS1: EPA-HQ-OW-2018-0149 (2019 "waters of the United States" rule, 518,473 comments). Transfer docket: EPA-HQ-OAR-2017-0355 (Clean Power Plan repeal).
 
-**Oversight**, the application, is live at <https://undersigned.me> (Cloud Run) and <https://k8s.undersigned.me> (GKE).
+**Oversight**, the application, is live at <https://undersigned.me>, served from the GKE cluster (`k8s.undersigned.me` is the cluster's own hostname).
 
 | Section | For |
 |---|---|
 | [Quick start](#quick-start) | Run Oversight locally in one command, no keys |
 | [Prerequisites](#prerequisites) and [Setup](#setup) | Tools, keys, and the full data path |
 | [Usage](#usage) | The application, the API, the pipeline, with examples |
-| [Deployment](#deployment) | GKE with Pulumi, the scaling demonstration, CI/CD on merge to `main`, the rule intake job, Cloud Run, monitoring |
+| [Deployment](#deployment) | GKE with Pulumi, the scaling demonstration, CI/CD on merge to `main`, the rule intake job, the API on Cloud Run, monitoring |
 | [Machine learning workflow](#machine-learning-workflow) | Training on Vertex AI, the pipeline and its gate, the zero-shot baseline |
 | [Testing](#testing) | Unit, integration and browser tests; coverage; what lacks tests |
 | [Known issues and limitations](#known-issues-and-limitations) | What does not work yet |
@@ -186,7 +186,7 @@ The hand-check labels (30 passages, two readers) are in `docs/hand-check/` (#71)
 
 ## Deployment
 
-Oversight runs on a GKE Autopilot cluster, deployed by GitHub Actions on every merge to `main`. The same image also runs on Cloud Run at <https://undersigned.me>, the fallback. The API that serves the linker runs on Cloud Run, private behind IAM, and inside the cluster. A Cloud Run job turns approved rule requests into built maps.
+Oversight runs on a GKE Autopilot cluster, deployed by GitHub Actions on every merge to `main`, and is served at <https://undersigned.me>. The API that serves the linker runs on Cloud Run, private behind IAM, and inside the cluster. A Cloud Run job turns approved rule requests into built maps, and a second one sends the daily digest.
 
 ### Kubernetes (GKE)
 
@@ -229,13 +229,13 @@ New rule data needs a full image build, because the built rules are not in the r
 
 ### The rule intake job
 
-An approved rule request becomes a built map in the cloud, with no laptop and no personal model login. `intake-job/` is one image with every step. The Cloud Run Job `oversight-build` runs hourly, reads the rule's folders from the bucket and writes back after every step, and builds with no database connection. An admin approves a request, the job finds and downloads the response document at the next run, and building (which costs money) waits for a second approval. A finished map is marked built, and the site announces it once it serves the page. In the cloud the job uses Gemini on Vertex AI. On a laptop, Opus. It fetches only the comments the response document cites, and names the organizations that sent them. People are never named. Setup, in nine blocks for a project Owner, is in [`docs/intake-setup.md`](docs/intake-setup.md).
+An approved rule request becomes a built map in the cloud, with no laptop and no personal model login. `intake-job/` is one image with every step. The Cloud Run Job `oversight-build` runs hourly, reads the rule's folders from the bucket and writes back after every step, and builds with no database connection. An admin approves a request, the job finds and downloads the response document at the next run, and building (which costs money) waits for a second approval. A finished map is marked built, and the site announces it once it serves the page. In the cloud the job uses Gemini on Vertex AI. On a laptop, Opus. It fetches only the comments the response document cites, and names the organizations that sent them. People are never named. A second job on the same image, `oversight-digest`, tells the followers of a rule that is open for comment about yesterday's new letters, campaigns and issues, daily at 08:00 ET. Setup, in nine blocks for a project Owner, is in [`docs/intake-setup.md`](docs/intake-setup.md). The first cloud build and the schedule's first run are in [`docs/evidence/intake-job/`](docs/evidence/intake-job/).
 
 ### Cloud Run
 
-- `outcome-graph` (Oversight) at <https://undersigned.me> (the service's own address is <https://outcome-graph-658318685216.us-central1.run.app>), deployed by `outcome-graph/deploy.sh`. Public. The fallback for the showcase.
 - `undersigned-api` (`api-service`, the linker), deployed by `api-service/cloudrun/deploy.sh` with the promoted model, the rule index and passage data inside the image. Private: callers need an identity token from an account with `roles/run.invoker`. The teaching staff account has it. See [The API on Cloud Run: deployment and monitoring](#the-api-on-cloud-run-deployment-and-monitoring) for the calls.
 - `oversight-watcher`, a Cloud Run job on Cloud Scheduler, daily at 07:00 UTC, which pulls new Federal Register rules for the landing page.
+- `outcome-graph`, the Cloud Run service that hosted Oversight through Milestone 4 (deployed by `outcome-graph/deploy.sh`), kept as the fallback.
 
 ### The API on Cloud Run: deployment and monitoring
 
@@ -410,33 +410,33 @@ Every container has unit tests that run offline (Oversight's include the Copilot
 
 ## Known issues and limitations
 
-**Scope.** Oversight carries three finished EPA drinking-water rules (lead and copper, PFAS, and the 2017 lead and copper revisions). The pipeline is rule-agnostic, but a new rule is built on request, by an admin's approval, and building calls a model and costs money. One rule from another program (copper smelting, air) has been built by the intake job as a test. No rule from another agency has been tried end to end (#171).
+**Scope.** Oversight carries four finished EPA drinking-water rules (lead and copper, PFAS, air toxics for copper smelting, and the 2017 lead and copper revisions). The pipeline is rule-agnostic, and a new rule is built on request: an admin approves it, the hourly job finds the agency's response document, and a second approval starts the build, which calls a model and costs money. No rule from another agency has been tried (#171).
 
-**Linking accuracy.** The linker reaches 65.5% top-1 on the frozen test set; a quarter of passages are linked to the wrong section. Opus zero-shot reaches 75.9% at $5.36 per 1,000 passages; the linker is served because it is free and local. The least sure 20% of passages are flagged (`needs_reader`), but the reader that would re-read them is not built, so flagged passages are shown with their flag and no second opinion. See [Where it fails](#where-it-fails).
+**Linking accuracy.** The linker reaches 65.5% top-1 on the frozen test set; a quarter of passages are linked to the wrong section. Opus zero-shot reaches 75.9% at $5.36 per 1,000 passages. The linker is served because it is free and local. The least sure 20% of passages are flagged (`needs_reader`), but the reader that would re-read them is not built (#99), so flagged passages are shown with their flag and no second opinion. See [Where it fails](#where-it-fails).
 
-**Several sections per passage.** The linker now returns a first section and any others within 0.03 of its score. On passages that cite two or more sections, its lead over hybrid search is not statistically clear (+0.02 F1, interval -0.02 to +0.07); on all citing passages it is (+0.07). The two-person agreement sample (`linker-train/agreement/`) that would set a ceiling for this has not been labeled yet (#174; showing these links in the graph is #175).
+**Several sections per passage.** The linker returns a first section and any others within 0.03 of its score. On passages that cite two or more sections, its lead over hybrid search is not statistically clear (+0.02 F1, interval -0.02 to +0.07). On all citing passages it is (+0.07). The two-person agreement sample that would set a ceiling for this (`linker-train/agreement/`, 60 passages) has one labeller so far (#174).
 
-**The pipeline trains the wrong recipe.** `linker-train/vertex/pipeline.py` trains `in`, while the served model is `in-pre` (with preamble queries), so a pipeline run today reproduces 64.9%, not 65.5%, and the gate refuses it against the served model (#142).
-
-**Retraining is not triggered by new data.** The gate exists, but no step turns a new docket's citing letters into linking-set examples, and nothing starts the pipeline on a change (#143; serving a promoted model automatically is #144).
+**Retraining is not triggered by new data.** The pipeline trains the served recipe and gates the result, but no step turns a new docket's citing letters into linking-set examples, and nothing starts the pipeline on a change (#143). The gate's thresholds are in `linker-train/README.md`. Serving a promoted model without a redeploy of the API is #144.
 
 **Issues are provisional.** The comment analysis groups claims into issues from pairs a model judged the same or different (Leiden). On the full lead and copper run that gives 6,153 issues, 1,787 with more than one claim; merges are right about 91% of the time, and about a third of pairs judged the same end up in separate issues. Staff can merge those by hand in the workspace. Counts on the analysis pages change when the bundle is rebuilt from the judged graph (#158).
 
-**Cloud-built maps have fewer asks.** In the cloud the intake job runs Gemini, which matched 43.6% of Opus's asks on lead and copper against a 75% target; the other quality checks hold, at under half the cost. A map built in the cloud has about a third fewer asks than one built on a laptop with Opus, and says so under "About this data". Also, `response-index` does not follow "See preamble section ..." pointers: on copper smelting 50 of 137 replies only point elsewhere, so the cloud map has 71 asks where the hand-built one has 173.
+**Cloud-built maps depend on the response document.** In the cloud the intake job runs Gemini, which matched 43.6% of Opus's asks on lead and copper against a 75% target, so a map built in the cloud has about a third fewer asks than one built on a laptop with Opus, and says so under "About this data". `response-index` does not follow "See preamble section ..." pointers, which on copper smelting is 50 of 137 replies.
 
 **Finding a comment.** `/my-comment` works where the response document names comment IDs. LCRR's document has none, PFAS has no page numbers, and 35% of LCRI responses only point to another response.
 
+**The daily digest has not reached a follower yet.** It is scheduled (08:00 ET) and runs clean, but no EPA drinking-water rule was open for comment in December 2026, so there was nothing to send. A dry run on the perchlorate docket for a day its comment period was open is in [`docs/evidence/intake-job/`](docs/evidence/intake-job/). Letters sent as attachments are counted but not read.
+
 **People are not named.** Every individual commenter is shown as "Individual commenter N". Organizations keep their names. Matching is by pattern and by the names in the response documents, so a first name or an unusual sign-off inside a letter can remain.
 
-**Rule data is not in the repository.** Oversight's built rules (`graph.json`, vectors, EPA's response document, the analysis bundle, the model's links) live in `gs://ac215-undersigned-data/oversight/data/` and are baked into the image. An image built from the repository alone has no rules. CI deploys therefore start from the serving image and replace only the code; new data needs a full build by hand.
+**Rule data is not in the repository.** Oversight's built rules (`graph.json`, vectors, EPA's response document, the analysis bundle, the model's links) live in `gs://ac215-undersigned-data/oversight/data/` and are baked into the image. An image built from the repository alone has no rules. CI deploys therefore start from the serving image and replace only the code. New data needs a full build by hand (#136).
 
-**Iris uses the Anthropic API, not Vertex AI.** The project's Vertex AI quota for Claude was 0 when checked, so Iris and the comment coach run on an API key from Secret Manager. Iris's spoken answers (Text-to-Speech) run as the pods' service account, which has no role for it on GKE.
+**Iris uses the Anthropic API, not Vertex AI.** The project's Vertex AI quota for Claude was 0 when checked, so Iris and the comment coach run on an API key from Secret Manager. Iris's spoken answers use Cloud Text-to-Speech as the pods' service account.
 
-**Sign-in on GKE is at `https://k8s.undersigned.me` only.** The bare IP has no certificate and is not an authorized domain. `ADMIN_EMAILS` is empty on GKE, so the request queue at `/admin` is on the Cloud Run copy only, unless `pulumi config set adminEmails` is run.
+**Sign-in is on the hostname only.** The cluster's bare IP has no certificate and is not an authorized domain. Admins are the addresses in the repository's `ADMIN_EMAILS` secret, set by each deploy; a `pulumi up` from a laptop clears them until the next deploy.
 
-**Two deployments share one database.** The GKE pods and the Cloud Run service both use Cloud SQL `oversight-db`, and both create missing tables at startup. Deploy only code whose schema matches.
+**Oversight does not call `api-service` yet.** The API runs inside the cluster, but the Sections tab reads its own data (#123). The API's image is pinned by digest in the stack's config and updated by hand, so it can be behind the code.
 
-**Oversight does not call `api-service` yet.** The API runs on Cloud Run and inside the cluster, but the Sections tab reads its own data (#123). Both running copies are updated by hand and may be behind the code. ChromaDB as its own service on the cluster is #137.
+**Notifications are in-app only.** Resend refuses to send to anyone but the account owner without a verified sending domain, so email is off and the inbox is the channel.
 
 **The Copilot is not evaluated.** Its evaluation, replaying EPA's lead and copper responses, is designed in [`docs/copilot-evaluation.md`](docs/copilot-evaluation.md) and not run (#168). It is limited to 40 calls a person and 200 in all per day; with no model, the evidence and checks tabs still work. The model has no tools and letters are treated as data; six injection attacks are tried against it in `outcome-graph/eval/copilot_injection.py`.
 
@@ -448,7 +448,7 @@ Every container has unit tests that run offline (Oversight's include the Copilot
 
 ![The design, and where each part stands](docs/architecture/design-and-status.png)
 
-As of 11 Nov. Green is built and runs; amber is partly there, and the box says what exists; faded is not started. The second page, the
+The status figure is from Milestone 3 (11 Nov); the sections above describe what shipped since. Green is built and runs; amber is partly there, and the box says what exists; faded is not started. The second page, the
 technical architecture ([`solution.png`](docs/architecture/solution.png)), shows who uses the system, where each container runs,
 its ports and mounts, and what persists, with a table of what each container is given at build and at
 start. Both pages: [PDF](docs/architecture/undersigned-architecture.pdf) and
