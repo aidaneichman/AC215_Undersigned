@@ -29,4 +29,4 @@
   background: var(--sf-surface); color: var(--sf-ink); font: 13.5px Inter, system-ui, sans-serif; cursor: pointer; }
 .mc-choice:hover { border-color: var(--sf-em); }
 .mc-foot { margin-top: 18px; font-size: 12px; }
-@media (max-width: 640px) { .mc-form { flex-wrap: wrap; } .mc-form select { max-width: none; flex: 1 1 100%; } .mc-gh { flex-direction: column; gap: 2px; } }
+@media (max-width: 640px) { .mc-form { flex-wrap: wrap; } .mc-form select { width: 100%; min-width: 0; max-width: none; flex: 1 1 100%; } .mc-gh { flex-direction: column; gap: 2px; } }

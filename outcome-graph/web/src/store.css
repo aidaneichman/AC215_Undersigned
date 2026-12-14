@@ -55,7 +55,15 @@ html[data-themable] body.page { background: var(--sf-bg); }
   .sf-search { width: auto; flex: 1; }
   .sf-places { gap: 12px; }
 }
-@media (max-width: 640px) { .sf-places { display: none; } }
+@media (max-width: 640px) {  /* phones: the places go on a second row */
+  :root { --sf-top: 92px; }
+  .sf-top { flex-wrap: wrap; align-content: center; gap: 8px 12px; }
+  .sf-places { order: 3; width: 100%; gap: 18px; overflow-x: auto; scrollbar-width: none; }
+  .sf-places a { height: 34px; white-space: nowrap; }
+  .sf-right { flex: 1; min-width: 0; }
+  .sf-search { min-width: 0; }
+  .sf-k { display: none; }
+}
 
 /* The older shells under the nav: the left-sidebar pages (chrome.js) sit below it. */
 body.chb { --top-h: var(--sf-top); }  /* the nav is the only header, so sticky offsets on these pages use its height */

@@ -126,3 +126,19 @@ a.srow:hover { background: var(--hover); color: var(--ink); }
 .lk-v { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; }
 .lk-v .lk-s { flex: none; }
 .lk-ti { margin-left: 10px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* phones: one column, the letter and EPA's answer before the properties, no side rail */
+@media (max-width: 720px) {
+  .ap-wrap { padding: 16px 16px 40px; }
+  .ap-iris.closed { display: none; }
+  .ap-head { flex-direction: column; gap: 12px; }
+  .ap-head h1 { font-size: 19px; }
+  .ap-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .center { order: -1; }
+  .props { position: static; align-self: stretch; }
+  .blk-h { flex-wrap: wrap; gap: 4px 12px; }
+  .src { white-space: normal; text-align: left; }
+  .lk-r { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .srow { grid-template-columns: auto minmax(0, 1fr) 60px; }
+  .srow .sw { display: none; }
+}
