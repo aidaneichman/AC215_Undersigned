@@ -163,6 +163,14 @@ def test_unknown_backend_and_missing_key(monkeypatch):
         make_backend("anthropic")
 
 
+def test_large_only_goes_straight_to_the_large_reader():
+    fake = scripted(small=None, large=ans("141.81"))  # type: ignore[arg-type]
+    d = read(PASSAGE, CANDS, fake, ReaderConfig(use_small=False))
+    assert (d.section, d.decided_by) == ("141.81", "reader_large")
+    assert [s.level for s in d.steps] == ["reader_large"]
+    assert all("sonnet" in model for model, _ in fake.calls)
+
+
 def test_needs_two_candidates():
     with pytest.raises(ValueError):
         read(PASSAGE, CANDS[:1], FakeBackend())

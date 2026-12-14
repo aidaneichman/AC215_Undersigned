@@ -76,11 +76,24 @@ def test_full_run_with_fake_backend(tmp_path):
     assert (out / "human_queue.jsonl").read_text() == ""
 
 
+def test_large_only_run_skips_the_small_reader(tmp_path):
+    write_set(tmp_path)
+    out = tmp_path / "out"
+    evaluate.main([
+        "--data", str(tmp_path), "--preds", str(tmp_path / "preds.jsonl"), "--backend", "fake",
+        "--out", str(out), "--workers", "1", "--large-only",
+    ])  # fmt: skip
+    r = json.loads((out / "report.json").read_text())
+    assert list(r["methods"]) == ["linker", "linker + large reader only"]
+    assert r["decided_by"] == {"reader_large": 2} and r["reached_large"] == 2
+    assert r["config"]["use_small"] is False
+
+
 def test_sample_scores_only_the_sampled_flagged(tmp_path):
     write_set(tmp_path)
     r = evaluate.run(evaluate.argparse.Namespace(
         data=str(tmp_path), preds=str(tmp_path / "preds.jsonl"), cutoff=0.0265, backend="fake",
-        sample=1, seed=0, workers=1, out=str(tmp_path / "o"),
+        sample=1, seed=0, workers=1, out=str(tmp_path / "o"), large_only=False,
     ))  # fmt: skip
     assert (r["n_scored"], r["n_flagged"], r["sample"]) == (1, 1, 1)
 

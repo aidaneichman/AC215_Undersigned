@@ -117,7 +117,7 @@ def run(args: argparse.Namespace) -> dict:
     if args.sample:
         flagged = random.Random(args.seed).sample(flagged, min(args.sample, len(flagged)))
     backend = make_backend(args.backend)
-    config = ReaderConfig()
+    config = ReaderConfig(use_small=not args.large_only)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     print(
@@ -158,11 +158,13 @@ def run(args: argparse.Namespace) -> dict:
     scored = flagged if args.sample else preds
     comments = [p["comment"] for p in scored]
     rows = {}
-    rankings = {
-        "linker": lambda p, d: p["top10"],
-        "linker + small reader": lambda p, d: small_only_ranking(p, d) if d else p["top10"],
-        "linker + small + large reader": lambda p, d: d["ranking"] if d else p["top10"],
-    }
+    full = "linker + large reader only" if args.large_only else "linker + small + large reader"
+    rankings = {"linker": lambda p, d: p["top10"]}
+    if not args.large_only:
+        rankings["linker + small reader"] = lambda p, d: (
+            small_only_ranking(p, d) if d else p["top10"]
+        )
+    rankings[full] = lambda p, d: d["ranking"] if d else p["top10"]
     for name, fn in rankings.items():
         ranks = [rank_of(p["label"], fn(p, by_key.get((p["qid"], p["label"])))) for p in scored]
         rows[name] = {
@@ -174,10 +176,9 @@ def run(args: argparse.Namespace) -> dict:
         s["cost_usd"] for d in decisions for s in d["steps"] if s["level"] == "reader_small"
     )
     rows["linker"]["usd_per_1000"] = 0.0
-    rows["linker + small reader"]["usd_per_1000"] = round(1000 * small_cost / len(scored), 2)
-    rows["linker + small + large reader"]["usd_per_1000"] = round(
-        1000 * total_cost / len(scored), 2
-    )
+    if not args.large_only:
+        rows["linker + small reader"]["usd_per_1000"] = round(1000 * small_cost / len(scored), 2)
+    rows[full]["usd_per_1000"] = round(1000 * total_cost / len(scored), 2)
 
     decided = Counter(d["decided_by"] for d in decisions)
     checks = Counter(s["check"] for d in decisions for s in d["steps"] if s["check"])
@@ -248,8 +249,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--preds", default=SERVED_PREDS)
     ap.add_argument("--cutoff", type=float, default=SERVED_CUTOFF)
     ap.add_argument(
-        "--backend", default=None, help="fake | anthropic | vertex (default READER_BACKEND)"
+        "--backend",
+        default=None,
+        help="fake | anthropic | vertex (default READER_BACKEND)",
     )
+    ap.add_argument(
+        "--large-only", action="store_true",
+        help="skip the small reader: the large reader reads every flagged passage (baseline)",
+    )  # fmt: skip
     ap.add_argument("--sample", type=int, default=0, help="read only this many flagged passages")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--workers", type=int, default=4, help="passages read at once")

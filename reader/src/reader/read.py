@@ -49,6 +49,9 @@ class ReaderConfig:
     small_effort: str = "low"
     large_effort: str = "medium"
     escalate_low_confidence: bool = True
+    # False skips the small reader: every flagged passage goes to the large reader. The baseline
+    # that tells whether the small step earns its place.
+    use_small: bool = True
     # Words of each candidate section's text shown to a reader. Sections run to thousands of words
     # (p90 about 1,560 across the seven test rules); the opening carries what a section requires.
     max_section_words: int = 600
@@ -166,14 +169,15 @@ def read(
             on_step(event)
         return step
 
-    small = record(
-        _ask("reader_small", config.small_model, config.small_effort, passage,
-             candidates[: config.small_k], backend, config)
-    )  # fmt: skip
-    if small.usable and not (config.escalate_low_confidence and small.confidence == "low"):
-        return Decision(
-            small.section, "reader_small", _ranking(small.section, candidates), steps=steps
-        )
+    if config.use_small:
+        small = record(
+            _ask("reader_small", config.small_model, config.small_effort, passage,
+                 candidates[: config.small_k], backend, config)
+        )  # fmt: skip
+        if small.usable and not (config.escalate_low_confidence and small.confidence == "low"):
+            return Decision(
+                small.section, "reader_small", _ranking(small.section, candidates), steps=steps
+            )
 
     large = record(
         _ask("reader_large", config.large_model, config.large_effort, passage,
