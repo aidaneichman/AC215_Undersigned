@@ -8,7 +8,7 @@ The project started as campaign detection in MS1. Testing that plan on full dock
 
 MS2 docket: EPA-HQ-OW-2022-0801 (Lead and Copper Rule Improvements, 88 FR 84878). Development docket from MS1: EPA-HQ-OW-2018-0149 (2019 "waters of the United States" rule, 518,473 comments). Transfer docket: EPA-HQ-OAR-2017-0355 (Clean Power Plan repeal).
 
-**Oversight**, the application, is live at <https://undersigned.me>, served from the GKE cluster (`k8s.undersigned.me` is the cluster's own hostname).
+**Oversight**, the application, is live at <https://k8s.undersigned.me>, on the GKE cluster.
 
 | Section | For |
 |---|---|
@@ -186,7 +186,7 @@ The hand-check labels (30 passages, two readers) are in `docs/hand-check/` (#71)
 
 ## Deployment
 
-Oversight runs on a GKE Autopilot cluster, deployed by GitHub Actions on every merge to `main`, and is served at <https://undersigned.me>. The API that serves the linker runs on Cloud Run, private behind IAM, and inside the cluster. A Cloud Run job turns approved rule requests into built maps, and a second one sends the daily digest.
+Oversight runs on a GKE Autopilot cluster, deployed by GitHub Actions on every merge to `main`, and is served at <https://k8s.undersigned.me>. The API that serves the linker runs on Cloud Run, private behind IAM, and inside the cluster. A Cloud Run job turns approved rule requests into built maps, and a second one sends the daily digest.
 
 ### Kubernetes (GKE)
 
@@ -432,9 +432,11 @@ Every container has unit tests that run offline (Oversight's include the Copilot
 
 **Iris uses the Anthropic API, not Vertex AI.** The project's Vertex AI quota for Claude was 0 when checked, so Iris and the comment coach run on an API key from Secret Manager. Iris's spoken answers use Cloud Text-to-Speech as the pods' service account.
 
-**Sign-in is on the hostname only.** The cluster's bare IP has no certificate and is not an authorized domain. Admins are the addresses in the repository's `ADMIN_EMAILS` secret, set by each deploy; a `pulumi up` from a laptop clears them until the next deploy.
+**Sign-in is on `k8s.undersigned.me` only.** The cluster's bare IP has no certificate and is not an authorized domain. Admins are the addresses in the repository's `ADMIN_EMAILS` secret, set by each deploy; a `pulumi up` from a laptop clears them until the next deploy.
 
 **Oversight does not call `api-service` yet.** The API runs inside the cluster, but the Sections tab reads its own data (#123). The API's image is pinned by digest in the stack's config and updated by hand, so it can be behind the code.
+
+**Two copies share one database.** The cluster and the Cloud Run copy both use Cloud SQL `oversight-db`, and both create missing tables at startup, so the Cloud Run copy must not run code whose schema the cluster does not expect.
 
 **Notifications are in-app only.** Resend refuses to send to anyone but the account owner without a verified sending domain, so email is off and the inbox is the channel.
 
