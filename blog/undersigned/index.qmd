@@ -19,7 +19,7 @@ image-alt: "Illustration: a tall stack of comment letters feeds hundreds of smal
 other-links:
   - text: Live site
     icon: globe
-    href: https://undersigned.me
+    href: https://k8s.undersigned.me
   - text: Code on GitHub
     icon: github
     href: https://github.com/aidaneichman/ac215_Undersigned
@@ -267,7 +267,7 @@ Undersigned also offers a new view of American democracy at work: which voices m
 Across 1,021 EPA decisions in two 2024 drinking water
 rules, EPA adopted about one in three, fully or in part. Among requests on the same topic, those
 backed by an advocacy group were adopted about 19 percentage points more often (95% interval 8 to
-30). That is a pattern, not proof of cause. [Who gets heard](https://undersigned.me/heard) has the
+30). That is a pattern, not proof of cause. [Who gets heard](https://k8s.undersigned.me/heard) has the
 full analysis.
 
 A letter goes in. Now anyone can see what came out.
