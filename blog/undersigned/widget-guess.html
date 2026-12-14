@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Did EPA say yes?</title>
+<title>What did the EPA decide?</title>
 <style>
   :root {
     --bg: #ffffff; --surface: #f6f7f9; --line: rgba(15, 23, 42, 0.12); --line2: rgba(15, 23, 42, 0.2);
@@ -23,9 +23,11 @@
   .req svg.bubble { width: 40px; height: 40px; }
   .req .who { font-size: 12.5px; color: var(--ink3); margin-bottom: 4px; }
   .req .text { font-size: 18px; line-height: 1.35; font-weight: 600; }
-  .crowd { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-top: 10px; color: var(--ink3); font-size: 12.5px; }
-  .crowd svg { width: 13px; height: 15px; fill: var(--navy); opacity: .75; }
-  .crowd span { margin-left: 6px; }
+  .crowd { margin-top: 10px; color: var(--ink3); font-size: 12.5px; }
+  .crowd .ppl { display: flex; flex-wrap: wrap; gap: 1px; }
+  .crowd svg { width: 8px; height: 9px; fill: var(--navy); opacity: .75; }
+  .crowd span { display: block; margin-top: 4px; }
+  @media (max-width: 480px) { .crowd svg { width: 6px; height: 7px; } }
   .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
   .choice { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border-radius: 10px; border: 1.5px solid var(--line2); background: #fff; font: inherit; font-weight: 600; color: var(--ink); cursor: pointer; }
   .choice .mk { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 13px; font-weight: 800; }
@@ -52,7 +54,7 @@
 </head>
 <body>
 <div class="card">
-  <div class="top"><h2>Did EPA say yes?</h2><div class="dots" id="dots" aria-hidden="true"></div></div>
+  <div class="top"><h2>What did the EPA decide?</h2><div class="dots" id="dots" aria-hidden="true"></div></div>
   <div id="stage" aria-live="polite"></div>
 </div>
 <script>
@@ -68,9 +70,9 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 function drawDots() {
   dots.replaceChildren(...DATA.asks.map((a, i) => { const d = el("i", i < got.length ? V[a.verdict][3] : i === at ? "now" : "", i < got.length ? V[a.verdict][4] : ""); return d; }));
 }
-function crowd(n) {  // one figure per backer, up to 30, then a count
+function crowd(n) {  // one small figure per commenter, then the count
   const c = el("div", "crowd");
-  c.innerHTML = PERSON.repeat(Math.min(n, 30)) + `<span>${n.toLocaleString()} ${n === 1 ? "commenter" : "commenters"} asked for this</span>`;
+  c.innerHTML = `<div class="ppl">${PERSON.repeat(n)}</div><span>${n.toLocaleString()} ${n === 1 ? "commenter" : "commenters"} asked for this</span>`;
   return c;
 }
 function ask(focus) {

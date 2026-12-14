@@ -74,20 +74,42 @@ comment and answer the significant ones before the rule is final
 ```{=html}
 <figure class="steps">
 <style>
+.steps { container-type: inline-size; }
 .steps ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; }
-.steps li { position: relative; margin: 0; padding: 12px 13px; border: 1px solid rgba(15,23,42,.16); border-radius: 10px; font-size: 14px; line-height: 1.4; color: #3b4658; }
-.steps li b { display: block; font-size: 15.5px; color: #0f1726; margin-bottom: 3px; }
-.steps li small { display: block; margin-top: 8px; font-size: 12.5px; color: #5f6b7e; }
-.steps li.ours { border: 2px solid #0b7f58; padding: 11px 12px; background: #f1f8f5; }
+.steps li { position: relative; margin: 0; padding: 10px 13px 11px; display: grid; grid-template-columns: 28px minmax(0, 1fr); grid-template-areas: "ic meta" "t t" "d d"; column-gap: 10px; align-content: start;
+  border: 1px solid rgba(15,23,42,.12); border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.05), 0 6px 16px -10px rgba(15,23,42,.18);
+  font-size: 14px; line-height: 1.4; color: #3b4658; }
+.steps .ic { grid-area: ic; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: #eef1f6; color: #222d46; }
+.steps .ic svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.steps li b { grid-area: t; display: block; margin: 7px 0 2px; font-size: 15.5px; line-height: 1.3; color: #0f1726; }
+.steps li .d { grid-area: d; }
+.steps li small { grid-area: meta; align-self: center; justify-self: end; text-align: right; font-size: 13px; line-height: 1.25; color: #0f1726; }
+.steps li small span { display: block; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #5f6b7e; }
+.steps li small i { font-style: normal; font-weight: 600; }
+.steps li.ours { border: 1.5px solid #0b7f58; padding: 9.5px 12.5px 10.5px; background: linear-gradient(180deg, #eaf6f0 0%, #ffffff 75%); }
+.steps li.ours .ic { background: #0b7f58; color: #fff; }
 .steps li.ours b { color: #0b7f58; }
-.steps li + li::before { content: "\2192"; position: absolute; left: -20px; top: 50%; transform: translateY(-50%); color: #5f6b7e; font-size: 16px; }
-@media (max-width: 640px) { .steps ol { grid-template-columns: 1fr; } .steps li + li::before { content: "\2193"; left: 50%; top: -12px; transform: translate(-50%, -50%); } .steps li small { margin-top: 3px; } }
+.steps li + li::before { content: ""; position: absolute; left: -21px; top: 50%; width: 20px; height: 20px; transform: translateY(-50%); border-radius: 50%;
+  border: 1px solid rgba(15,23,42,.16); background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4.5 2.5 8 6l-3.5 3.5' fill='none' stroke='%235f6b7e' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px no-repeat; }
+.steps li.ours + li.ours::before { border-color: #0b7f58; background: #0b7f58 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4.5 2.5 8 6l-3.5 3.5' fill='none' stroke='%23ffffff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px no-repeat; }
+@container (max-width: 700px) {
+  .steps li { grid-template-areas: "ic ic" "t t" "d d" "meta meta"; }
+  .steps li small { justify-self: start; text-align: left; margin-top: 8px; }
+}
+@container (max-width: 480px) {
+  .steps ol { grid-template-columns: 1fr; gap: 18px; }
+  .steps li { grid-template-areas: "ic t" "ic d" "ic meta"; }
+  .steps li b { margin-top: 0; }
+  .steps li small { margin-top: 6px; }
+  .steps li small span { display: inline; margin-right: 4px; }
+  .steps li + li::before { left: 50%; top: -9px; transform: translate(-50%, -50%) rotate(90deg); }
+}
 </style>
 <ol>
-<li><b>Proposed rule</b>The agency publishes a draft.<small>Lead rule: Dec 2023</small></li>
-<li class="ours"><b>Public comments</b>Anyone can write in and ask for changes.<small>Lead rule: 60 days</small></li>
-<li class="ours"><b>Agency response</b>The agency answers the significant comments.<small>Lead rule: 3,529 pages</small></li>
-<li><b>Final rule</b>The agency publishes the binding version.<small>Lead rule: Oct 2024</small></li>
+<li><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span><b>Proposed rule</b><span class="d">The agency publishes a draft.</span><small><span>Lead rule</span> <i>Dec 2023</i></small></li>
+<li class="ours"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20.5 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4.3a8 8 0 1 1 15-4.2z"/><path d="M9 10h7M9 13.5h4.5"/></svg></span><b>Public comments</b><span class="d">Anyone can write in and ask for changes.</span><small><span>Lead rule</span> <i>60 days</i></small></li>
+<li class="ours"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21v-9M9.7 21v-9M14.3 21v-9M19 21v-9M2.5 9.5 12 4l9.5 5.5z"/></svg></span><b>Agency response</b><span class="d">The agency answers the significant comments.</span><small><span>Lead rule</span> <i>3,529 pages</i></small></li>
+<li><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m9 14.5 2 2 4-4"/></svg></span><b>Final rule</b><span class="d">The agency publishes the binding version.</span><small><span>Lead rule</span> <i>Oct 2024</i></small></li>
 </ol>
 <figcaption class="figure-caption" style="margin-top:8px">How a federal rule gets made. Undersigned works on the two green steps.</figcaption>
 </figure>
@@ -101,7 +123,7 @@ Each of these five requests has an answer somewhere in EPA's 3,529-page response
 decided?
 
 ```{=html}
-<iframe src="widget-guess.html" title="Did EPA say yes? Guess EPA's decision on five real requests, then read its answer" loading="lazy" style="width:100%;height:290px;border:0"></iframe>
+<iframe src="widget-guess.html" title="What did the EPA decide? Guess EPA's decision on five real requests, then read its answer" loading="lazy" style="width:100%;height:290px;border:0"></iframe>
 ```
 
 ## The problem Undersigned solves
