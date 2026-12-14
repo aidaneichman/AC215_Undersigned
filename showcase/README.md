@@ -4,7 +4,7 @@ Download a file and double-click it. None of them need wifi.
 
 | File | What it is |
 |---|---|
-| `sec-3d.html` | Main screen. The SEC draws itself, then you can explore it |
+| `sec-3d.html` | Starts the pitch. The SEC draws itself, then you can explore it |
 | `quiz.html` | "Did EPA say yes?", full screen, with our QR |
 | `booth-sheet.pdf` | Setup, pitch, and answers to likely questions |
 | `undersigned-qr.pdf` | QR to k8s.undersigned.me |
