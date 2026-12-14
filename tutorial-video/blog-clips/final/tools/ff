@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Remotion's bundled ffmpeg (no system ffmpeg here). Every call holds the shared render lock.
+D=/home/aadil/ac215/undersigned/blog-gifs/final/node_modules/@remotion/compositor-linux-x64-gnu
+export LD_LIBRARY_PATH="$D:$HOME/.local/share/chrome-libs/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
+exec flock /home/aadil/ac215/undersigned/blog-gifs/render.lock "$D/ffmpeg" -hide_banner -loglevel error "$@"
