@@ -10,6 +10,8 @@ MS2 docket: EPA-HQ-OW-2022-0801 (Lead and Copper Rule Improvements, 88 FR 84878)
 
 **Oversight**, the application, is live at <https://k8s.undersigned.me>, on the GKE cluster.
 
+**Video** (5:56, the problem, the app, the architecture and a live demo): <https://www.youtube.com/watch?v=wlJiD5MKYRo>
+
 | Section | For |
 |---|---|
 | [Quick start](#quick-start) | Run Oversight locally in one command, no keys |
