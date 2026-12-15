@@ -25,7 +25,7 @@ other-links:
     href: https://github.com/aidaneichman/ac215_Undersigned
   - text: Demo video
     icon: play-btn
-    href: https://www.youtube.com/watch?v=TBD  # replace with the demo video before the course PR
+    href: https://www.youtube.com/watch?v=wlJiD5MKYRo
 include-in-header:
   - text: |
       <style>
