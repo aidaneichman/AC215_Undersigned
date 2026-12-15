@@ -5,6 +5,11 @@ training comments plus each rule's preamble paragraphs from gs://BUCKET/linking-
 
     uv run --group pipeline python vertex/pipeline.py --image IMAGE_URI            # compile and run
     uv run --group pipeline python vertex/pipeline.py --image IMAGE_URI --compile-only
+    uv run --group pipeline python vertex/pipeline.py --image IMAGE_URI --name RUN --wait  # wait for the gate
+
+The gate step's `promotion.json` records the commit, the linking set's DVC hashes (read from
+data/linking.dvc and data/linking-extra.dvc) and what started the run (`--trigger`, the GitHub
+Actions run URL when .github/workflows/retrain.yml starts it).
 
 Every step runs the linker-train image, the same one `vertex/submit.sh` trains with, and reads and
 writes the bucket through Vertex's /gcs/ mount. The served model is gs://BUCKET/serving/linker/;
@@ -13,7 +18,9 @@ writes the bucket through Vertex's /gcs/ mount. The served model is gs://BUCKET/
 
 import argparse
 import os
+import re
 import time
+from pathlib import Path
 
 from kfp import compiler, dsl
 
@@ -21,6 +28,18 @@ PROJECT = os.environ.get("GCP_PROJECT", "ac215-undersigned")
 REGION = os.environ.get("REGION", "us-central1")
 BUCKET = os.environ.get("BUCKET", "ac215-undersigned-data")
 IMAGE = "linker-train"  # replaced by --image before compiling
+REPO = Path(__file__).resolve().parents[2]
+
+
+def data_version(repo: Path = REPO) -> str:
+    """The linking set's version: the md5 of each DVC pointer the train step reads."""
+    parts = []
+    for name in ("linking", "linking-extra"):
+        pointer = repo / "data" / f"{name}.dvc"
+        if pointer.exists():
+            m = re.search(r"md5: (\w+)", pointer.read_text())
+            parts.append(f"{name} {m.group(1) if m else '?'}")
+    return ", ".join(parts)
 
 
 def build(image: str, gpu: bool):
@@ -56,26 +75,36 @@ def build(image: str, gpu: bool):
         )
 
     @dsl.container_component
-    def promote(run_name: str):
+    def promote(run_name: str, commit: str, data_version: str, trigger: str):
         return dsl.ContainerSpec(
             image=image,
             command=["sh", "-c"],
             args=[
-                f'python src/main.py --data {data} promote --run {runs}/"$0" '
-                f"--serve /gcs/{BUCKET}/serving/linker",
+                f'GIT_COMMIT="$1" DATA_VERSION="$2" TRIGGER="$3" python src/main.py --data {data} '
+                f'promote --run {runs}/"$0" --serve /gcs/{BUCKET}/serving/linker',
                 run_name,
+                commit,
+                data_version,
+                trigger,
             ],
         )
 
     @dsl.pipeline(name="undersigned-linker", description="Train, score and gate the section linker")
-    def pipeline(run_name: str, epochs: int = 4, wandb_key: str = "", commit: str = ""):
+    def pipeline(
+        run_name: str,
+        epochs: int = 4,
+        wandb_key: str = "",
+        commit: str = "",
+        data_version: str = "",
+        trigger: str = "",
+    ):
         t = train(run_name=run_name, epochs=epochs, wandb_key=wandb_key, commit=commit)
         t.set_display_name("train").set_cpu_limit("16").set_memory_limit("60G")
         if gpu:
             t.set_accelerator_type("NVIDIA_TESLA_T4").set_accelerator_limit(1)
         r = report(run_name=run_name).after(t)
         r.set_display_name("evaluate").set_cpu_limit("4").set_memory_limit("16G")
-        p = promote(run_name=run_name).after(r)
+        p = promote(run_name=run_name, commit=commit, data_version=data_version, trigger=trigger).after(r)
         p.set_display_name("gate and promote").set_cpu_limit("4").set_memory_limit("16G")
 
     return pipeline
@@ -88,6 +117,9 @@ def main() -> None:
     ap.add_argument("--gpu", action="store_true", help="train on a T4 (needs GPU quota)")
     ap.add_argument("--compile-only", action="store_true")
     ap.add_argument("--out", default="vertex/pipeline.json")
+    ap.add_argument("--name", help="run name, default linker-MMDD-HHMM")
+    ap.add_argument("--trigger", default=os.environ.get("TRIGGER", "manual"), help="what started the run")
+    ap.add_argument("--wait", action="store_true", help="wait for the run, then print the gate decision")
     args = ap.parse_args()
     compiler.Compiler().compile(build(args.image, args.gpu), args.out)
     print("compiled", args.out)
@@ -96,7 +128,7 @@ def main() -> None:
     from google.cloud import aiplatform
 
     aiplatform.init(project=PROJECT, location=REGION, staging_bucket=f"gs://{BUCKET}/pipeline-root")
-    name = f"linker-{time.strftime('%m%d-%H%M')}"
+    name = args.name or f"linker-{time.strftime('%m%d-%H%M')}"
     job = aiplatform.PipelineJob(
         display_name=name,
         template_path=args.out,
@@ -106,12 +138,17 @@ def main() -> None:
             "epochs": args.epochs,
             "wandb_key": os.environ.get("WANDB_API_KEY", ""),
             "commit": args.image.rsplit(":", 1)[-1],  # build.sh tags the image with the commit
+            "data_version": data_version(),
+            "trigger": args.trigger,
         },
         enable_caching=False,
     )
     job.submit()
     print("submitted", job.resource_name)
     print(f"https://console.cloud.google.com/vertex-ai/pipelines/runs?project={PROJECT}")
+    print(f"gate decision: gs://{BUCKET}/linker-runs/{name}/promotion.json")
+    if args.wait:
+        job.wait()
 
 
 if __name__ == "__main__":

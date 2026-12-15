@@ -225,6 +225,8 @@ Under load, `infra/loadtest/run.sh` sends read-only requests from 80 simulated u
 
 `.github/workflows/deploy.yml` runs after `ci` succeeds on `main`. It builds Oversight's page, builds a new image from the one now serving (`outcome-graph/Dockerfile.update`: the serving image plus this commit's `src/` and `web/dist`), pushes it to Artifact Registry tagged with the commit, and runs `pulumi up` with that image as the stack's `oversightImage`, so Pulumi stays the owner of the Deployment. It then waits for the rollout and moves the `live` tag to the new image. The runner authenticates with Workload Identity Federation as `github-deploy`, which can push images, read the project and write Pulumi's state; there is no key file in the repository or its secrets.
 
+`.github/workflows/retrain.yml` retrains the linker when the linking set's DVC pointers or linker-train's training code change, on GitHub's `ubuntu-24.04` with Workload Identity Federation, like deploy.yml ([The pipeline](#the-pipeline)).
+
 New rule data needs a full image build, because the built rules are not in the repository: `infra/scripts/build-oversight.sh` copies them from the bucket and builds with Cloud Build, then `pulumi config set undersigned:oversightImage <digest>`, `pulumi up`, and the `live` tag is moved to it. The next merge builds from that image. The API's image on the cluster is updated the same way (`apiImage`), by hand.
 
 ### The rule intake job
@@ -400,9 +402,19 @@ The two runs agree on every test passage, so the seed and the data version repro
 
 The gate rejected it, wrongly. The run gets 318 of 490 right, 0.64898, and the served model's `linker.json` stores the same score rounded to 0.649, so "at least as good" failed on rounding. The check now compares at the stored precision (`no_worse` in `src/linker/promote.py`, with tests), and the same decision rerun on this run promotes it. The run ranks every test passage the same as `in`, which was then served, so the API did not change. `in-pre` (65.5%, stored as 0.6551) replaced `in` on 29 Oct after passing the same gate (`docs/evidence/linker-train/in-pre/promotion.json`).
 
-One gap: the pipeline's train step (`vertex/pipeline.py`) still trains the plain `in` recipe, without `preamble_queries`, so a run today reproduces `in` (64.9% on both runs above) and the gate would refuse it against `in-pre` (65.5%). Updating the step is planned for MS5.
+The pipeline's train step now trains the served recipe, `in-pre` with `preamble_queries` (#142). Its run `linker-1213-1117` reproduced the served model's 65.5% top-1 on the 490 test passages. It beat hybrid search by 12.9 points (8.0 to 17.2) and was promoted (`gs://ac215-undersigned-data/linker-runs/linker-1213-1117/promotion.json`).
 
-The same gate is the retraining trigger MS5 needs: a new docket's citing letters come in, the pipeline trains, and the API only changes if the new model wins.
+**From promotion to serving.** A promoted model is served on the API's next deploy with no other step. Each `api-service/cloudrun/deploy.sh` build copies `gs://ac215-undersigned-data/serving/linker/` into the image ([The API on Cloud Run](#the-api-on-cloud-run-deployment-and-monitoring)).
+
+**Retraining on new data or a code change** (#143). `.github/workflows/retrain.yml` starts the pipeline on every push to `main` that changes the linking set's DVC pointers (`data/linking.dvc`, `data/linking-extra.dvc`) or linker-train's training code. Docs and tests don't start it. It syncs the linking set at that commit to the bucket paths the pipeline reads, builds the image for the commit, and submits a run named `linker-gh-<commit>-<run number>`. The gate step records its decision in that run's `promotion.json`, with the commit, the DVC hashes and the GitHub Actions run's URL. A manual run with `wait` also writes the decision into the job summary. The API changes only if the new model passes the gate.
+
+**How new citing letters reach the linking set.** The pipeline stages already find each new letter's citations. data-collector, data-processor, campaign-builder and rule-passages run first. Then passage-stage writes `passages.parquet` (with `text_masked`, the citations hidden) and `links.parquet` (each passage's cited sections) for the docket. Turning those into linking-set rows is not automated. The frozen set was built by the 11 Oct linking test, whose code is not in this repository. The rows are `qid`, `docket`, `comment`, `org`, `section` (one per passage), `raw`, `masked`, `para`, `para_status`, `words` and `n_cites`, plus the rule's documents, sections and chunks in `rules/<docket>.json`. For a new docket today, by hand:
+
+1. Write its passages as rows in `data/linking/train.json`, splitting by letter, never by passage. For a passage that cites several sections, use its first cited one. The old set used the first or the last, with no fixed rule ([multi-label evidence](docs/evidence/linker-train/multi-label/)). Add the rule as `data/linking/rules/<docket>.json`.
+2. Leave `test.json` and `baselines/` unchanged. The gate compares every run on the same 490 test passages and the saved hybrid-search ranks, so new letters go to training only.
+3. `uv run dvc add data/linking && uv run dvc push`, then commit `data/linking.dvc` to `main`. The workflow retrains, and the gate decides.
+
+A script for steps 1 and 2 is not in MS5. It would first need the team to agree on how to label passages that cite several sections.
 
 ## Testing
 
@@ -416,7 +428,7 @@ Every container has unit tests that run offline (Oversight's include the Copilot
 
 **Several sections per passage.** The linker returns a first section and any others within 0.03 of its score. On passages that cite two or more sections, its lead over hybrid search is not statistically clear (+0.02 F1, interval -0.02 to +0.07). On all citing passages it is (+0.07). The two-person agreement sample that would set a ceiling for this (`linker-train/agreement/`, 60 passages) has one labeller so far (#174).
 
-**Retraining is not triggered by new data.** The pipeline trains the served recipe and gates the result, but no step turns a new docket's citing letters into linking-set examples, and nothing starts the pipeline on a change (#143). The gate's thresholds are in `linker-train/README.md`. Serving a promoted model without a redeploy of the API is #144.
+**New letters reach the linking set by hand.** Retraining starts by itself when the linking set or the training code changes, but turning a new docket's citing passages into linking-set rows is a manual step ([The pipeline](#the-pipeline)).
 
 **Issues are provisional.** The comment analysis groups claims into issues from pairs a model judged the same or different (Leiden). On the full lead and copper run that gives 6,153 issues, 1,787 with more than one claim; merges are right about 91% of the time, and about a third of pairs judged the same end up in separate issues. Staff can merge those by hand in the workspace. Counts on the analysis pages change when the bundle is rebuilt from the judged graph (#158).
 

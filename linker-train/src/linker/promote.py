@@ -4,12 +4,16 @@ A run is promoted only when, on the frozen test set,
 1. it beats hybrid search: the lower end of the paired top-1 difference is above zero, and
 2. it is at least as good as the model now served (top-1 point estimates; the served model's
    linker.json carries its own).
-The decision and its numbers are written either way, so a rejected run says why.
+The decision and its numbers are written either way, so a rejected run says why. `provenance` adds
+what the run was trained from (commit, data version) and what started it, so each decision can be
+traced to the change that triggered it.
 """
 
 from __future__ import annotations
 
 import json
+import os
+from datetime import UTC, datetime
 from pathlib import Path
 
 from linker import data as D
@@ -51,4 +55,17 @@ def decide(root: Path, run: Path, served: Path | None) -> dict:
         "served_acc@1": served_acc,
         "checks": checks,
         "promote": all(checks.values()),
+    }
+
+
+def provenance(env: dict | None = None) -> dict:
+    """Where a decision came from, read from the environment the pipeline's gate step sets:
+    GIT_COMMIT (the image's commit), DATA_VERSION (the linking set's DVC hashes) and TRIGGER (for a
+    GitHub Actions run, its URL). Unset values are recorded as null."""
+    env = os.environ if env is None else env
+    return {
+        "commit": env.get("GIT_COMMIT") or None,
+        "data_version": env.get("DATA_VERSION") or None,
+        "trigger": env.get("TRIGGER") or None,
+        "decided_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }

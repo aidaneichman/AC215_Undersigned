@@ -87,3 +87,24 @@ def test_decide_rejects_a_run_that_does_not_beat_hybrid(tmp_path, monkeypatch):
     assert out["checks"]["beats_hybrid"] is False
     assert out["promote"] is False
     assert out["minus_hybrid_points"] == [0.0, 0.0, 0.0]
+
+
+# --------------------------------------------------------------------------- provenance
+
+
+def test_provenance_records_commit_data_and_trigger():
+    env = {
+        "GIT_COMMIT": "abc1234",
+        "DATA_VERSION": "linking b888e43e",
+        "TRIGGER": "https://github.com/x/y/actions/runs/1",
+    }
+    out = promote.provenance(env)
+    assert out["commit"] == "abc1234"
+    assert out["data_version"] == "linking b888e43e"
+    assert out["trigger"].endswith("/runs/1")
+    assert out["decided_at"].endswith("Z")
+
+
+def test_provenance_unset_values_are_null():
+    out = promote.provenance({"GIT_COMMIT": ""})
+    assert out["commit"] is None and out["data_version"] is None and out["trigger"] is None

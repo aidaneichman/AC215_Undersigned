@@ -1,0 +1,123 @@
+# Retrain the linker when its data or its code changes (MS5 C2, issue #143).
+#
+# A push to main that changes the linking set's DVC pointers (data/linking.dvc,
+# data/linking-extra.dvc) or linker-train's training code starts the Vertex AI pipeline
+# (linker-train/vertex/pipeline.py): train the served recipe, evaluate, then gate and promote.
+# Docs, tests, hill/ and agreement/ do not start a run.
+#
+# The job:
+#   1. pulls the linking set at the commit's DVC pointers and syncs it to the bucket paths the
+#      pipeline reads (gs://BUCKET/linking, gs://BUCKET/linking-extra), so a pointer change is the
+#      data the run trains on;
+#   2. builds the linker-train image for the commit in Cloud Build (vertex/build.sh, skipped if
+#      it exists) and submits the pipeline, named linker-gh-<commit>-<run number>.
+# The gate step records its decision in gs://BUCKET/linker-runs/<run>/promotion.json, with the
+# commit, the DVC hashes and this workflow run's URL. A pipeline run takes about 4.5 hours on CPU,
+# so by default the job submits and exits. A manual run with `wait` set waits for the gate and
+# writes its decision into the job summary.
+#
+# Runs on GitHub's ubuntu-24.04, not the CI runner, because it needs the Google login.
+# Repository variables (Settings > Secrets and variables > Actions > Variables):
+#   GCP_WIF_PROVIDER   as for deploy.yml
+#   GCP_TRAIN_SA       optional: a service account for training; without it, GCP_DEPLOY_SA is used
+# The account needs Vertex AI user, Cloud Build editor, Artifact Registry writer, object admin on
+# the data bucket and on Cloud Build's source bucket, and act-as on the Vertex runtime account.
+# Optional secret: WANDB_API_KEY (without it the run trains and is not logged to W&B).
+name: retrain
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - data/linking.dvc
+      - data/linking-extra.dvc
+      - linker-train/**
+      - "!linker-train/**/*.md"
+      - "!linker-train/tests/**"
+      - "!linker-train/hill/**"
+      - "!linker-train/agreement/**"
+      - "!linker-train/logs/**"
+  workflow_dispatch:
+    inputs:
+      wait:
+        description: Wait for the gate (about 4.5 hours) and write its decision into the summary
+        type: boolean
+        default: false
+      epochs:
+        description: Training epochs
+        type: number
+        default: 4
+
+permissions:
+  contents: read
+  id-token: write              # Workload Identity Federation
+
+concurrency:
+  group: retrain               # one run at a time: each one rewrites the bucket's linking set
+  cancel-in-progress: false
+
+env:
+  BUCKET: ac215-undersigned-data
+  GCP_PROJECT: ac215-undersigned
+  REGION: us-central1
+
+jobs:
+  retrain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ inputs.wait && 350 || 60 }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_TRAIN_SA || vars.GCP_DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Pull the linking set at this commit's DVC pointers
+        run: uv run --only-group dev dvc pull data/linking.dvc data/linking-extra.dvc
+
+      - name: Sync it to the bucket paths the pipeline reads
+        run: |
+          gcloud storage rsync --recursive --delete-unmatched-destination-objects data/linking "gs://$BUCKET/linking"
+          gcloud storage rsync --recursive --delete-unmatched-destination-objects data/linking-extra "gs://$BUCKET/linking-extra"
+
+      - name: Build the image and start the pipeline
+        id: start
+        working-directory: linker-train
+        env:
+          WANDB_API_KEY: ${{ secrets.WANDB_API_KEY }}
+          TRIGGER: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          NAME="linker-gh-$(git rev-parse --short HEAD)-${{ github.run_number }}"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          IMAGE="$(vertex/build.sh)"
+          uv run --only-group pipeline python vertex/pipeline.py --image "$IMAGE" --name "$NAME" \
+            --epochs "${{ inputs.epochs || 4 }}" ${{ inputs.wait && '--wait' || '' }}
+
+      - name: Record the run
+        if: always() && steps.start.outputs.name
+        env:
+          NAME: ${{ steps.start.outputs.name }}
+        run: |
+          DECISION="gs://$BUCKET/linker-runs/$NAME/promotion.json"
+          {
+            echo "## Linker retraining: \`$NAME\`"
+            echo
+            echo "Data: $(grep -h 'md5:' data/linking.dvc data/linking-extra.dvc | tr -s ' ' | paste -sd ',' -)"
+            echo
+            echo "Pipeline runs: https://console.cloud.google.com/vertex-ai/pipelines/runs?project=$GCP_PROJECT"
+            echo
+            if gcloud storage cat "$DECISION" > promotion.json 2>/dev/null; then
+              echo "### Gate decision"
+              echo '```json'
+              cat promotion.json
+              echo '```'
+            else
+              echo "The gate decision will be written to \`$DECISION\` when the run finishes."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
