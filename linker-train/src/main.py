@@ -304,10 +304,10 @@ def cmd_promote(args):
     """Gate a run against hybrid search and the served model; export it to --serve if it passes."""
     import shutil
 
-    from linker.promote import decide
+    from linker.promote import decide, provenance
 
     run, serve = Path(args.run), Path(args.serve)
-    decision = decide(data_root(args.data), run, serve if serve.exists() else None)
+    decision = decide(data_root(args.data), run, serve if serve.exists() else None) | provenance()
     print(json.dumps(decision, indent=1))
     (run / "promotion.json").write_text(json.dumps(decision, indent=1))
     if not decision["promote"]:
