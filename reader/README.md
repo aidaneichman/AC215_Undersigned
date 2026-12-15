@@ -44,6 +44,29 @@ With the fake model the linker's own numbers reproduce the README's: 65.5% top-1
 90.2% top-5 on the 490 passages, 98 of them flagged. The fake model answers each flagged passage
 with the linker's first section, so the cascade rows match the linker until a real model runs.
 
+## Results (frozen test set, 2026-12-13)
+
+All 490 frozen test passages, 98 of them flagged. Small reader Haiku 5.5, large reader Sonnet 5.5.
+Cost is per 1,000 passages of the whole set, at Anthropic list prices.
+
+| Method | Top-1 (95% interval) | Top-5 | $ per 1,000 |
+|---|---|---|---|
+| Linker alone | 65.5% (60.6 to 70.5) | 90.2% | 0.00 |
+| Linker + Haiku | 67.8% (63.0 to 72.4) | 90.2% | 0.08 |
+| Linker + Haiku, then Sonnet (cascade) | 68.4% (63.5 to 72.9) | 90.2% | 0.90 |
+| Linker + Sonnet only (`--large-only`) | 67.8% (62.9 to 72.3) | 90.2% | 2.16 |
+
+- The cascade adds 2.9 points of top-1 over the linker, but the 95% intervals overlap, so the
+  gain is not yet significant. It is below the offline replay in `docs/ms5-plan.md` (70.7% at $1.33).
+- In the cascade, Haiku settled 61 of the 98 flagged passages and Sonnet settled 12. The other 25
+  went to the human queue: 13 because both readers were unsure, and 12 because Sonnet's pick was
+  more than one rank from the linker's. Queued passages are scored on their provisional answer.
+- Sending everything to Sonnet costs 2.4 times as much as the cascade and is no more accurate.
+- The quote check rejected 4 answers in the cascade (6 with Sonnet only); those answers counted as
+  unsure.
+
+Top-5 does not move because the readers only reorder the linker's candidates.
+
 ## Not built yet
 
 - `POST /link/read` in api-service.
