@@ -70,6 +70,9 @@ Top-5 does not move because the readers only reorder the linker's candidates.
 ## Not built yet
 
 - `POST /link/read` in api-service.
-- Writing the human queue to GCS (it is a local JSONL file for now) and a page to review it.
+- A batch Cloud Run job that runs the cascade on flagged passages and writes the human queue to GCS
+  (it is a local JSONL file for now). Per `docs/ms5-plan.md` G1, the reader stays a batch job rather
+  than Pub/Sub + KEDA workers.
+- A page in Oversight to review the human queue.
 - The `vertex` backend has not run: the project has no Vertex quota for Claude yet.
-- Prompt tuning (GEPA) on the training passages, and Pub/Sub + KEDA workers (MS5).
+- Prompt tuning (GEPA) on the training passages.
