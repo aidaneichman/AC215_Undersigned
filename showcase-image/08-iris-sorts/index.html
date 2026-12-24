@@ -1,0 +1,96 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:1600px;height:900px;overflow:hidden;background:#F2ECDD}</style></head><body>
+<svg id="S" width="1600" height="900" viewBox="0 0 1600 900" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="iris" viewBox="0 0 100 130" overflow="visible">
+<clipPath id="ib"><path d="M50 4C50 4 12 58 12 86a38 38 0 0 0 76 0C88 58 50 4 50 4Z"/></clipPath>
+<path d="M50 4C50 4 12 58 12 86a38 38 0 0 0 76 0C88 58 50 4 50 4Z" fill="#4f86ea"/>
+<g clip-path="url(#ib)"><ellipse cx="38" cy="66" rx="44" ry="72" fill="#7fb0f5"/></g>
+<circle cx="50" cy="80" r="21" fill="#fff"/>
+<g transform="rotate(-90 50 80)" fill="none" stroke-width="9">
+<circle cx="50" cy="80" r="10" stroke="#3ddc97" stroke-dasharray="13.82 62.83"/>
+<circle cx="50" cy="80" r="10" stroke="#f5c451" stroke-dasharray="3.77 62.83" stroke-dashoffset="-13.82"/>
+<circle cx="50" cy="80" r="10" stroke="#a98bff" stroke-dasharray="4.4 62.83" stroke-dashoffset="-17.59"/>
+<circle cx="50" cy="80" r="10" stroke="#8b9bb4" stroke-dasharray="10.68 62.83" stroke-dashoffset="-21.99"/>
+<circle cx="50" cy="80" r="10" stroke="#ff6b6b" stroke-dasharray="30.16 62.83" stroke-dashoffset="-32.67"/></g>
+<circle cx="50" cy="80" r="6.2" fill="#05070d"/><circle cx="53.4" cy="76.4" r="2.5" fill="#fff"/>
+<path d="M43 110Q50 116 57 110" fill="none" stroke="#0b1a3d" stroke-width="3" stroke-linecap="round"/>
+</symbol>
+<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .2  0 0 0 0 .15  0 0 0 0 .1  0 0 0 -1.6 1.05"/></filter>
+</defs>
+<rect width="1600" height="900" fill="#F2ECDD"/>
+<g id="g"></g>
+<rect width="1600" height="900" filter="url(#grain)" opacity="0.12" style="mix-blend-mode:multiply"/></svg>
+<script>
+let s=7;function R(){s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+const NS='http://www.w3.org/2000/svg';function E(par,tag,at,txt){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);(typeof par=='string'?document.getElementById(par):par).appendChild(e);if(txt)e.textContent=txt;return e}
+const INK='#141B2E',PAPER='#FFFBF1',FLOOR=836;
+const V={dec:{c:'#E2492D',d:'#D03F24',e:'#9E2A14',n:48},noc:{c:'#8C97B0',d:'#7E89A3',e:'#5A6580',n:28},ado:{c:'#2E9461',d:'#27855A',e:'#17603B',n:17},par:{c:'#E3A92B',d:'#D69B1C',e:'#A6740A',n:7}};
+const g='g';
+// floor
+E(g,'rect',{x:0,y:FLOOR,width:1600,height:64,fill:'#E4DCC8'});
+E(g,'rect',{x:0,y:FLOOR,width:1600,height:5,fill:INK});
+// title
+E(g,'text',{x:58,y:130,'font-family':'Georgia, serif','font-weight':700,'font-size':88,fill:INK,'letter-spacing':-1},'2,720 asks, sorted.');
+// comment card
+function card(p,x,y,w,h,rot,tag){const gg=E(p,'g',{transform:`translate(${x} ${y}) rotate(${rot})`});
+ E(gg,'path',{d:`M${-w/2+10},${-h/2} h${w-20} a10 10 0 0 1 10 10 v${h-20} a10 10 0 0 1 -10 10 h${-(w-58)} l-20,22 v-22 h-18 a10 10 0 0 1 -10 -10 v${-(h-20)} a10 10 0 0 1 10 -10z`,fill:PAPER,stroke:INK,'stroke-width':7,'stroke-linejoin':'round'});
+ const n=3;for(let i=0;i<n;i++)E(gg,'rect',{x:-w/2+16,y:-h/2+16+i*(h-32)/n,width:(w-32)*(i==n-1?.55:1),height:11,rx:5.5,fill:INK});if(tag){E(gg,'rect',{x:w/2-34,y:-h/2-16,width:44,height:44,rx:8,fill:tag,stroke:INK,'stroke-width':6})}return gg}
+// bins
+const BW=172,GAP=20,BH=150,X0=814,SH=11.6;
+const order=['par','ado','noc','dec'];
+const tops={};
+order.forEach((k,i)=>{const v=V[k],x=X0+i*(BW+GAP),by=FLOOR-BH;
+ // back of box
+ E(g,'rect',{x:x+6,y:by-16,width:BW-12,height:30,fill:v.d,stroke:INK,'stroke-width':6,'stroke-linejoin':'round'});
+ // sheets
+ for(let j=0;j<v.n;j++){const y=by+6-(j+1)*SH,dx=(R()-.5)*14,w=BW-40+(R()-.5)*8;
+  E(g,'rect',{x:x+20+dx,y,width:w,height:SH-1.6,rx:2,fill:R()<.3?v.d:v.c,stroke:v.e,'stroke-width':1.6});
+  }
+ tops[k]=[x+BW/2,by+6-v.n*SH];
+ // front
+ E(g,'path',{d:`M${x-4},${by} h${BW+8} l-8,${BH} h${-(BW-8)}z`,fill:v.c,stroke:INK,'stroke-width':6,'stroke-linejoin':'round'});
+ E(g,'rect',{x:x-10,y:by-8,width:BW+20,height:22,rx:6,fill:v.c,stroke:INK,'stroke-width':6});
+ // glyph plate
+ const cx=x+BW/2,cy=by+BH/2+12,st={stroke:PAPER,'stroke-width':20,'stroke-linecap':'butt',fill:'none'};
+ E(g,'rect',{x:cx-48,y:cy-48,width:96,height:96,rx:10,fill:INK});
+ if(k=='dec'){E(g,'path',{d:`M${cx-26},${cy-26}L${cx+26},${cy+26}M${cx+26},${cy-26}L${cx-26},${cy+26}`,...st})}
+ if(k=='noc'){E(g,'path',{d:`M${cx-28},${cy-15}h56M${cx-28},${cy+15}h56`,...st,'stroke-width':17})}
+ if(k=='ado'){E(g,'path',{d:`M${cx-30},${cy+2}l18,20l40,-44`,...st,'stroke-width':18})}
+ if(k=='par'){E(g,'rect',{x:cx-26,y:cy-26,width:52,height:52,fill:'none',stroke:PAPER,'stroke-width':7});E(g,'rect',{x:cx-26,y:cy-26,width:26,height:52,fill:PAPER})}
+});
+// unsorted pile
+const PX=44,PW=230;let py=FLOOR;
+for(let j=0;j<11;j++){const h=20,dx=(R()-.5)*26,w=PW+(R()-.5)*26;py-=h;
+ E(g,'rect',{x:PX+dx,y:py,width:w,height:h-1.5,rx:2,fill:['#FFFBF1','#EFE7D3','#FFFBF1','#E6DDC7'][j%4],stroke:INK,'stroke-width':3});}
+card(g,PX+PW/2-6,py-44,170,96,-5);
+// Iris
+const IW=372,IH=484,IX=262,IY=FLOOR-IH+8;
+E(g,'ellipse',{cx:IX+IW/2,cy:FLOOR+16,rx:150,ry:13,fill:'#CFC6AF'});
+const arm={fill:'none',stroke:INK,'stroke-width':20,'stroke-linecap':'round'};
+const lhx=PX+PW-34,lhy=py-52,hx=IX+IW+92,hy=IY+150;
+E(g,'path',{d:`M${IX+95},${IY+350} Q${IX+0},${IY+372} ${lhx},${lhy}`,...arm});
+E(g,'path',{d:`M${IX+285},${IY+345} Q${IX+400},${IY+330} ${hx},${hy}`,...arm});
+// body (inline so the pupil can look at the flying card)
+const ig=E(g,'g',{transform:`translate(${IX} ${IY}) scale(${IW/100})`});
+ig.innerHTML=`<clipPath id="ib2"><path d="M50 4C50 4 12 58 12 86a38 38 0 0 0 76 0C88 58 50 4 50 4Z"/></clipPath>
+<path d="M50 4C50 4 12 58 12 86a38 38 0 0 0 76 0C88 58 50 4 50 4Z" fill="#4f86ea"/>
+<g clip-path="url(#ib2)"><ellipse cx="38" cy="66" rx="44" ry="72" fill="#7fb0f5"/></g>
+<circle cx="50" cy="80" r="21" fill="#fff"/>
+<g transform="rotate(-90 50 80)" fill="none" stroke-width="9">
+<circle cx="50" cy="80" r="10" stroke="#3ddc97" stroke-dasharray="13.82 62.83"/>
+<circle cx="50" cy="80" r="10" stroke="#f5c451" stroke-dasharray="3.77 62.83" stroke-dashoffset="-13.82"/>
+<circle cx="50" cy="80" r="10" stroke="#a98bff" stroke-dasharray="4.4 62.83" stroke-dashoffset="-17.59"/>
+<circle cx="50" cy="80" r="10" stroke="#8b9bb4" stroke-dasharray="10.68 62.83" stroke-dashoffset="-21.99"/>
+<circle cx="50" cy="80" r="10" stroke="#ff6b6b" stroke-dasharray="30.16 62.83" stroke-dashoffset="-32.67"/></g>
+<circle cx="52.6" cy="77.6" r="6.2" fill="#05070d"/><circle cx="55.6" cy="74.4" r="2.4" fill="#fff"/>
+<path d="M41 109Q50 118 59 109" fill="none" stroke="#0b1a3d" stroke-width="3.2" stroke-linecap="round"/>`;
+E(g,'circle',{cx:lhx,cy:lhy,r:17,fill:INK});
+function trail(d){E(g,'path',{d,fill:'none',stroke:INK,'stroke-width':7,'stroke-dasharray':'1 20','stroke-linecap':'round'})}
+const [dx_,dy_]=tops.dec,[nx,ny]=tops.noc;
+trail(`M${hx+20},${hy-70} C${hx+90},${hy-330} ${dx_-340},56 ${dx_-180},70`);
+trail(`M${hx+70},${hy-30} C${hx+150},${hy-170} ${nx-170},${ny-150} ${nx-80},${ny-120}`);
+card(g,hx+16,hy-30,150,100,12);
+E(g,'circle',{cx:hx,cy:hy,r:17,fill:INK});
+card(g,dx_-128,92,140,94,14,V.dec.c);
+card(g,nx-30,ny-98,140,94,20,V.noc.c);
+// motion ticks
+</script></body></html>

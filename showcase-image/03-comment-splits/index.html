@@ -1,0 +1,44 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:1600px;height:900px;overflow:hidden}svg{display:block;position:absolute;left:0;top:0}</style></head><body><svg id="S" width="1600" height="900" viewBox="0 0 1600 900"><defs id="defs"></defs><g id="g"></g><g id="top"></g><rect id="gr" width="1600" height="900" opacity="0.10" style="mix-blend-mode:multiply"/></svg><script>
+const NS='http://www.w3.org/2000/svg';
+function E(par,tag,at){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);(typeof par=='string'?document.getElementById(par):par).appendChild(e);return e}
+let seed=19;function R(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}
+const INK='#141B2E',CREAM='#F2ECDD',PAPER='#FFFBF1',GREEN='#2E9461',OCHRE='#E3A92B',SLATE='#8C97B0',RED='#E2492D',STONE='#B9B2A3';
+// real counts of 2,720 asks
+const COUNTS={adopted:468,partly:178,nochange:775,declined:1299};
+function segDist(px,py,a,b,c,d){const vx=c-a,vy=d-b,l=vx*vx+vy*vy;let t=((px-a)*vx+(py-b)*vy)/l;t=Math.max(0,Math.min(1,t));return Math.hypot(px-a-t*vx,py-b-t*vy)}
+function check(p,cx,cy,s,col,sw){return E(p,'path',{d:`M${cx-s*.5},${cy+s*.02} L${cx-s*.14},${cy+s*.36} L${cx+s*.5},${cy-s*.38}`,fill:'none',stroke:col,'stroke-width':sw,'stroke-linecap':'butt','stroke-linejoin':'miter'})}
+function cross(p,cx,cy,s,col,sw){return E(p,'path',{d:`M${cx-s*.4},${cy-s*.4} L${cx+s*.4},${cy+s*.4} M${cx+s*.4},${cy-s*.4} L${cx-s*.4},${cy+s*.4}`,fill:'none',stroke:col,'stroke-width':sw,'stroke-linecap':'butt'})}
+const GRAIN=`<filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .2  0 0 0 0 .15  0 0 0 0 .1  0 0 0 -1.6 1.05"/></filter>`;
+
+document.getElementById("defs").innerHTML=GRAIN;document.getElementById("gr").setAttribute("filter","url(#grain)");
+E('g','rect',{width:1600,height:900,fill:CREAM});
+const dx=1120,dy=70,dw=420,dh=680;
+const D2={[GREEN]:'#1F7A4C',[OCHRE]:'#C68D12',[SLATE]:'#727E99',[RED]:'#C4361C'};
+function bez(p,t){const u=1-t;return[u*u*u*p[0]+3*u*u*t*p[2]+3*u*t*t*p[4]+t*t*t*p[6],u*u*u*p[1]+3*u*u*t*p[3]+3*u*t*t*p[5]+t*t*t*p[7]]}
+// ribbon of n strands, one strand per percent of asks; fray>0 lets strand ends stagger
+function strands(par,p,n,col,fray=0,pitch=4.8){const N=120,pts=[];for(let i=0;i<=N;i++)pts.push(bez(p,i/N));
+ const nor=pts.map((q,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(N,i+1)];const tx=b[0]-a[0],ty=b[1]-a[1],l=Math.hypot(tx,ty);return[-ty/l,tx/l]});
+ const off=(o,m=N)=>pts.slice(0,m+1).map((q,i)=>`${(q[0]+nor[i][0]*o).toFixed(1)},${(q[1]+nor[i][1]*o).toFixed(1)}`);
+ const w=n*pitch,M=Math.round(N*(1-fray));E(par,'polygon',{points:off(-w/2,M).concat(off(w/2,M).reverse()).join(' '),fill:D2[col]});
+ for(let k=0;k<n;k++){const o=-w/2+pitch*(k+.5);const m=fray?Math.round(N*(1-fray*R())):N;E(par,'polyline',{points:off(o,m).join(' '),fill:'none',stroke:col,'stroke-width':pitch-1.3})}}
+const x0=404,RP=[x0,575, 740,575, 940,600, 940,840];
+strands('g',RP,48,RED,.3);
+strands('g',[x0,393, 700,393, 800,420, dx-52,420],28,SLATE);
+E('g','rect',{x:dx,y:dy,width:dw,height:dh,rx:8,fill:PAPER,stroke:INK,'stroke-width':7});
+strands('g',[x0,309, 800,309, 860,248, dx+120,248],7,OCHRE);
+strands('g',[x0,251, 800,251, 860,190, dx+dw-90,190],17,GREEN);
+for(const y of [104,336,394,452,510,568,626,684])E('g','rect',{x:dx+40,y,width:(dw-80)*((y==452||y==684)?.55:1),height:22,rx:11,fill:STONE});
+E('g','path',{d:`M90,170 h290 a30 30 0 0 1 30 30 v500 a30 30 0 0 1 -30 30 h-140 l-100,96 l12,-96 h-62 a30 30 0 0 1 -30 -30 v-500 a30 30 0 0 1 30 -30z`,fill:INK});
+for(let k=0;k<8;k++)E('g','rect',{x:102,y:226+k*60,width:(k%3==2?.55:1)*260,height:24,rx:12,fill:CREAM});
+// cut-paper tags instead of round badges
+function tag(cx,cy,s,rot){const g=E('top','g',{transform:`rotate(${rot} ${cx} ${cy})`});E(g,'rect',{x:cx-s/2,y:cy-s/2,width:s,height:s,rx:5,fill:INK});return g}
+let g=tag(dx+dw-84,190,138,-6);check(g,dx+dw-84,190,84,PAPER,25);
+g=tag(dx-52,420,150,4);E(g,'rect',{x:dx-98,y:388,width:92,height:24,fill:PAPER});E(g,'rect',{x:dx-98,y:428,width:92,height:24,fill:PAPER});
+const xp=bez(RP,.56);g=tag(xp[0],xp[1],200,-7);cross(g,xp[0],xp[1],140,PAPER,38);
+// partly: half-filled tag
+{const cx=dx+120,cy=262,s=92;const h=E('top','g',{transform:`rotate(7 ${cx} ${cy})`});
+ document.getElementById('defs').innerHTML+=`<clipPath id="hl"><rect x="${cx-s/2}" y="${cy-s/2}" width="${s/2}" height="${s}"/></clipPath><clipPath id="hr"><rect x="${cx}" y="${cy-s/2}" width="${s/2}" height="${s}"/></clipPath>`;
+ E(h,'rect',{x:cx-s/2,y:cy-s/2,width:s,height:s,rx:5,fill:PAPER,stroke:INK,'stroke-width':7});E(h,'rect',{x:cx-s/2,y:cy-s/2,width:s/2,height:s,fill:INK});
+}
+const t=E('top','text',{x:58,y:118,'font-family':'Georgia, serif','font-weight':'700','font-size':74,fill:INK,'letter-spacing':'-1.2'});t.textContent='2,720 asks. Who won?';
+</script></body></html>
