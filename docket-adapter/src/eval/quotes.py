@@ -8,8 +8,10 @@ the function response-index uses (the share of the quote's 8-word pieces found w
     PYTHONPATH=src uv run python src/eval/quotes.py
 
 Quotes are the committed copies, with contact details masked, so DOCKET's text is masked the same
-way first. Every attachment is searched (letters_full). For LCRI the same quotes are looked for in
-our own letters. Writes data/derived_docket/eval/quotes.json.
+way first. "docket" searches every attachment (letters_full). "docket_first" and "docket_main"
+search only what --text primary and --text main read, a check on that choice that does not use our
+letters. For LCRI the same quotes are looked for in our own letters. Writes
+data/derived_docket/eval/quotes.json.
 """
 
 from __future__ import annotations
@@ -23,6 +25,8 @@ from eval.ours import OURS, masked_like_ours
 from paths import DERIVED, LCRI, PFAS, borrow
 
 FOUND = 0.9
+# Every attachment, then one per record: the first, or the one attachments.py picks.
+FOLDERS = {"docket": "letters_full", "docket_first": "letters_primary", "docket_main": "letters"}
 
 
 def shares(quotes: pd.DataFrame, texts: dict[str, str]) -> pd.Series:
@@ -58,10 +62,15 @@ def main() -> int:
     for d in (LCRI, PFAS):
         quotes = pd.read_parquet(OURS / "derived" / "responses" / d / "entries.parquet")
         quotes = quotes[quotes.excerpt.fillna("").str.split().str.len() >= 8]
-        theirs = pd.read_parquet(DERIVED / "letters_full" / d / "letters.parquet")
-        wanted = theirs[theirs.record_id.isin(set(quotes.record_id))]
-        texts = {r.record_id: masked_like_ours(r.text) for r in wanted.itertuples()}
-        result[d] = {"docket": summarize(quotes, shares(quotes, texts))}
+        result[d] = {}
+        for name, folder in FOLDERS.items():
+            path = DERIVED / folder / d / "letters.parquet"
+            if not path.exists():
+                continue
+            theirs = pd.read_parquet(path)
+            wanted = theirs[theirs.record_id.isin(set(quotes.record_id))]
+            texts = {r.record_id: masked_like_ours(r.text) for r in wanted.itertuples()}
+            result[d][name] = summarize(quotes, shares(quotes, texts))
         mine = OURS / "derived" / "letters" / d / "letters.parquet"
         if mine.exists():
             m = pd.read_parquet(mine)

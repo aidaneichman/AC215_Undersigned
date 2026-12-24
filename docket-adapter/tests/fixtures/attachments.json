@@ -1,0 +1,11 @@
+{
+ "cover": "<<PAGE 1>>\nFrom: Pat Sample <pat@example.test>\nSent: Friday, January 2, 2099 9:00 AM\nTo: Docket\nSubject: Pipe rule\nPlease find our letter attached. Thank you for your time.",
+ "comment": "<<PAGE 1>>\nJanuary 2, 2099\nToy Docket Center\nRe: Docket No. EPA-HQ-OW-2099-0001\nDear Administrator, our members ask for a longer schedule to replace every pipe in the system.",
+ "exhibit": "<<PAGE 1>>\nExhibit A\nA made-up study of toy pipes, with many more words than the letter it came with. A made-up study of toy pipes, with many more words than the letter it came with. A made-up study of toy pipes, with many more words than the letter.",
+ "report": "<<PAGE 1>>\nToy pipes in the modern home: a made-up survey of forty imaginary towns and what their imaginary water tasted like over ten imaginary years of measurement.",
+ "pointer": "<<PAGE 1>>\nPlease see attached.",
+ "blank": "<<PAGE 1>>\n\n<<PAGE 2>>\n",
+ "stamp": "<<PAGE 1>>\nRECEIVED JAN 2 2099",
+ "signers": "<<PAGE 1>>\nfirst_name last_name city state zip\nPat Sample Toytown TS 00001\nRobin Example Toyville TS 00002\nLee Placeholder Toyburg TS 00003",
+ "names_page": "Pat Sample Toytown TS Robin Example Toyville TS Lee Placeholder Toyburg TS Kim Madeup Toyton TS"
+}

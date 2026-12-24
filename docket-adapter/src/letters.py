@@ -13,13 +13,16 @@ The text of a record, and what is taken from it:
     <<ATTACHMENT 1>>, <<PAGE n>> ...   <<COMMENT 2>>, <<PAGE n>> ...    attachment 1
     <<ATTACHMENT 2>> ...               <<COMMENT 3>> ...                the next ones, in order
 
-One letter per record. `--text primary` (the default) keeps the form text and the first attachment,
-the closest match to data-processor, which reads one attachment per record. `--text full` keeps
-every attachment; on some records that is millions of characters of exhibits.
+One letter per record: the form text and one attachment, as data-processor does. `--text main` (the
+default) picks the attachment that is the comment (attachments.py). `--text primary` takes the first
+one, which on some dockets is a cover email. `--text full` keeps every attachment; on some records
+that is millions of characters of exhibits.
 
 A campaign record (a copy count over 1, or a title that says "Mass Comment Campaign", the same test
 data-processor uses) becomes one `campaign_sample` letter, and one row of records.parquet with
-attachment_kind `sample_letter`. When its attachment has a page for every copy, only page 1 is kept.
+attachment_kind `sample_letter`. Such attachments often go on for pages with everyone who signed.
+With `--text main` only the letter is kept (see sample); with the others, page 1 when there is a
+page for every copy.
 
 DOCKET cannot fill some columns. They are left null and listed in processing_report.json.
 """
@@ -39,6 +42,7 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from attachments import choose
 from paths import DATA, DERIVED, EXTERNAL, borrow
 from snapshot import PUBLIC_SUBMISSION, copies, sha256_of
 
@@ -60,6 +64,7 @@ HEADER = re.compile(r"^(?:true|false)\b(?:\s*\n\s*\d+[ \t]*(?=\n|$))?", re.IGNOR
 COLUMNS = {
     "document_id": "Document ID",
     "document_type": "Document Type",
+    "document_subtype": "Document Subtype",
     "title": "Title",
     "first_name": "First Name",
     "last_name": "Last Name",
@@ -73,6 +78,11 @@ COLUMNS = {
     "attachment_files": "Attachment Files",
     "text": "canonical_text",
 }
+
+SAMPLE = 20_000  # characters; a mass mailing's text this long is many letters and their signers
+SIGNED = re.compile(r"\b(?:sincerely|regards|respectfully)\b\s*,", re.IGNORECASE)
+COMMON = "the of to and in a is that for on be are this with as it by not we our i you from or"
+PLAIN_WORDS = frozenset(COMMON.split())
 
 CANNOT_FILL = {
     "signer_hash": "null: First Name and Last Name are blank in the rows seen so far, and names "
@@ -108,17 +118,39 @@ def is_campaign(row: dict) -> bool:
     return copies(row.get("Duplicate Comments")) > 1 or "mass comment campaign" in title
 
 
-def letter_text(row: dict, policy: str = "primary") -> str | None:
+def is_prose(page: str) -> bool:
+    """False for a page of names and addresses: one word in ten is a plain English one in prose."""
+    words = [w.strip(".,;:()\"'") for w in page.casefold().split()]
+    return sum(w in PLAIN_WORDS for w in words) >= 0.1 * len(words)
+
+
+def sample(leaves: list[str], n: int, in_all: int) -> list[str]:
+    """One letter out of a mass mailing's attachment, without the people who signed it.
+
+    A page for every copy, or a very long text, is a bundle: page 1 is the sample. Pages of names
+    are dropped, and each page ends at its "Sincerely"."""
+    if max(len(leaves), in_all) >= n > 1 or sum(map(len, leaves)) > SAMPLE:
+        leaves = leaves[:1]
+    return [SIGNED.split(p)[0] for p in leaves if len(p) <= SAMPLE and is_prose(p)]
+
+
+def letter_text(row: dict, policy: str = "main") -> str | None:
     """The record's letter, or None when nothing readable is left."""
     form, attached = segments(row.get("canonical_text"))
     body = extract.extract_body(form)  # None for "See attached"
     n = copies(row.get("Duplicate Comments"))
     chosen = attached if policy == "full" else attached[:1]
+    if policy == "main":
+        number, _ = choose(body, attached)
+        chosen = [] if number is None else [attached[number]]
+    in_all = sum(len(pages(a)) for a in attached) if policy == "main" else 0
     texts = []
     for segment in chosen:
         leaves = pages(segment)
         if policy == "primary" and n > 1 and len(leaves) >= n:
             leaves = leaves[:1]  # a page per copy: page 1 is the sample
+        if policy == "main" and is_campaign(row):
+            leaves = sample(leaves, n, in_all)
         text = extract.clean_text(" ".join(leaves))
         if text and not extract.is_attachment_pointer(text):
             texts.append(text)
@@ -141,7 +173,7 @@ def load_rows(source: Path, docket: str, bulk: bool = False) -> pd.DataFrame | N
 
 
 def convert(
-    rows: pd.DataFrame, docket: str, count_tokens: Callable[[str], int], policy: str = "primary"
+    rows: pd.DataFrame, docket: str, count_tokens: Callable[[str], int], policy: str = "main"
 ) -> tuple[list[dict], list[dict], list[dict]]:
     """(letter rows, campaign record rows, events) for the docket's public submissions."""
     letters, campaigns, events = [], [], []
@@ -187,7 +219,7 @@ def build(
     source: Path,
     out: Path,
     count_tokens: Callable[[str], int],
-    policy: str = "primary",
+    policy: str = "main",
     bulk: bool = False,
 ) -> dict:
     """Write the four files for one docket and return the report."""
@@ -231,7 +263,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--snapshot", type=Path, default=EXTERNAL)
     ap.add_argument("--source", choices=("release", "bulk"), default="release")
     ap.add_argument("--out", type=Path, default=DERIVED / "letters")
-    ap.add_argument("--text", choices=("primary", "full"), default="primary")
+    ap.add_argument("--text", choices=("main", "primary", "full"), default="main")
     ap.add_argument("--tokenizer", type=Path, default=TOKENIZER)
     args = ap.parse_args(argv)
     if not args.tokenizer.exists():

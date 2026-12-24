@@ -65,7 +65,8 @@
    "received_date": "2099-01-02T05:00Z",
    "duplicate_comments": 1.0,
    "attachment_files": null,
-   "text": "Pipes should be replaced within ten years."
+   "text": "Pipes should be replaced within ten years.",
+   "document_subtype": "Public Comment"
   },
   {
    "document_id": "EPA-HQ-OW-2099-0001-0003",
@@ -82,7 +83,8 @@
    "received_date": "2099-01-03T05:00Z",
    "duplicate_comments": 1.0,
    "attachment_files": "https://example.test/a.pdf",
-   "text": "See attached\n\n<<ATTACHMENT 1>>\n<<PAGE 1>>\nOur members ask for\na longer schedule.\n<<PAGE 2>>\nUnder § 141.84 replacement takes time.\n\n<<ATTACHMENT 2>>\n<<PAGE 1>>\nExhibit of old studies."
+   "text": "See attached\n\n<<ATTACHMENT 1>>\n<<PAGE 1>>\nOur members ask for\na longer schedule.\n<<PAGE 2>>\nUnder § 141.84 replacement takes time.\n\n<<ATTACHMENT 2>>\n<<PAGE 1>>\nExhibit of old studies.",
+   "document_subtype": "Company/Organization Comment"
   },
   {
    "document_id": "EPA-HQ-OW-2099-0001-0004",
@@ -99,7 +101,8 @@
    "received_date": "2099-01-04T05:00Z",
    "duplicate_comments": 3.0,
    "attachment_files": "https://example.test/a.pdf",
-   "text": "See attached file(s)\n\n<<ATTACHMENT 1>>\n<<PAGE 1>>\nDear EPA, protect our water. One\n<<PAGE 2>>\nDear EPA, protect our water. Two\n<<PAGE 3>>\nDear EPA, protect our water. Three"
+   "text": "See attached file(s)\n\n<<ATTACHMENT 1>>\n<<PAGE 1>>\nDear EPA, protect our water. One\n<<PAGE 2>>\nDear EPA, protect our water. Two\n<<PAGE 3>>\nDear EPA, protect our water. Three",
+   "document_subtype": "Mass Mail Campaign"
   },
   {
    "document_id": "EPA-HQ-OW-2099-0001-0005",
@@ -116,7 +119,8 @@
    "received_date": "2099-01-05T05:00Z",
    "duplicate_comments": 1.0,
    "attachment_files": "https://example.test/a.pdf",
-   "text": "Please see attached\n\n<<ATTACHMENT 1>>\n<<PAGE 1>>\n\n<<PAGE 2>>\n"
+   "text": "Please see attached\n\n<<ATTACHMENT 1>>\n<<PAGE 1>>\n\n<<PAGE 2>>\n",
+   "document_subtype": "Public Comment"
   },
   {
    "document_id": "EPA-HQ-OW-2099-0009-0001",
@@ -133,7 +137,8 @@
    "received_date": "2099-01-01T05:00Z",
    "duplicate_comments": 1.0,
    "attachment_files": null,
-   "text": "Another docket."
+   "text": "Another docket.",
+   "document_subtype": "Public Comment"
   }
  ],
  "proposals": [

@@ -9,7 +9,7 @@ record) and text_agreement.json (summary and the records under 0.5).
 Our committed letters (LCRI) have names, addresses and emails masked, so DOCKET's text gets the same
 masking first; names in mid-sentence still differ. Letters processed on this disk (WOTUS) are not
 masked, and neither side is. `--docket-letters` pointed at letters_full compares every attachment
-instead of the first (use --tag to keep both results).
+instead of the main one (use --tag to keep both results).
 """
 
 from __future__ import annotations
