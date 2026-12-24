@@ -276,7 +276,25 @@ If the folder cannot be read or lacks the rule, the build collects from Regulati
 
 Pages that show a rule's letters carry the line "Comment text from DOCKET (Stanford et al., CC BY 4.0)" when some of that rule's text came from DOCKET. It depends on a file the build leaves beside the letters, `letter_sources.json`.
 
-**Not tested:** a full build with DOCKET, because builds call models. The step was run on its own for all five dockets, with the collector replaced by a stand-in. Nothing has run in the cloud, where the bucket is closed. The plan for it is step 10 of [the intake job's setup](intake-setup.md#10-cited-comments-from-docket-optional-not-set-up).
+### Test on a real response document
+
+On 24 Dec 2026 we ran the free steps of a build on LCRI, in the build's order: download EPA's response document (3,529 pages), read it, get the cited comments with `DOCKET_DIR` set, read it again with the letters. No model was called, and the output is under `data/derived_docket/`.
+
+| | With DOCKET | Our own letters |
+|---|---|---|
+| Records EPA cites | 1,543 | 1,543 |
+| Records with a letter | 1,543: 1,482 from DOCKET, 61 of our own | 1,508, from the published LCRI letters |
+| EPA's excerpts found in the letters | 7,483 of 7,889 | 7,355 of 7,889 |
+| The same, where both have the letter | 7,346 of 7,749 | 7,355 of 7,749 |
+
+- **It fits the build.** Every step read the files without a change, and the site's credit check accepts the result.
+- **It avoids the request cap.** A build may make 900 requests to Regulations.gov, and this document cites 1,543 records. Without DOCKET, one build could not collect them all.
+- **34 excerpts are found only in our letters.** They come from 6 records. In four (-0772, -0923, -0956, -1336) under half of our 8-word runs are in DOCKET's text, which is about as long as ours. `route.py` does not flag them.
+- **Names agree.** DOCKET gives 312 records a sender. 281 match the name EPA prints. Of the other 31, 23 are mass campaigns, most of them "Unknown" in EPA's document. Our title rules cut two names short, at "for the Advancement". Those rules are shared with our collector's letters. No person was named.
+
+LCRI's document prints the sender beside each excerpt, so this run did not need our names. A document that cites comments by number only would.
+
+**Not tested:** the 61 records were not asked for again: the collector was given no key, so the copies we already had were used. A full build with DOCKET has not run, because builds call models. Nothing has run in the cloud, where the bucket is closed. The plan for it is step 10 of [the intake job's setup](intake-setup.md#10-cited-comments-from-docket-optional-not-set-up).
 
 ## Text agreement
 
