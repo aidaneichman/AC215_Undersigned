@@ -10,10 +10,15 @@
 Each step runs as its own process in its own project, so the same code works on a laptop and in the
 job image. DATA_BUCKET, when set, gets the files after every step: a run that is stopped halfway loses
 one step, not the model calls it already paid for.
+
+DOCKET_DIR, when set, names a folder laid out like data/derived_docket (docket-adapter): cited comments
+then come from the DOCKET dataset first, and our collector fetches only the rest. Without it, or when it
+cannot serve the docket, every cited comment is collected.
 """
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import secrets
@@ -21,6 +26,7 @@ import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
+from types import ModuleType
 
 import pandas as pd
 
@@ -52,13 +58,56 @@ def cited_ids(docket: str) -> list[str]:
 
 
 def collect_cited(docket: str) -> str:
-    """Fetch the cited comments and process them into letters. Returns a line of counts for the log;
+    """Get the cited comments and process them into letters. Returns a line of counts for the log;
     the steps' own output is not logged, since it can quote a record."""
     ids = cited_ids(docket)
     if not ids:
         return "cited comments: the document cites none by number"
+    if os.environ.get("DOCKET_DIR"):
+        return docket_first(docket, ids, Path(os.environ["DOCKET_DIR"]))
+    return fetch_cited(docket, ids)[0]
+
+
+def docket_reader() -> ModuleType:
+    """docket-adapter's cited.py, loaded by path: the two containers share module names."""
+    path = ROOT / "docket-adapter" / "src" / "cited.py"
+    spec = importlib.util.spec_from_file_location("docket_cited", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def docket_first(docket: str, ids: list[str], source: Path) -> str:
+    """The cited comments from DOCKET, and from the collector those DOCKET lacks or has only poor text
+    for. If anything about DOCKET fails, every id is collected, as without it."""
+    folder = DATA / "derived/letters" / docket
+    try:
+        reader = docket_reader()
+        cited = reader.read(source, docket, ids)
+        collected = reader.load(folder)  # an earlier run's, in case the collector stops
+    except Exception as e:  # noqa: BLE001  (a build never fails because of DOCKET)
+        why = str(e) if type(e).__name__ == "NotUsable" else type(e).__name__
+        return f"{fetch_cited(docket, ids)[0]}; DOCKET not used: {why}"
+    trouble = ""
+    if cited.rest:
+        line, processed = fetch_cited(docket, cited.rest)
+        if not processed:
+            trouble = f"; for the rest: {line.partition(': ')[2]}"
+    try:
+        if cited.rest and processed:
+            collected = reader.load(folder)
+        n = reader.write(cited, folder, collected)
+    except Exception as e:  # noqa: BLE001
+        return f"{fetch_cited(docket, ids)[0]}; DOCKET not used: {type(e).__name__}"
+    return (f"cited comments: {n['cited']} cited, {n['docket']} from DOCKET, {n['collector']} from "
+            f"the collector, {n['missing']} still missing{trouble}")  # fmt: skip
+
+
+def fetch_cited(docket: str, ids: list[str]) -> tuple[str, bool]:
+    """Fetch these comments from Regulations.gov and process them. (a line of counts, whether letters
+    were written)"""
     if not (os.environ.get("API_DATA_GOV_KEY") or os.environ.get("API_DATA_GOV_KEYS")):
-        return f"cited comments: {len(ids)} cited, not fetched (no API_DATA_GOV_KEY)"
+        return f"cited comments: {len(ids)} cited, not fetched (no API_DATA_GOV_KEY)", False
     listed = DATA / "raw" / docket / "cited_ids.txt"
     listed.parent.mkdir(parents=True, exist_ok=True)
     listed.write_text("\n".join(ids) + "\n")
@@ -67,15 +116,19 @@ def collect_cited(docket: str) -> str:
            "SIGNER_HASH_KEY": os.environ.get("SIGNER_HASH_KEY") or secrets.token_hex(32)}  # fmt: skip
     got = step(py("data-collector", "src/main.py"), docket, MAX_REQUESTS=str(CITED_REQUESTS), **env)
     if got.returncode:
-        return f"cited comments: {len(ids)} cited, the collector stopped (exit {got.returncode})"
+        return (
+            f"cited comments: {len(ids)} cited, the collector stopped (exit {got.returncode})",
+            False,
+        )
     tokenizer = os.environ.get("BGE_TOKENIZER_PATH", "/app/models/bge/tokenizer.json")
     done = step(py("data-processor", "src/main.py", "--data-root", str(DATA), "--tokenizer", tokenizer), docket, **env)  # fmt: skip
     have = sum((DATA / "raw" / docket / "details" / f"{i}.json").exists() for i in ids)
     if done.returncode:
         return (
-            f"cited comments: {have} of {len(ids)} fetched, not processed (exit {done.returncode})"
+            f"cited comments: {have} of {len(ids)} fetched, not processed (exit {done.returncode})",
+            False,
         )
-    return f"cited comments: {have} of {len(ids)} fetched"
+    return f"cited comments: {have} of {len(ids)} fetched", True
 
 
 def found_in_letters(docket: str) -> str:
