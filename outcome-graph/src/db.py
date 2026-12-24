@@ -99,6 +99,15 @@ def upsert_rule(r: dict) -> None:
                              "agency", "abstract", "comments")})  # fmt: skip
 
 
+def add_docket_rule(r: dict) -> bool:
+    """List a final rule found in the DOCKET dataset. False, and nothing changed, when the rule is
+    already in the table: a row the watcher or a request made is never touched."""
+    return bool(q("""INSERT INTO rules (docket, title, status, agency, proposed_on, final_on, comments, source)
+                     VALUES (%(docket)s, %(title)s, 'awaiting_rtc', %(agency)s, %(proposed_on)s, %(final_on)s,
+                             %(comments)s, 'docket')
+                     ON CONFLICT (docket) DO NOTHING RETURNING docket""", r))  # fmt: skip
+
+
 def rules() -> list[dict]:
     return q("SELECT * FROM rules ORDER BY (status = 'ready') DESC, COALESCE(final_on, proposed_on) DESC NULLS LAST")
 

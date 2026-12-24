@@ -49,6 +49,9 @@ CREATE TABLE IF NOT EXISTS rules (
 ALTER TABLE rules ADD COLUMN IF NOT EXISTS agency text;
 ALTER TABLE rules ADD COLUMN IF NOT EXISTS abstract text;
 ALTER TABLE rules ADD COLUMN IF NOT EXISTS comments int;
+-- Who listed the rule first: 'federal_register' (the watcher or a request) or 'docket' (the DOCKET
+-- dataset, jobs/docket_catalog.py). Never changed afterwards.
+ALTER TABLE rules ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'federal_register';
 
 CREATE TABLE IF NOT EXISTS rule_follows (
     user_id     uuid REFERENCES users(id) ON DELETE CASCADE,

@@ -10,6 +10,7 @@
    "has_full_pipeline": true,
    "first_comment_date": "2099-01-02T05:00Z",
    "last_comment_date": "2099-01-05T05:00Z",
+   "first_proposals_posted_date": "2098-11-01T04:00Z",
    "first_final_rules_posted_date": "2099-06-01T04:00Z"
   },
   {
@@ -22,6 +23,7 @@
    "has_full_pipeline": false,
    "first_comment_date": null,
    "last_comment_date": null,
+   "first_proposals_posted_date": "2098-11-01T04:00Z",
    "first_final_rules_posted_date": "2099-03-01T05:00Z"
   },
   {
@@ -34,6 +36,7 @@
    "has_full_pipeline": false,
    "first_comment_date": null,
    "last_comment_date": null,
+   "first_proposals_posted_date": "2098-11-01T04:00Z",
    "first_final_rules_posted_date": "2099-03-01T05:00Z"
   },
   {
@@ -46,6 +49,7 @@
    "has_full_pipeline": false,
    "first_comment_date": null,
    "last_comment_date": null,
+   "first_proposals_posted_date": "2098-11-01T04:00Z",
    "first_final_rules_posted_date": null
   }
  ],

@@ -237,6 +237,8 @@ def catalog(u: dict | None = None) -> list[dict]:
     today = date.today()
     reqs = _requests()
     changes = _changes_built()
+    table = db.rules() if db.enabled() else []
+    listed_by = {r["docket"]: r.get("source") or "federal_register" for r in table}
     rows = []
     for docket, m in available(config.DATA_ROOT).items():
         d = _built_dates(docket)
@@ -245,12 +247,13 @@ def catalog(u: dict | None = None) -> list[dict]:
                      "proposed_on": d["proposed_on"], "final_on": d["final_on"], "comments_close": d["comments_close"],
                      "fr_url": d["fr_url"], "fr_cite": d["fr_cite"], "abstract": d["abstract"], "asks": m.get("asks"),
                      "changed": _changed(docket), "comments": m.get("comments"), "verdicts": m.get("verdicts"),
+                     "source": listed_by.get(docket, "federal_register"),
                      "has": {"raised": _has(docket, "analysis", "manifest.json"), "outcomes": True, "changes": m.get("short") in changes,
                              "sections": _has(docket, "passages", "links.parquet"),
                              "campaigns": _has(docket, "campaigns", "campaigns.parquet")}})  # fmt: skip
     if db.enabled():
         fr = [{**r, **{k: (str(r[k]) if r.get(k) else None) for k in ("proposed_on", "final_on", "comments_close")}}
-              for r in db.rules() if r["status"] != "ready"]  # fmt: skip
+              for r in table if r["status"] != "ready"]  # fmt: skip
     else:  # no database: the saved snapshot, plus rules requested from the Federal Register this session
         fr = _fr_snapshot()["rules"] + _all("listed")
     listed = {r["docket"] for r in rows}
@@ -260,13 +263,15 @@ def catalog(u: dict | None = None) -> list[dict]:
         listed.add(r["docket"])
         q = reqs.get(r["docket"])
         when = r.get("final_on") or r.get("comments_close") or r.get("proposed_on")
-        if (not when or int(str(when)[:4]) < 2019) and not q:  # older rules only when someone asked for them
+        source = r.get("source") or "federal_register"
+        # Older rules only when someone asked for them, or when they were listed from DOCKET on purpose.
+        if (not when or int(str(when)[:4]) < 2019) and not q and source != "docket":
             continue
         close = r.get("comments_close")
         demo_close = False  # kept in the row shape; no comment window is faked any more
         stage = "final" if r.get("final_on") else "open" if close and close >= str(today) else "closed"
         row = {"docket": r["docket"], "short": None, "key": r["docket"], "title": r["title"], "agency": r.get("agency") or "EPA",
-               "comments": r.get("comments"),
+               "comments": r.get("comments"), "source": source,
                "status": "requested" if q and q["state"] != "rejected" else "summary", "stage": stage,
                "proposed_on": r.get("proposed_on"), "final_on": r.get("final_on"), "comments_close": close,
                "comments_close_real": r.get("comments_close") if demo_close else None, "demo_close": demo_close,
@@ -324,7 +329,8 @@ def get_catalog(request: Request, q: str = "", sort: str = "relevance") -> dict:
     return {"rules": rows, "q": q, "sort": sort,
             "counts": {s: sum(1 for r in every if r["status"] == s) for s in ("ready", "summary", "requested")},
             "source": "the rule watcher's table" if db.enabled() else f"Federal Register snapshot of {snap.get('fetched_on')}",
-            "scope": "Rules the daily watcher follows (EPA drinking water, 40 CFR part 141, since 2019) and any rule someone has requested, from any agency"}  # fmt: skip
+            "scope": "Rules the daily watcher follows (EPA drinking water, 40 CFR part 141, since 2019) and any rule someone has requested, from any agency"
+                     + (", plus final rules listed from the DOCKET dataset" if any(r["source"] == "docket" for r in every) else "")}  # fmt: skip
 
 
 @router.get("/api/catalog/federal-register")

@@ -125,6 +125,11 @@ def test_catalog_lists_built_and_summary_rules(client):
     assert d["rules"][0]["status"] == "ready"  # ready rules first when there is no search
 
 
+def test_catalog_says_who_listed_each_rule(client):
+    d = client.get("/api/catalog").json()
+    assert {r["source"] for r in d["rules"]} == {"federal_register"} and "DOCKET" not in d["scope"]
+
+
 def test_catalog_search_narrows_rows_but_keeps_totals(client):
     d = client.get("/api/catalog", params={"q": "perchlorate"}).json()
     assert dockets(d["rules"]) == ["TST-2025-0001"]

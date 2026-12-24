@@ -9,7 +9,7 @@ def test_water_first_then_comments_and_only_dockets_with_both_rules():
     assert c.docket_id.tolist() == [WATER, "FAA-2099-0004", "FAA-2099-0002"]  # the notice is out
     assert c.epa_water.tolist() == [True, False, False]
     assert c.comments.tolist() == [4, 9, 1]
-    assert c.final_on[0] == "2099-06-01"
+    assert (c.proposed_on[0], c.final_on[0]) == ("2098-11-01", "2099-06-01")
     assert set(c.response_document) == {"unknown"}
 
 

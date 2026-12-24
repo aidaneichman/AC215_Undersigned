@@ -7,12 +7,14 @@ one-row-per-docket table, which counts everything else DOCKET has on the docket.
 
 Writes data/derived_docket/catalog.parquet, best candidates first:
 
-  docket_id, agency, title, epa_water, proposals, final_rules, first_comment, last_comment, final_on
+  docket_id, agency, title, epa_water, proposals, final_rules, first_comment, last_comment
+  proposed_on, final_on   when Regulations.gov posted the first proposed and the first final rule
   comments          public comments with text
   full_pipeline     DOCKET ran its claim and provision matching on it
   response_document always "unknown": DOCKET holds no supporting documents, and this makes no
                     request to find out
-Order: EPA Office of Water first, then by comments.
+Order: EPA Office of Water first, then by comments. outcome-graph/src/jobs/docket_catalog.py loads
+the top of this list into the site's catalog.
 """
 
 from __future__ import annotations
@@ -35,7 +37,8 @@ RENAME = {
 }
 COLUMNS = [
     "docket_id", "agency", "title", "epa_water", "proposals", "final_rules", "comments",
-    "full_pipeline", "first_comment", "last_comment", "final_on", "response_document",
+    "full_pipeline", "first_comment", "last_comment", "proposed_on", "final_on",
+    "response_document",
 ]  # fmt: skip
 
 
@@ -46,6 +49,7 @@ def build(dockets: pd.DataFrame) -> pd.DataFrame:
         epa_water=d.docket_id.str.startswith(WATER),
         first_comment=d.first_comment_date.str[:10],
         last_comment=d.last_comment_date.str[:10],
+        proposed_on=d.first_proposals_posted_date.str[:10],
         final_on=d.first_final_rules_posted_date.str[:10],
         response_document="unknown",
     )

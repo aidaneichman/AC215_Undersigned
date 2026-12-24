@@ -67,6 +67,14 @@ def watched(today: dt.date, built: dict[str, dict], known: list[str], log: list[
     return len(docs), rows
 
 
+def keep_final(row: dict, source: str | None) -> dict:
+    """A rule listed from DOCKET has a final rule. The Federal Register search can miss it (an old
+    document filed under no docket), so a look-up that finds only the proposal does not undo that."""
+    if source == "docket" and row["status"] in ("proposed", "open_for_comment"):
+        return row | {"status": "awaiting_rtc"}
+    return row
+
+
 def ready_rows(built: dict[str, dict]) -> list[dict]:
     rows = []
     for docket, m in built.items():
@@ -83,14 +91,18 @@ def once(build: bool = False) -> dict:
     run = db.one("INSERT INTO ingest_runs DEFAULT VALUES RETURNING id")["id"]
     log = []
     built = available(config.DATA_ROOT)
-    prev = {r["docket"]: r["status"] for r in db.rules()}
+    have = db.rules()
+    prev = {r["docket"]: r["status"] for r in have}
+    source = {r["docket"]: r.get("source") for r in have}
     if live := publish.publish_built():
         log.append(f"now live: {', '.join(live)}")
     for r in ready_rows(built):
         db.upsert_rule(r)
     before = set(prev)
     known = [d for d, status in prev.items() if status not in ("ready", "processing", "built")]
+    known.sort(key=lambda d: source.get(d) == "docket")  # so they never push a requested rule past REFRESH_LIMIT
     seen, rows = watched(dt.date.today(), built, known, log)
+    rows = [keep_final(r, source.get(r["docket"])) for r in rows]
     for r in rows:
         db.upsert_rule(r)
         if r["status"] == "awaiting_rtc" and (ROOT / f"data/raw/{r['docket']}/rtc/rtc.pdf").exists():
