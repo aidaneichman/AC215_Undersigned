@@ -254,7 +254,7 @@ gcloud run jobs update oversight-build --region=us-central1 \
   --update-env-vars=DOCKET_DIR=/docket
 ```
 
-- The five rules merged so far take 57 MB. Step 3 already lets the job read the whole bucket and write
+- The 66 rules merged so far take 121 MB. Step 3 already lets the job read the whole bucket and write
   only under `oversight/data/`, so it cannot change the copy.
 - A rule without a folder there, or a folder that cannot be read, is collected from Regulations.gov as
   before, and the step's line in the job's log says why DOCKET was not used.

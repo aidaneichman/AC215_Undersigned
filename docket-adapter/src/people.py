@@ -51,6 +51,18 @@ NOT_A_NAME = re.compile(
     r"affairs|unlimited|practices|church|catholic|inc|llc)\b",
     re.IGNORECASE,
 )
+# Words no person has for a name. They settle it only for a comment the agency filed as an
+# organization's. Words that are also surnames (Rivers, Branch, Stone, Mills) are left out.
+OF_A_FIRM = re.compile(
+    r"\b(?:nation|village|colony|ranch|farms|consult\w+|group|cent(?:er|re)|products|engineering|"
+    r"plumbing|labs?|laborator\w+|cooperatives?|government|conservancy|advocates|logistics|"
+    r"cattlemen|manor|fisheries|technology|organization|international|electric|power|realtors|"
+    r"real estate|associates|trust|awwa|epa|club|partners|solutions|collaborative|meats|"
+    r"contractors|infrastructure|college|parish|watermaster|sequestration|agronomy|communities|"
+    r"commodities|capital|future|voters|anglers|kids|assistance|transit|livestock|tours|charters|"
+    r"analytical|companies|exchange|project|initiative|campaign|system|research|app)\b",
+    re.IGNORECASE,
+)
 FROM = re.compile(r"\b(?:submitted|sent)\s+(?:by\s+)?(.+)$", re.IGNORECASE)
 SPLIT = re.compile(r"[,;/\n]|\s+(?:and|&)\s+|\s+[-–—]\s+")
 # What privacy.mask_text leaves, found by eval/privacy_gap.py. Used here only: privacy.py also
@@ -64,6 +76,9 @@ GIVES_NAME = re.compile(
     r"\b(?i:my name is|sincerely|regards|respectfully(?: submitted)?|yours truly)\b[\s,.:]*"
     r"((?:(?:[A-Z][\w'’\-]+|[A-Z]\.)\s+){1,3}[A-Z][\w'’\-]+)"
 )
+# Older dockets end a title with the number of the paper filing: "submitted by Pat Sample [W-99-1]".
+# Some lack the closing bracket.
+FILING_CODE = re.compile(r"\s*\[\(?(?=[^\]]*\d)[A-Z\d .\-]+\]?\s*$")
 SUFFIX = {"jr", "sr", "ii", "iii", "iv"}
 
 
@@ -78,14 +93,26 @@ def is_name(part: str) -> bool:
     )
 
 
+def could_be_a_person(name: str) -> bool:
+    """Whether a name the agency filed as an organization's may be a person's all the same."""
+    return is_name(name) and not OF_A_FIRM.search(name)
+
+
+def title_of(row: dict) -> str:
+    return FILING_CODE.sub("", " ".join((row.get("Title") or "").split()))
+
+
 def in_title(row: dict) -> set[str]:
-    """The people a record's title names."""
-    m = FROM.search(" ".join((row.get("Title") or "").split()))
+    """The people a record's title names. A name alone that could be a person's counts as one,
+    whatever the agency filed the comment as."""
+    m = FROM.search(title_of(row))
     if not m:
         return set()
     parts = [p.strip() for p in SPLIT.split(senders.ACRONYM.sub("", m[1])) if p.strip()]
     if (row.get("Document Subtype") or "") in FROM_PEOPLE:
         return {p for p in parts if is_name(p)}
+    if len(parts) == 1 and could_be_a_person(parts[0]):
+        return set(parts)
     after = [*parts[1:], ""]
     return {p for p, job in zip(parts, after, strict=True) if JOB.search(job) and is_name(p)}
 

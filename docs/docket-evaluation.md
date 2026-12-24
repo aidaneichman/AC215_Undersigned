@@ -188,31 +188,31 @@ Where each letter came from is in `sources.parquet`, not in a new column. `schem
 
 ### 4. Who commented
 
-`merge.py` writes `commenters.parquet` with a `method` column. `title_rules` are our existing rules. `filed_as` takes the title's name when those rules find nothing but EPA filed the comment as an organization's or a government's. Everything else stays empty and is `unresolved`.
+`merge.py` writes `commenters.parquet` with a `method` column. `title_rules` are our existing rules. `filed_as` takes the title's name when those rules find nothing but EPA filed the comment as an organization's or a government's. Everything else stays empty and is `unresolved`. So is a name that could be a person's, whatever EPA filed it as: EPA files some people's comments as an organization's. We found this on 24 Dec 2026 when the other water rules were prepared, and the numbers below are from after the fix.
 
 | | Title rules only | With `filed_as` (now the default) |
 |---|---|---|
-| LCRI, organizations EPA names (291) | 218 (74.9%) | **285 (97.9%)** |
+| LCRI, organizations EPA names (291) | 218 (74.9%) | **284 (97.6%)** |
 | PFAS, organizations EPA names (340) | 289 (85.0%) | **335 (98.5%)** |
-| Organizations we show for LCRI today (301) | 229 | **297** |
+| Organizations we show for LCRI today (301) | 229 | **296** |
 
 **Is `filed_as` right?** Every name that only it gives, against EPA's response documents:
 
 | | LCRI | PFAS |
 |---|---|---|
-| Same organization as EPA | 67 | 45 |
+| Same organization as EPA | 66 | 45 |
 | Different organization | 0 | 1 |
-| Hidden in our copy, and an organization by its letter | 3 | 1 |
+| Hidden in our copy, and an organization by its letter | 0 | 1 |
 | Hidden in our copy, not confirmed | 2 | 0 |
-| **Correct, counting the unconfirmed as wrong** | **70 of 72 (97.2%)** | **46 of 47 (97.9%)** |
+| **Correct, counting the unconfirmed as wrong** | **66 of 68 (97.1%)** | **46 of 47 (97.9%)** |
 | A person labelled as an organization | 0 | 0 |
 | No EPA name to compare | 3 | 4 |
 
 - The different one is a caucus of a state party, where EPA names the party.
-- "Hidden" means our published copy of EPA's document says "Individual commenter". Our own name check took these for people. Three senders write as a company, a hospital or a tribe, and one writes from an engineering firm's address. The two unconfirmed are one app's name.
+- "Hidden" means our published copy of EPA's document says "Individual commenter". Our own name check took these for people. The PFAS one writes as a tribe. The two LCRI ones are one app's name.
 - Outside LCRI and PFAS, one Clean Power Plan title runs a person's name into an organization's. A guard now leaves such titles unresolved.
 
-**How today's 301 were made is different.** The published analysis (`analysis.commenter_type`) classifies the sender's name by its words and does not use EPA's filing type. On DOCKET's titles that method gives back all 301. It also names 15 more, which were not checked. `filed_as` agrees on 68 of its 75 LCRI records; the other 7 are organizations that the published method reads as people.
+**How today's 301 were made is different.** The published analysis (`analysis.commenter_type`) classifies the sender's name by its words and does not use EPA's filing type. On DOCKET's titles that method gives back all 301. It also names 15 more, which were not checked. Before the fix, `filed_as` agreed on 68 of its 75 LCRI records; the other 7 were organizations that the published method reads as people. It now names 71.
 
 **The 4 still missing** were filed as "Public Comment" or "Late Comment": A Call to Actions (-1407), Doney Park Water (-1938), a letter from members of Congress (-2266) and Lumen Christi Catholic Church (-2276).
 
@@ -276,6 +276,21 @@ If the folder cannot be read or lacks the rule, the build collects from Regulati
 
 Pages that show a rule's letters carry the line "Comment text from DOCKET (Stanford et al., CC BY 4.0)" when some of that rule's text came from DOCKET. It depends on a file the build leaves beside the letters, `letter_sources.json`.
 
+### Which rules are ready
+
+Letters are prepared for 65 of the 71 water rules in the list, and for the Clean Power Plan docket. The other 6 have no comments. All of it is on one laptop, outside git: 121 MB.
+
+| Comments with usable text in DOCKET | Rules | Comments | Letters |
+|---|---|---|---|
+| 90% or more | 49 | 44,839 | 44,629 |
+| 82% | 1 | 33 | 27 |
+| 2% or less | 2 | 11,534 | 80 |
+| None | 13 | 515 | 0 |
+
+- **DOCKET helps with rules from about 2010 on.** All 49 water rules with a docket number from 2010 or later have text for at least 82% of their comments.
+- **It does not help with most older ones.** The 13 with none have docket numbers from 1982 to 2005. The other two are -2001-0001 (10,818 comments, 63 letters) and -1987-0001 (716 comments, 17 letters). DOCKET lists those comments without their text. A build sends them to our collector, as it does without DOCKET.
+- **People filed as organizations.** Preparing these rules showed that `filed_as` named about 20 people, and that titles ending in a filing number ("[W-99-1]") hid some names from the masking. None had left the laptop. Both are fixed, all 66 dockets were made again, and no name or email from a title is left in the letters. The fix also leaves about 80 organizations without a name, such as firms called after two people.
+
 ### Test on a real response document
 
 On 24 Dec 2026 we ran the free steps of a build on LCRI, in the build's order: download EPA's response document (3,529 pages), read it, get the cited comments with `DOCKET_DIR` set, read it again with the letters. No model was called, and the output is under `data/derived_docket/`.
@@ -290,7 +305,7 @@ On 24 Dec 2026 we ran the free steps of a build on LCRI, in the build's order: d
 - **It fits the build.** Every step read the files without a change, and the site's credit check accepts the result.
 - **It avoids the request cap.** A build may make 900 requests to Regulations.gov, and this document cites 1,543 records. Without DOCKET, one build could not collect them all.
 - **34 excerpts are found only in our letters.** They come from 6 records. In four (-0772, -0923, -0956, -1336) under half of our 8-word runs are in DOCKET's text, which is about as long as ours. `route.py` does not flag them.
-- **Names agree.** DOCKET gives 312 records a sender. 281 match the name EPA prints. Of the other 31, 23 are mass campaigns, most of them "Unknown" in EPA's document. Our title rules cut two names short, at "for the Advancement". Those rules are shared with our collector's letters. No person was named.
+- **Names agree.** DOCKET gives 308 records a sender. 277 match the name EPA prints. Of the other 31, 23 are mass campaigns, most of them "Unknown" in EPA's document. Our title rules cut two names short, at "for the Advancement". Those rules are shared with our collector's letters. No person was named.
 
 LCRI's document prints the sender beside each excerpt, so this run did not need our names. A document that cites comments by number only would.
 
@@ -510,6 +525,12 @@ for d in $LCRI $WOTUS; do
   uv run python src/eval/text_agreement.py --docket $d
   uv run python src/eval/text_agreement.py --docket $d --tag _primary \
     --docket-letters ../data/derived_docket/letters_primary
+done
+
+# the other water rules in the list, one at a time
+for d in $(uv run python -c "import pandas as pd; c = pd.read_parquet('../data/derived_docket/catalog.parquet'); print(*c[c.docket_id.str.startswith('EPA-HQ-OW') & (c.comments > 0)].docket_id)"); do
+  uv run python src/release.py --docket $d && uv run python src/letters.py --docket $d
+  uv run python src/route.py --docket $d && uv run python src/merge.py --docket $d
 done
 
 # route the weak records (prints the collector commands; runs them only with --fetch), then merge

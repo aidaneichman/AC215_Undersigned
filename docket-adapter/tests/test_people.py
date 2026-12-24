@@ -27,6 +27,10 @@ def title(text, subtype="Public Comment", rid="R-1"):
         (title("Comment submitted by Tidy and Bond", "Company/Organization Comment"), set()),
         (title("Comment submitted by Pat Sample, Director, Climate Desk, Toy Rivers",
                "Company/Organization Comment"), {"Pat Sample"}),
+        # filed as an organization's, and could be a person's
+        (title("Comment submitted by Pat Sample", "Company/Organization Comment"), {"Pat Sample"}),
+        (title("Comment submitted by Pat Sample Farms", "Company/Organization Comment"), set()),
+        (title("Comment submitted by Pat Sample [W-99-16-VI-G1-12]"), {"Pat Sample"}),
     ],
 )  # fmt: skip
 def test_who_a_title_names(row, found):

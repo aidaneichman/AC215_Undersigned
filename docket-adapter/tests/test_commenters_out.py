@@ -32,6 +32,20 @@ def read(title, subtype="Public Comment", filed_as=True):
          (None, "individual", "unresolved")),
         ("Comment submitted by Pat Sample, Director, Toyblue", ORGANIZATION,
          (None, "individual", "unresolved")),
+        ("Comment submitted by Pat Sample", ORGANIZATION, (None, "individual", "unresolved")),
+        ("Comment submitted by Pat Q. Sample [W-99-16-VI-G1-12]", ORGANIZATION,
+         (None, "individual", "unresolved")),
+        ("Comment submitted by Governor of Toyland Pat Sample", "Government State",
+         (None, "individual", "unresolved")),
+        ("Comment submitted by Toyland Attorney General Pat Q. Sample", "Government State",
+         (None, "individual", "unresolved")),
+        ("Comment submitted by Pat Sample Plumbing", ORGANIZATION,
+         ("Pat Sample Plumbing", "organization", "filed_as")),
+        # the number of a paper filing is not part of the name
+        ("Comment submitted by Toyblue [304-H-1]", ORGANIZATION,
+         ("Toyblue", "organization", "filed_as")),
+        ("Comment submitted by Toy Water Works Association [1664-DCN-20077]", ORGANIZATION,
+         ("Toy Water Works Association", "organization", "title_rules")),
     ],
 )  # fmt: skip
 def test_titles(title, subtype, expected):
