@@ -132,3 +132,27 @@ def test_fetch_runs_the_collector_then_the_processor_outside_data_raw(run, monke
 
 def test_main_needs_a_snapshot(tmp_path):
     assert route.main(["--docket", WATER, "--snapshot", str(tmp_path)]) == 1
+
+
+def test_dropped_lists_only_what_the_merge_dropped(run, tmp_path, monkeypatch, capsys):
+    calls = []
+    monkeypatch.setattr(route.subprocess, "run", lambda *a, **k: calls.append(k["env"]))
+    merged = tmp_path / "merged" / WATER
+    assert route.main(["--docket", WATER, "--dropped", "--merged", str(tmp_path / "merged")]) == 1
+    merged.mkdir(parents=True)
+    dropped = [{"record_id": f"{WATER}-0005", "reason": "weak: attachment_blank, not collected"}]
+    (merged / "merge_report.json").write_text(json.dumps({"dropped": dropped}))
+    folder = run("--dropped", "--merged", str(tmp_path / "merged"))
+    assert calls == [] and "dry run" in capsys.readouterr().out
+    collector = borrow("data-collector", "main")
+    assert collector.read_record_ids(folder / "dropped_ids.txt") == [f"{WATER}-0005"]
+    run("--dropped", "--merged", str(tmp_path / "merged"), "--fetch")
+    assert {c["RECORD_IDS_FILE"] for c in calls} == {str((folder / "dropped_ids.txt").resolve())}
+
+
+def test_a_listing_from_regulations_gov_finds_missing_records(run, tmp_path):
+    listed = tmp_path / "listing" / WATER
+    listed.mkdir(parents=True)
+    (listed / "comments_index.jsonl").write_text(json.dumps({"id": f"{WATER}-0888"}) + "\n")
+    table = pd.read_parquet(run("--listing", str(tmp_path / "listing")) / "route.parquet")
+    assert set(table.record_id[table.route == "missing"]) == {f"{WATER}-0777", f"{WATER}-0888"}

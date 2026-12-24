@@ -2,6 +2,7 @@
 
     uv run python src/route.py --docket EPA-HQ-OW-2022-0801           # prints the commands
     uv run python src/route.py --docket EPA-HQ-OW-2022-0801 --fetch   # runs them: Regulations.gov
+    uv run python src/route.py --docket ... --dropped [--fetch]       # only what merge.py dropped
 
 Each record gets one class, and a reason:
 
@@ -14,7 +15,7 @@ Each record gets one class, and a reason:
                  oversized_beside_blank  what was read is far too long for a letter, and the
                                          attachment beside it is blank
   unparsed_type  an attachment exists only in a format DOCKET did not read (Word, Excel, images)
-  missing        in our index of the docket and not in DOCKET
+  missing        in our index of the docket, or in listing.py's, and not in DOCKET
 
 An image or spreadsheet beside a form text or a letter is left `ok`, with a note: data-processor
 reads only .docx and .pdf, so our collector would add nothing.
@@ -23,8 +24,11 @@ reads only .docx and .pdf, so our collector would add nothing.
 them none, and the next shortest has over 500.
 
 Writes data/derived_docket/route/<docket>/: fallback_ids.txt, every record that is not ok, in the
-format data-collector's RECORD_IDS_FILE reads, and route.json with counts and reasons. The fetched
-records go to data/derived_docket/fallback/, never to data/raw/.
+format data-collector's RECORD_IDS_FILE reads, and route.json with counts and reasons. --dropped
+writes dropped_ids.txt instead, from the last merge_report.json: the records no side has a letter
+for. The two lists differ, since merge.py may already have our letter for a weak record, and an ok
+record can still give no letter. Fetched records go to data/derived_docket/fallback/, never to
+data/raw/.
 """
 
 from __future__ import annotations
@@ -44,6 +48,7 @@ import pandas as pd
 
 from attachments import CAP, choose, extract, kind_of, plain
 from letters import TOKENIZER, load_rows, segments
+from listing import LISTING
 from paths import DATA, DERIVED, EXTERNAL, REPO
 from snapshot import PUBLIC_SUBMISSION
 
@@ -96,12 +101,13 @@ def classify(row: dict) -> tuple[str, str]:
     return "ok", why
 
 
-def expected_ids(docket: str, raw: Path, reports: list[Path]) -> set[str]:
-    """Every record we know the docket has: the collector's index, and what we ever processed."""
+def expected_ids(docket: str, roots: list[Path], reports: list[Path]) -> set[str]:
+    """Every record we know the docket has: the indexes on disk, and what we ever processed."""
     found: set[str] = set()
-    index = raw / docket / "comments_index.jsonl"
-    if index.exists():
-        found |= {json.loads(line)["id"] for line in index.read_text().splitlines() if line}
+    for root in roots:
+        index = root / docket / "comments_index.jsonl"
+        if index.exists():
+            found |= {json.loads(line)["id"] for line in index.read_text().splitlines() if line}
     for report in reports:
         path = report / docket / "processing_report.json"
         if path.exists():
@@ -152,6 +158,13 @@ def commands(docket: str, ids: Path, root: Path) -> list[tuple[dict[str, str], l
     ]  # fmt: skip
 
 
+def id_file(path: Path, docket: str, what: str, rows: list[tuple[str, str]]) -> Path:
+    """A list in RECORD_IDS_FILE's format, each id with why it is there."""
+    lines = [f"# {docket}: {what} (docket-adapter/route.py)\n"]
+    path.write_text("".join(lines + [f"{i}  # {why}\n" for i, why in rows]))
+    return path
+
+
 def shown(settings: dict[str, str], command: list[str], folder: Path) -> str:
     env = " ".join(f"{k}={shlex.quote(v)}" for k, v in settings.items())
     return f"(cd {shlex.quote(str(folder))} && {env} {shlex.join(command)})"
@@ -163,10 +176,22 @@ def fetch(docket: str, ids: Path, root: Path) -> None:
         subprocess.run(command, cwd=folder, env=env | settings, check=True)
 
 
+def collect(docket: str, ids: Path, root: Path, really: bool) -> None:
+    if really:
+        fetch(docket, ids, root)
+        return
+    print("  dry run, nothing fetched. To collect and process them:")
+    for step in commands(docket, ids, root):
+        print(f"  {shown(*step)}")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--docket", action="append", required=True)
     ap.add_argument("--fetch", action="store_true", help="run the collector; off by default")
+    ap.add_argument("--dropped", action="store_true", help="only the records merge.py dropped")
+    ap.add_argument("--merged", type=Path, default=DERIVED / "merged")
+    ap.add_argument("--listing", type=Path, default=LISTING, help="what listing.py wrote")
     ap.add_argument("--snapshot", type=Path, default=EXTERNAL)
     ap.add_argument("--raw", type=Path, default=DATA / "raw")
     ap.add_argument("--ours", type=Path, action="append", help="data roots with our own results")
@@ -176,20 +201,36 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     roots = args.ours or [DERIVED / "ours", DERIVED / "ours_local"]
     for docket in args.docket:
+        if args.dropped:
+            path = args.merged / docket / "merge_report.json"
+            if not path.exists():
+                print(f"[{docket}] no merge report; run merge.py first", file=sys.stderr)
+                return 1
+            gone = [(r["record_id"], r["reason"]) for r in json.loads(path.read_text())["dropped"]]
+            (args.out / docket).mkdir(parents=True, exist_ok=True)
+            ids = args.out / docket / "dropped_ids.txt"
+            id_file(ids, docket, "records merge.py dropped", gone)
+            print(f"[{docket}] {len(gone)} dropped ids in {ids}")
+            if gone:
+                collect(docket, ids, args.root, args.fetch)
+            continue
         rows = load_rows(args.snapshot, docket)
         if rows is None:
             print(f"[{docket}] no snapshot; run release.py first", file=sys.stderr)
             return 1
-        expected = expected_ids(docket, args.raw, [r / "derived" / "letters" for r in roots])
+        expected = expected_ids(
+            docket, [args.raw, args.listing], [r / "derived" / "letters" for r in roots]
+        )
         table = route(rows, expected)
         folder = args.out / docket
         folder.mkdir(parents=True, exist_ok=True)
         table.to_parquet(folder / "route.parquet", index=False)
         bad = table[table.route != "ok"]
-        ids = folder / "fallback_ids.txt"
-        ids.write_text(
-            f"# {docket}: records whose DOCKET text is missing or weak (docket-adapter/route.py)\n"
-            + "".join(f"{r.record_id}  # {r.route}: {r.reason}\n" for r in bad.itertuples())
+        ids = id_file(
+            folder / "fallback_ids.txt",
+            docket,
+            "records whose DOCKET text is missing or weak",
+            [(r.record_id, f"{r.route}: {r.reason}") for r in bad.itertuples()],
         )
         counts = dict(Counter(table.route).most_common())
         report = {
@@ -207,14 +248,8 @@ def main(argv: list[str] | None = None) -> int:
         }
         (folder / "route.json").write_text(json.dumps(report, indent=2) + "\n")
         print(f"[{docket}] {counts}, {len(bad)} ids in {ids}")
-        if not len(bad):
-            continue
-        if args.fetch:
-            fetch(docket, ids, args.root)
-        else:
-            print("  dry run, nothing fetched. To collect and process them:")
-            for step in commands(docket, ids, args.root):
-                print(f"  {shown(*step)}")
+        if len(bad):
+            collect(docket, ids, args.root, args.fetch)
     return 0
 
 
