@@ -103,3 +103,11 @@ def test_a_very_long_campaign_text_is_cut_to_page_one_or_dropped():
     assert letters.letter_text(record) == (page * 100).strip()
     one = row(f"See attached\n\n<<ATTACHMENT 1>>\n<<PAGE 1>>\n{page * 900}", "500.0")
     assert letters.letter_text(one) is None
+
+
+def test_a_signer_list_never_becomes_text_whatever_it_stands_beside():
+    for beside in ((), ("comment",), ("cover",), ("blank",), ("exhibit", "report")):
+        for form in ("See attached", "Please finish the toy pipe rule."):
+            for order in (("signers", *beside), (*beside, "signers")):
+                got = letters.letter_text(row(release_text(form, *order))) or ""
+                assert "Robin" not in got and "Placeholder" not in got, order

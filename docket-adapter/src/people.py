@@ -10,6 +10,7 @@ Telling a person from an organization that looks like one ("Trout Unlimited"):
   - DOCKET's document subtype says who a comment is from. In a "Public Comment" the sender is a
     person. In an organization's comment a person is only somebody followed by a job ("Jane Doe,
     Director, Toy Rivers").
+  - A name after "My name is" or "Sincerely" is masked wherever it stands.
   - A full name is masked in every letter of the docket. A name with only an initial
     is masked in that person's own letter: anywhere else it could hit the end of "U.S. Something".
 """
@@ -52,6 +53,17 @@ NOT_A_NAME = re.compile(
 )
 FROM = re.compile(r"\b(?:submitted|sent)\s+(?:by\s+)?(.+)$", re.IGNORECASE)
 SPLIT = re.compile(r"[,;/\n]|\s+(?:and|&)\s+|\s+[-–—]\s+")
+# What privacy.mask_text leaves, found by eval/privacy_gap.py. Used here only: privacy.py also
+# serves the app, and is not changed.
+MORE_CONTACTS = re.compile(
+    r"[\w.+\-]+\s?@\s?[\w\-]+\s?\.\s?\w{2,}|"  # an email with a stray space in it
+    r"(?<![\d.\-/])\(?\d{3}\)?\s?/\s?\d{3}\s?[.\-]\s?\d{4}(?!\d)"  # 555/010-1234
+)
+# privacy.mask_text masks a sign-off only at the end of a letter.
+GIVES_NAME = re.compile(
+    r"\b(?i:my name is|sincerely|regards|respectfully(?: submitted)?|yours truly)\b[\s,.:]*"
+    r"((?:(?:[A-Z][\w'’\-]+|[A-Z]\.)\s+){1,3}[A-Z][\w'’\-]+)"
+)
 SUFFIX = {"jr", "sr", "ii", "iii", "iv"}
 
 
@@ -132,7 +144,18 @@ class Masker:
     def mask(self, text: str | None, own: Iterable[str] = (), sign_off: bool = False):
         if not isinstance(text, str) or not text:
             return text
-        text = privacy.mask_text(text, sign_off=sign_off)
+        # one call, in scrub.py's order: emails, phones, streets, names, then the sign-off
+        own = list(own)
+        text = privacy.mask_text(
+            text, privacy.names_pattern(self.present(text, own)), sign_off=sign_off
+        )
+        text = MORE_CONTACTS.sub(lambda m: privacy._blank(m[0]), text)
+        text = GIVES_NAME.sub(
+            lambda m: (
+                m[0][: m.start(1) - m.start()] + privacy._blank(m[1]) if is_name(m[1]) else m[0]
+            ),
+            text,
+        )
         for _ in range(3):  # overlaps ("Doe, Jane Roe") need a second look
             names = self.present(text, own)
             if not names and not holds_email(text):

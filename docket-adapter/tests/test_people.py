@@ -70,3 +70,13 @@ def test_present_finds_what_masking_would_miss():
     assert masker.present("a note from PAT  sample today") == ["Pat Sample"]
     assert masker.present("Patrick Samples") == []
     assert people.holds_email("x pat@example.test") and not people.holds_email(None)
+
+
+def test_contacts_and_names_the_shared_masker_leaves():
+    masker = people.Masker(())
+    text = "My name is Pat Sample. Call 555/010-1234 or pat @ example.test. Sincerely, Lee Nobody. "
+    got = masker.mask(text + "And more words. " * 40, sign_off=True)
+    for gone in ("Pat", "Sample", "555", "example", "Lee", "Nobody"):
+        assert gone not in got
+    kept = "My name is on the list. Sincerely, Toy Rivers Network of Toytown wrote it."
+    assert masker.mask(kept) == kept
