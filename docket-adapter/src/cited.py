@@ -26,7 +26,7 @@ import pyarrow.parquet as pq
 SIDE_FILE = "letter_sources.json"
 DATASET = {
     "name": "DOCKET",
-    "url": "https://huggingface.co/datasets/docket-dataset-bench/docket-bench",
+    "url": "https://huggingface.co/datasets/docket-dataset-bench/docket",
     "paper": "arXiv 2611.17914",
     "license": "CC BY 4.0",
 }

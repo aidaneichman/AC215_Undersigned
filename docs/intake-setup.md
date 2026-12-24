@@ -257,7 +257,7 @@ gcloud run jobs update oversight-build --region=us-central1 \
 - The five rules merged so far take 57 MB. Step 3 already lets the job read the whole bucket and write
   only under `oversight/data/`, so it cannot change the copy.
 - A rule without a folder there, or a folder that cannot be read, is collected from Regulations.gov as
-  before. The step's line on the admin page then says why DOCKET was not used.
+  before, and the step's line in the job's log says why DOCKET was not used.
 - To turn it off, remove the variable. The mount can stay:
 
 ```bash

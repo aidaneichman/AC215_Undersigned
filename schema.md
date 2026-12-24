@@ -173,6 +173,12 @@ A personal name is never written. A name counts as an organization only when it 
 ("Association", "LLC", "Department of"). `response-index` uses this table to name the entries an
 agency's response document cites only by number.
 
+### `letter_sources.json`
+
+Only after an Oversight build with `DOCKET_DIR` set. Which letters have their text from the DOCKET
+dataset, how each sender was named, the counts per source, and the sha256 of the `letters.parquet` it is
+about. The site reads it to credit DOCKET, and ignores it when the sha256 does not match.
+
 ---
 
 ## 3. Campaigns layer: `data/derived/campaigns/<docket>/` (campaign-builder)

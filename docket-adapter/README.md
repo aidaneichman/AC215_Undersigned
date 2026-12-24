@@ -4,7 +4,8 @@ Reads the DOCKET dataset ([arXiv 2611.17914](https://arxiv.org/abs/2611.17914)) 
 measures how it compares with our own data. Results and recommendation:
 [`docs/docket-evaluation.md`](../docs/docket-evaluation.md).
 
-It runs offline. No other container reads its output yet, and it is not in `docker-compose.yml` or CI.
+It runs offline, on a laptop. CI runs its tests. It is not in `docker-compose.yml`. The application reads its output only
+when asked to: see [In the product](#in-the-product).
 
 The main input is the full release, `docket-dataset-bench/docket` on Hugging Face, revision `dc976435` (CC BY 4.0).
 Its rows and anything built from them stay on this machine: git holds DVC pointers, code and counts, never DOCKET
@@ -16,6 +17,7 @@ text.
 | `src/letters.py` | comments to `letters`, `records` and `signers` parquet, in the format of [`schema.md`](../schema.md) | `data/derived_docket/letters/` |
 | `src/route.py` | lists the records whose DOCKET text is weak, for our collector; runs the collector only with `--fetch`; `--dropped` takes only what the merge dropped | `data/derived_docket/route/` |
 | `src/merge.py` | one letters layer from DOCKET and our own letters, with commenters, names masked | `data/derived_docket/merged/` |
+| `src/cited.py` | the cited letters of one rule from `merged/`, for an Oversight build, with where each came from | the build's `letters/` folder |
 | `src/listing.py` | with `--fetch`, lists a docket's comment ids on Regulations.gov and compares them with DOCKET's | `data/derived_docket/listing/` |
 | `src/check_clean.py` | fails if the branch adds DOCKET text, a data file or personal data; run it before every push | |
 | `src/gaps.py` | what DOCKET lacks for a docket; asks Regulations.gov only with `--fetch` | `data/derived_docket/gaps/` |
@@ -33,6 +35,33 @@ uv run python src/letters.py --docket EPA-HQ-OW-2022-0801
 uv run python src/route.py --docket EPA-HQ-OW-2022-0801     # dry run: prints the collector and processor commands
 uv run python src/merge.py --docket EPA-HQ-OW-2022-0801     # --no-filed-as keeps only the title rules' names
 ```
+
+## In the product
+
+Off unless you turn it on. `DOCKET_DIR` names a folder laid out like `data/derived_docket/`.
+
+| | `DOCKET_DIR` not set | `DOCKET_DIR` set |
+|---|---|---|
+| Cited comments in a build | our collector fetches all of them | taken from `merged/<docket>/`; the collector fetches only those that are missing or have poor text |
+| A rule not in `merged/`, or a folder that cannot be read | | same as not set, and the log says why |
+| Every other step, and its model cost | | the same |
+
+Turn it on for a build, from the repository root:
+
+```bash
+DOCKET_DIR=$PWD/data/derived_docket uv run --project outcome-graph python outcome-graph/src/jobs/process_request.py --docket EPA-HQ-OW-2022-0114 --build
+```
+
+This runs a full build, which calls models and costs money.
+
+`cited.py` writes `letter_sources.json` beside the letters. It says which came from DOCKET, and the site shows the
+dataset's credit on that rule's pages. Adding DOCKET's rules to the catalog is a separate command, run by hand:
+
+```bash
+DATABASE_URL=... uv run --project outcome-graph python outcome-graph/src/jobs/docket_catalog.py --catalog data/derived_docket/catalog.parquet --dry-run
+```
+
+It adds EPA Office of Water rules, 50 at a time, as final rules that nobody has built. `--agency` and `--limit` change that.
 
 **Input:** the promoted linker in `data/serving/linker/`. The older bulk file is read from `~/Downloads/`
 (`--csv` points elsewhere).

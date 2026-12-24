@@ -167,6 +167,8 @@ To run a single stage, e.g. while developing it:
 docker compose run --rm data-processor
 ```
 
+The stages above do not read the DOCKET dataset. Only an Oversight build does, and only when `DOCKET_DIR` is set: see [the rule intake job](#the-rule-intake-job).
+
 Each container mounts its own `src/` and the shared `data/` directory, so code edits take effect without a rebuild.
 
 ### Data versions
@@ -233,7 +235,9 @@ New rule data needs a full image build, because the built rules are not in the r
 
 ### The rule intake job
 
-An approved rule request becomes a built map in the cloud, with no laptop and no personal model login. `intake-job/` is one image with every step. The Cloud Run Job `oversight-build` runs hourly, reads the rule's folders from the bucket and writes back after every step, and builds with no database connection. An admin approves a request, the job finds and downloads the response document at the next run, and building (which costs money) waits for a second approval. A finished map is marked built, and the site announces it once it serves the page. In the cloud the job uses Gemini on Vertex AI. On a laptop, Opus. It fetches only the comments the response document cites, and names the organizations that sent them. People are never named. A second job on the same image, `oversight-digest`, tells the followers of a rule that is open for comment about yesterday's new letters, campaigns and issues, daily at 08:00 ET. Setup, in nine blocks for a project Owner, is in [`docs/intake-setup.md`](docs/intake-setup.md). The first cloud build and the schedule's first run are in [`docs/evidence/intake-job/`](docs/evidence/intake-job/).
+An approved rule request becomes a built map in the cloud, with no laptop and no personal model login. `intake-job/` is one image with every step. The Cloud Run Job `oversight-build` runs hourly, reads the rule's folders from the bucket and writes back after every step, and builds with no database connection. An admin approves a request, the job finds and downloads the response document at the next run, and building (which costs money) waits for a second approval. A finished map is marked built, and the site announces it once it serves the page. In the cloud the job uses Gemini on Vertex AI. On a laptop, Opus. It fetches only the comments the response document cites, and names the organizations that sent them. People are never named. A second job on the same image, `oversight-digest`, tells the followers of a rule that is open for comment about yesterday's new letters, campaigns and issues, daily at 08:00 ET. Setup, in blocks for a project Owner, is in [`docs/intake-setup.md`](docs/intake-setup.md). The first cloud build and the schedule's first run are in [`docs/evidence/intake-job/`](docs/evidence/intake-job/).
+
+**Cited comments from DOCKET (optional, off).** With `DOCKET_DIR` set, a build takes the cited comments from the [DOCKET dataset](docs/docket-evaluation.md#in-the-product) first and asks Regulations.gov only for those it lacks or has poor text for. Without it, the job collects every one, as before. It is not set in the cloud: that waits for the bucket ([`docs/intake-setup.md`](docs/intake-setup.md#10-cited-comments-from-docket-optional-not-set-up)).
 
 ### Cloud Run
 
@@ -483,6 +487,7 @@ linker-train/      Train, evaluate, gate and export the section linker; vertex/ 
 response-index/    Turn the agency's response-to-comments document into data
 argument-graph/    Claims, issues and a review queue from cited passages
 outcome-graph/     Oversight, the application: FastAPI backend, web pages, agent, rule watcher, browser tests
+docket-adapter/    Read the DOCKET dataset of comments and rules into our formats; optional, off by default
 frontend/          Old MS2 rule page (React, nginx). Oversight in outcome-graph/ is the rule page now
 docs/              Setup, data and evidence; architecture diagrams; MS1 mock-up, MS2 wireframe and figures
 scripts/           Checks and evidence: link_check.py, retrieve_latency.py, miss_analysis.py, attachment audits

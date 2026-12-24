@@ -84,7 +84,7 @@ This saving applies to full dockets. An Oversight build fetches only the comment
 
 ## Integration steps
 
-Added after the evaluation: scripts that turn DOCKET's text into letters our pipeline can read, in `data/derived_docket/merged/`. No existing container was changed and none reads this output yet. The sections after this one keep the original numbers, which read each record's first attachment. "Before" below means those numbers.
+Added after the evaluation: scripts that turn DOCKET's text into letters our pipeline can read, in `data/derived_docket/merged/`. Only an Oversight build reads this output, and only when it is asked to: see [In the product](#in-the-product). The sections after this one keep the original numbers, which read each record's first attachment. "Before" below means those numbers.
 
 ### 1. Choosing the main attachment
 
@@ -255,6 +255,28 @@ Agreement with our masked letters stays level: 98.6% at 0.9 or higher, against 9
 ### 6. Keeping DOCKET text out of git
 
 `check_clean.py` fails if this branch adds DOCKET text (8 words in a row from any comment), a data file, an email, a phone number, a street address or a commenter's full name. It reads every commit, so text that was added and later removed is found too. It also confirms that git ignores every folder of `data/derived_docket/` and `data/external/docket/`. A real comment planted as a test was caught. Run it before every push. It reads what the branch adds, not files already on `main`, some of which publish our own masked letters.
+
+## In the product
+
+Oversight can use DOCKET for two things. Both are off until someone turns them on.
+
+| | What changes | How to turn it on |
+|---|---|---|
+| Cited comments | A build takes the comments the response document cites from DOCKET first. Regulations.gov is asked only for those that are missing or have poor text | Set `DOCKET_DIR` to a folder laid out like `data/derived_docket/` |
+| The list of rules | Finished rules from DOCKET appear in search, as rules nobody has built. A person still requests one, and an admin still approves it | Run [`docket_catalog.py`](../outcome-graph/src/jobs/docket_catalog.py) by hand. It adds at most 50 EPA water rules unless told otherwise |
+
+What does not change:
+
+- **The build itself.** Extraction, assignment, the map and their model cost are the same.
+- **Rules open for comment.** They still come from the Federal Register and Regulations.gov.
+- **DOCKET's own analysis.** Its claim links, rule changes and agency responses are not used.
+- **Names.** Organizations are named, people are not.
+
+If the folder cannot be read or lacks the rule, the build collects from Regulations.gov as before. The step's line in the log gives the count from each source, or the reason DOCKET was not used.
+
+Pages that show a rule's letters carry the line "Comment text from DOCKET (Stanford et al., CC BY 4.0)" when some of that rule's text came from DOCKET. It depends on a file the build leaves beside the letters, `letter_sources.json`.
+
+**Not tested:** a full build with DOCKET, because builds call models. The step was run on its own for all five dockets, with the collector replaced by a stand-in. Nothing has run in the cloud, where the bucket is closed. The plan for it is step 10 of [the intake job's setup](intake-setup.md#10-cited-comments-from-docket-optional-not-set-up).
 
 ## Text agreement
 

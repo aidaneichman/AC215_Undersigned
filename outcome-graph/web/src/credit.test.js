@@ -7,7 +7,7 @@ describe("docketCredit", () => {
     const el = new DOMParser().parseFromString(docketCredit({ docket_letters: 3 }), "text/html").body;
     expect(el.textContent).toBe("Comment text from DOCKET (Stanford et al., CC BY 4.0)");
     expect([...el.querySelectorAll("a")].map((a) => a.getAttribute("href")))
-      .toEqual(["https://huggingface.co/datasets/docket-dataset-bench/docket-bench", "https://arxiv.org/abs/2611.17914"]);
+      .toEqual(["https://huggingface.co/datasets/docket-dataset-bench/docket", "https://arxiv.org/abs/2611.17914"]);
   });
 
   test("says nothing for a rule with no letters from DOCKET", () => {
