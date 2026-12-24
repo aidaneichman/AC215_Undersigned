@@ -30,3 +30,11 @@ junit.xml
 junit-integration.xml
 coverage.xml
 .coverage
+
+# DOCKET (docket-adapter): no licence yet, so its data stays local. Only DVC pointers are committed.
+data/external/docket/**
+!data/external/docket/**/
+!data/external/docket/**/*.dvc
+!data/external/docket/*.dvc
+!data/external/docket/.gitignore
+data/derived_docket/

@@ -1,0 +1,6 @@
+outs:
+- md5: 9253b45f11fd11926850310f052cb8e0.dir
+  size: 11357187
+  nfiles: 2
+  hash: md5
+  path: _benchmark
