@@ -10,7 +10,7 @@ This replaces an earlier version that tested an older file and recommended again
 
 **Use DOCKET's comments and rule list for finished rules. Do not use its claim links, its rule-change data or its agency responses.**
 
-- **It has every comment we collected.** All 1,589 LCRI and 11,444 WOTUS records are there, and none are missing. LCRR, PFAS and the Clean Power Plan docket are there too.
+- **It has every comment we collected.** All 1,589 LCRI and 11,444 WOTUS records are there, and none are missing. LCRR, PFAS and the Clean Power Plan docket are complete too, up to the release date.
 - **Its text is good.** At least 96% of the letters we could compare match ours almost word for word, on both LCRI and WOTUS.
 - **It misses scans in LCRI.** 53 of our 56 scanned LCRI letters have little or no text in DOCKET. Those records still need our own collector and OCR.
 - **Its analysis is not reliable for our rules.** Of the 77 LCRI provisions it marks as removed, 52 are still in the final rule almost word for word.
@@ -25,7 +25,7 @@ Two conditions:
 
 | Our step | Replaced? | Evidence |
 |---|---|---|
-| Collecting comments | Yes, for finished rules | No missing records on LCRI or WOTUS |
+| Collecting comments | Yes, for finished rules | No missing records in any of the five, up to the release |
 | Reading attachments | Mostly | Digital PDFs match well. Many scans and Word files in LCRI do not |
 | Rule text | Probably | Every proposed and final rule in the five dockets has full text, except one duplicate document. Our parser was not tested on it |
 | Finding duplicates | Not tested | It has its own groups of near-identical comments. Our campaign stage gives the same result on its text |
@@ -39,10 +39,10 @@ Two conditions:
 | Docket | Comments | We collected | Missing from DOCKET | No usable text |
 |---|---|---|---|---|
 | LCRI, EPA-HQ-OW-2022-0801 | 1,589 | 1,589 | 0 | 38 |
-| LCRR, EPA-HQ-OW-2017-0300 | 747 | none here | | 1 |
-| PFAS, EPA-HQ-OW-2022-0114 | 1,629 | none here | | 1 |
+| LCRR, EPA-HQ-OW-2017-0300 | 747 | none here | 1, posted after the release | 1 |
+| PFAS, EPA-HQ-OW-2022-0114 | 1,629 | none here | 0 | 1 |
 | WOTUS, EPA-HQ-OW-2018-0149 | 11,444 | 11,444 listed, 5,160 downloaded | 0 | 10 |
-| Clean Power Plan, EPA-HQ-OAR-2017-0355 | 26,206 | none here | | 14 |
+| Clean Power Plan, EPA-HQ-OAR-2017-0355 | 26,206 | none here | 0 | 14 |
 
 It also has text for the mass-campaign records our processor skips without a reviewed plan: 36 in LCRI and 201 in our part of WOTUS.
 
@@ -107,28 +107,58 @@ Added after the evaluation: scripts that turn DOCKET's text into letters our pip
 |---|---|---|---|---|
 | LCRI | 1,525 | 57 | 7 | 0 |
 | WOTUS | 11,420 | 24 | 0 | 0 |
-| PFAS | 1,623 | 6 | 0 | not checked |
-| LCRR | 743 | 4 | 0 | not checked |
-| Clean Power Plan | 26,157 | 49 | 0 | not checked |
+| PFAS | 1,623 | 6 | 0 | 0 |
+| LCRR | 743 | 4 | 0 | 1 |
+| Clean Power Plan | 26,157 | 49 | 0 | 0 |
 
 - **LCRI:** 54 of the 56 scans are routed. The other two match our text at 0.95 and 1.0. All 8 Word files under 0.5 are routed.
-- **What slips through:** 3 LCRI and 12 WOTUS records are `ok` but under 0.5 overlap. `route.json` lists them. We can only find these where we have our own letter.
+- **What looks like it slips through:** 3 LCRI and 12 WOTUS records are `ok` but under 0.5 overlap. See [below](#records-marked-ok-that-match-poorly): in most, DOCKET has the better text.
 - **Not routed:** an image or spreadsheet beside usable text, because our processor reads only PDF and Word files.
-- **Missing** is checked against our own index of a docket, which we have only for LCRI and WOTUS.
+- **Missing** is checked against our own index for LCRI and WOTUS, and against Regulations.gov's list of comment ids for the other three (`listing.py`):
+
+| | Listed by Regulations.gov | In DOCKET | Missing from DOCKET | Only in DOCKET |
+|---|---|---|---|---|
+| PFAS | 1,629 | 1,629 | 0 | 0 |
+| LCRR | 748 | 747 | 1 | 0 |
+| Clean Power Plan | 26,206 | 26,206 | 0 | 0 |
+
+The missing LCRR record, EPA-HQ-OW-2017-0300-1916, is a mass comment campaign posted on 22 December 2026, after the release. It was not collected.
+
+#### Records marked ok that match poorly
+
+Each was read by hand next to our text.
+
+| Why they differ | Records | Which |
+|---|---|---|
+| Our letter is only the form text; DOCKET also has the attachment | 9 | LCRI -0790, -0961, -1835; WOTUS -3045, -3286, -11318, -11442, -11443, -11452 |
+| Ours is an email that forwards the letter; DOCKET has the letter | 2 | WOTUS -0092, -0093 |
+| Our Word file gave only a letterhead; DOCKET read the PDF copy | 1 | WOTUS -2826 |
+| Two attachments: ours is the abstract, DOCKET's the full version | 1 | WOTUS -2869 |
+| Garbled text | 2 | WOTUS -0465 (handwritten), -2971 (unreadable font, in our text too) |
+
+None is a signer list, repeated pages or form boilerplate. **No rule was added to `route.py`.** We tried three that need no reference text: few common English words, repeated phrases, and many links or email headers. The best catches 2 of the 15 and flags 1.3% of WOTUS's `ok` records, and 78 of the 84 flagged letters we can compare match ours at 0.9 or higher. So the step 1 and 2 numbers stay as they were.
+
+The four WOTUS letters that got worse in step 1 are left as they are. EPA filed two of them, -0092 and -0093, as organizations' comments, and there DOCKET now has the joint letter instead of the email. The other two, -2869 and -2897, are from individuals. In -2897 a 7,500-character attachment is left out because the form text is already a full comment. We have no EPA response document for WOTUS, so EPA's own list of names could not be checked.
 
 ### 3. Merging the two sources
 
 `merge.py` takes each record whole from one side: ours when it was routed and we have it, otherwise DOCKET's, otherwise ours, otherwise it is dropped and listed.
 
-| | Letters | Records from DOCKET | Records from our collector | Dropped |
-|---|---|---|---|---|
-| LCRI | 1,589 | 1,525 | 64 | 0 |
-| WOTUS | 11,418 | 11,415 | 3 | 26 |
-| PFAS | 1,623 | 1,623 | 0 | 6 |
-| LCRR | 743 | 743 | 0 | 4 |
-| Clean Power Plan | 26,152 | 26,152 | 0 | 54 |
+| | Letters | Records from DOCKET | Records from our collector | Dropped before collecting | Dropped now |
+|---|---|---|---|---|---|
+| LCRI | 1,589 | 1,525 | 64 | 0 | 0 |
+| WOTUS | 11,426 | 11,415 | 11 | 26 | 18 |
+| PFAS | 1,629 | 1,623 | 6 | 6 | 0 |
+| LCRR | 743 | 743 | 0 | 4 | 4, and the new one |
+| Clean Power Plan | 26,175 | 26,152 | 23 | 54 | 31 |
+| **Total** | | | | **90** | **53, and the new one** |
 
-The dropped records are weak ones we have not collected. `route.py --fetch` would collect them. It was not run.
+The 90 dropped records were collected from Regulations.gov with `route.py --dropped --fetch` and read by data-processor in its container, which has the OCR tools. 37 gave a letter. The other 53 did not:
+
+- **34 are mass campaigns.** Our processor reads those only with a plan that a person has reviewed.
+- **10 are withdrawn or restricted** on Regulations.gov.
+- **7 have no attachment our processor can read**, after OCR.
+- **2 have several attachments** and need a person to choose.
 
 The swap test on LCRI:
 
@@ -141,7 +171,16 @@ The swap test on LCRI:
 | Passages that cite a section | **884** | 757 | 757 | **882** |
 | Citations resolved to a section | **1,111** | 936 | 936 | **1,108** |
 
-**This misses the target, which was at least 884 and 1,111, by 2 passages and 3 citations.** The scans are back. The gap comes from a few letters taken from DOCKET. In the three we checked, both versions mention sections equally often, but the text splits into passages at different points. A section named twice in one passage counts once. We did not tune anything to close the gap.
+**This misses the target, which was at least 884 and 1,111, by 2 passages and 3 citations.** Every difference was traced. There is no single cause, so nothing was changed.
+
+| Letter | Citations | Passages | Why |
+|---|---|---|---|
+| -0818, § 141.92 | -1 | -1 | The PDF text has stray spaces inside words on our side ("EP A") and not in DOCKET, so passages break at other words. Two mentions of the section now share a passage and count once |
+| -1860, § 141.85 | -1 | -1 | Same |
+| -1131, § 141.92 | -1 | 0 | Same |
+| -0972, § 141.90 | -1 | 0 | DOCKET kept a joined "ti" character in "section", so "section 141.90" is not recognized |
+| -1325 | 0 | -1 | Our text holds this letter twice, and DOCKET's once. The citation is to another law |
+| -0902, § 141.84 | +1 | +1 | DOCKET has the footnotes that our Word reader skips |
 
 The linker scores the same on merged letters as on ours: 63.8% top-1 and 87.5% top-5 on all 80 test passages. On WOTUS, the main attachment raises resolved citations on shared letters from 39 to 75, against 66 in ours.
 
@@ -149,27 +188,73 @@ Where each letter came from is in `sources.parquet`, not in a new column. `schem
 
 ### 4. Who commented
 
-`merge.py` writes `commenters.parquet` with our existing title rules and a `method` column. What the rules cannot settle stays empty and is marked `unresolved`.
+`merge.py` writes `commenters.parquet` with a `method` column. `title_rules` are our existing rules. `filed_as` takes the title's name when those rules find nothing but EPA filed the comment as an organization's or a government's. Everything else stays empty and is `unresolved`.
 
-| | Title rules (default) | With `--filed-as` |
+| | Title rules only | With `filed_as` (now the default) |
 |---|---|---|
-| LCRI, organizations EPA names (291) | 218 (74.9%) | 285 (97.9%) |
-| PFAS, organizations EPA names (340) | 289 (85.0%) | 335 (98.5%) |
-| Organizations we show for LCRI today (301) | **229** | 297 |
+| LCRI, organizations EPA names (291) | 218 (74.9%) | **285 (97.9%)** |
+| PFAS, organizations EPA names (340) | 289 (85.0%) | **335 (98.5%)** |
+| Organizations we show for LCRI today (301) | 229 | **297** |
 
-**The title rules alone do not keep all 301.** All 301 names are in DOCKET's titles, but the rules do not recognize names such as "Freshwater Future" as organizations. `--filed-as` also accepts the title's name when EPA filed the comment as an organization's or a government's. It is off by default because it goes beyond the rules. These counts are for having some name; the spelling can differ from ours, for example by a missing acronym.
+**Is `filed_as` right?** Every name that only it gives, against EPA's response documents:
+
+| | LCRI | PFAS |
+|---|---|---|
+| Same organization as EPA | 67 | 45 |
+| Different organization | 0 | 1 |
+| Hidden in our copy, and an organization by its letter | 3 | 1 |
+| Hidden in our copy, not confirmed | 2 | 0 |
+| **Correct, counting the unconfirmed as wrong** | **70 of 72 (97.2%)** | **46 of 47 (97.9%)** |
+| A person labelled as an organization | 0 | 0 |
+| No EPA name to compare | 3 | 4 |
+
+- The different one is a caucus of a state party, where EPA names the party.
+- "Hidden" means our published copy of EPA's document says "Individual commenter". Our own name check took these for people. Three senders write as a company, a hospital or a tribe, and one writes from an engineering firm's address. The two unconfirmed are one app's name.
+- Outside LCRI and PFAS, one Clean Power Plan title runs a person's name into an organization's. A guard now leaves such titles unresolved.
+
+**How today's 301 were made is different.** The published analysis (`analysis.commenter_type`) classifies the sender's name by its words and does not use EPA's filing type. On DOCKET's titles that method gives back all 301. It also names 15 more, which were not checked. `filed_as` agrees on 68 of its 75 LCRI records; the other 7 are organizations that the published method reads as people.
+
+**The 4 still missing** were filed as "Public Comment" or "Late Comment": A Call to Actions (-1407), Doney Park Water (-1938), a letter from members of Congress (-2266) and Lumen Christi Catholic Church (-2276).
+
+These counts are for having some name; the spelling can differ from ours, for example by a missing acronym.
 
 ### 5. Masking names
 
-Before anything is written, `merge.py` masks names, emails, phone numbers, street addresses and sign-offs with the function that masked our published letters. Known names come from the titles. If a known name or an email survives, the run stops and writes nothing. `--must-not-survive` adds names to that check. All five dockets pass.
+What our published letters go through, in order: data-processor replaces signers' names with a keyed hash and never writes the sender's name; then `scrub.py` calls `privacy.mask_text`, which blanks emails, phone numbers, street addresses, known people's names, and the sign-off at the end. `merge.py` now does the same in the same order, for letters from both sides, titles and organization names. Known names come from the titles. DOCKET letters have no signer rows. If a known name or an email survives, the run stops and writes nothing.
 
-| LCRI, 1,489 letters, against our masked letters | Median | Mean | At 0.9 or higher | Under 0.5 |
+`eval/privacy_gap.py` then reads both sides with one detector, looser than the masker. Found per 1,000 letters on LCRI:
+
+| | Emails | Phone numbers | Street addresses | Names |
 |---|---|---|---|---|
-| Masked as in the evaluation | 1.000 | 0.991 | 98.3% | 3 |
-| Masked by `merge.py` | 1.000 | 0.994 | 98.7% | 3 |
+| **Same 1,489 records:** ours, published | 2.0 | 2.7 | 80.6 | 509.7 |
+| **Same 1,489 records:** DOCKET, merged | **0.0** | **0.7** | **79.2** | **503.0** |
+| Same records, DOCKET before masking | 235.1 | 214.2 | 353.9 | 848.2 |
+| All letters: ours, published (1,553) | 1.9 | 3.9 | 90.8 | 513.2 |
+| All letters: merged (1,589) | 0.0 | 1.9 | 87.5 | 519.2 |
 
-- **Some attachments are lists of signers**, with thousands of names, cities and ZIP codes. Reading the first attachment turned a few of these into letters, on this machine only. They are now never read.
+DOCKET is no worse than ours on the same records. Over all letters it has slightly more names per 1,000, while slightly fewer letters have any (118 against 120). The extra are in the 36 campaign letters that our published set does not have.
+
+To get there, the DOCKET side also masks three things the shared code misses: phone numbers written with a slash, emails with a space in them, and a name after "My name is" or a "Sincerely" in mid-letter. **Our published LCRI letters still have some of these**, because `privacy.py` was not changed.
+
+| Names left, by type (same records) | Ours | DOCKET |
+|---|---|---|
+| With a title or a job | 235 | 244 |
+| Cited authors and court cases | 96 | 96 |
+| Introduces or signs | 37 | 23 |
+| The sender, as in the title | 7 | 2 |
+| In an email header | 3 | 3 |
+| Other | 381 | 381 |
+
+The detector uses a word list, not a model, so "other" includes phrases that only look like names, and unusual names are missed.
+
+Agreement with our masked letters stays level: 98.6% at 0.9 or higher, against 98.3% with the evaluation's masking.
+
+- **Some attachments are lists of signers**, with thousands of names, cities and ZIP codes. They are never read, and a test covers it.
 - **Still not masked:** a person named only inside a letter, and a sender in an organization's comment whose title gives no job ("Jane Doe, Toy Farms"). An organization named after a person keeps its name. Someone should review this before any DOCKET text is published.
+
+### 6. Keeping DOCKET text out of git
+
+`check_clean.py` fails if this branch adds DOCKET text (8 words in a row from any comment), a data file, an email, a phone number, a street address or a commenter's full name. It reads every commit, so text that was added and later removed is found too. It also confirms that git ignores every folder of `data/derived_docket/` and `data/external/docket/`. A real comment planted as a test was caught. Run it before every push. It reads what the branch adds, not files already on `main`, some of which publish our own masked letters.
 
 ## Text agreement
 
@@ -342,13 +427,13 @@ The first version of this report tested `bulk_downloads_all_text.csv.gz` from `d
 |---|---|
 | Everything that calls a model: extraction, `outcome-graph` builds, Copilot, coach | Ruled out. The committed graphs were read as they are |
 | Looking up response documents (`gaps.py --fetch`) | Needs Regulations.gov. Only the dry run was used |
-| Collecting the weak records (`route.py --fetch`) | Not requested. LCRI's 64 came from our committed letters |
+| Collecting weak records that already have our letter, and the new LCRR record | Only the 90 dropped records were allowed. LCRI's 64 came from our committed letters |
 | `dvc pull` of the linking data and the rest of our raw data | Not tried. Every read of the bucket returned 403 because its billing account is closed |
 | `dvc push` | Waiting for approval, and the bucket is closed |
 | Our stages on LCRR, PFAS and Clean Power Plan letters | We have no letters of our own here to compare with |
 | B-cubed against EPA's campaign labels | Neither side has them |
 
-The only download was the release's EPA files from Hugging Face: 102 files, 1.68 GB, each checked against its published sha256.
+The release's EPA files came from Hugging Face: 102 files, 1.68 GB, each checked against its published sha256. Regulations.gov was asked 206 times: 116 for the lists of comment ids (PFAS 7, LCRR 3, Clean Power Plan 106) and 90 for the dropped records (WOTUS 26, PFAS 6, LCRR 4, Clean Power Plan 54). Those records' 98 attachment files were downloaded too, which needs no key.
 
 ## Reproduce
 
@@ -393,9 +478,22 @@ for d in $LCRI $LCRR $PFAS $WOTUS $CPP; do
   uv run python src/merge.py --docket $d
 done
 
+# optional, Regulations.gov: list the comment ids, and collect what the merge dropped (needs API_DATA_GOV_KEY in .env)
+uv run python src/listing.py --docket $PFAS --docket $LCRR --docket $CPP --fetch
+uv run python src/route.py --docket $WOTUS --docket $PFAS --docket $LCRR --docket $CPP --dropped --fetch
+# read them again in data-processor's container, which has the OCR tools, then repeat the loop above
+docker build -t data-processor ../data-processor
+for d in $WOTUS $PFAS $CPP; do
+  docker run --rm --network none -e SIGNER_HASH_KEY=$(openssl rand -hex 32) \
+    -e RECORD_IDS_FILE=/ids/$d/dropped_ids.txt -v "$(cd ../data/derived_docket && pwd)/fallback:/data" \
+    -v "$(cd ../data/derived_docket && pwd)/route:/ids:ro" data-processor \
+    python src/main.py --docket $d --data-root /data
+done
+
 # evaluate
 uv run python src/eval/merged.py
 uv run python src/eval/merged.py --docket $PFAS
+uv run python src/eval/privacy_gap.py
 uv run python src/eval/quotes.py
 uv run python src/eval/swap.py
 uv run python src/eval/swap.py --docket $WOTUS --no-full
@@ -403,6 +501,7 @@ uv run python src/eval/versus.py --sample
 uv run python src/eval/versus.py
 
 # checks
+uv run python src/check_clean.py      # before every push
 uv run pytest -q
 uv run ruff check .
 ```

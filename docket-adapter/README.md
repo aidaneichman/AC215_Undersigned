@@ -14,11 +14,13 @@ text.
 |---|---|---|
 | `src/release.py` | downloads the release's EPA files with `--fetch` (1.7 GB); `--docket` cuts out one docket | `data/external/docket/` |
 | `src/letters.py` | comments to `letters`, `records` and `signers` parquet, in the format of [`schema.md`](../schema.md) | `data/derived_docket/letters/` |
-| `src/route.py` | lists the records whose DOCKET text is weak, for our collector; runs the collector only with `--fetch` | `data/derived_docket/route/` |
+| `src/route.py` | lists the records whose DOCKET text is weak, for our collector; runs the collector only with `--fetch`; `--dropped` takes only what the merge dropped | `data/derived_docket/route/` |
 | `src/merge.py` | one letters layer from DOCKET and our own letters, with commenters, names masked | `data/derived_docket/merged/` |
+| `src/listing.py` | with `--fetch`, lists a docket's comment ids on Regulations.gov and compares them with DOCKET's | `data/derived_docket/listing/` |
+| `src/check_clean.py` | fails if the branch adds DOCKET text, a data file or personal data; run it before every push | |
 | `src/gaps.py` | what DOCKET lacks for a docket; asks Regulations.gov only with `--fetch` | `data/derived_docket/gaps/` |
 | `src/catalog.py` | ranks the rules in DOCKET, EPA water rules first | `data/derived_docket/catalog.parquet` |
-| `src/eval/` | text agreement, agency quotes, the swap test, and DOCKET's findings next to ours | `data/derived_docket/eval/` |
+| `src/eval/` | text agreement, agency quotes, the swap test, commenters and masking (`merged.py`, `privacy_gap.py`), and DOCKET's findings next to ours | `data/derived_docket/eval/` |
 | `src/snapshot.py` | reads the older `docket-bench` bulk file, which the release replaces (`letters.py --source bulk`) | `data/external/docket/` |
 
 **Order for one docket:** `release.py`, `letters.py`, `route.py`, `merge.py`. Use only `merged/`: the letters before it are not
@@ -29,7 +31,7 @@ the main attachment, the senders and the names to mask.
 ```bash
 uv run python src/letters.py --docket EPA-HQ-OW-2022-0801
 uv run python src/route.py --docket EPA-HQ-OW-2022-0801     # dry run: prints the collector and processor commands
-uv run python src/merge.py --docket EPA-HQ-OW-2022-0801     # --filed-as also names senders EPA filed as organizations
+uv run python src/merge.py --docket EPA-HQ-OW-2022-0801     # --no-filed-as keeps only the title rules' names
 ```
 
 **Input:** the promoted linker in `data/serving/linker/`. The older bulk file is read from `~/Downloads/`
