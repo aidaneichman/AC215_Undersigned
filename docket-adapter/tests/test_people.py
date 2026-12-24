@@ -18,6 +18,7 @@ def title(text, subtype="Public Comment", rid="R-1"):
         (title("Comment submitted by P. Sample and Robin Example"), {"P. Sample", "Robin Example"}),
         (title("Comment submitted by Concerned Citizen"), set()),
         (title("Anonymous public comment"), set()),
+        (title("Comment submitted by Toytown Catholic Church", "Late Comment"), set()),
         (title("Mass Comment Campaign sponsored by Toy Rivers", "Mass Mail Campaign"), set()),
         (title("Mass comment campaign submitted by Pat Sample", "Mass Mail Campaign"),
          {"Pat Sample"}),

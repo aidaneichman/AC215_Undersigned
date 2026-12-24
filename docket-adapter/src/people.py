@@ -48,7 +48,7 @@ NOT_A_NAME = re.compile(
     r"citizens?|concerned|residents?|mother|father|family|taxpayer|voter|pipes?|copper|rule|vice|"
     r"management|senior|executive|general|policy|legislative|congress\w*|staff|student|board|city|"
     r"state|house|north|south|east|west|new|united|states|climate|change|great|lakes|justice|"
-    r"affairs|unlimited|practices|inc|llc)\b",
+    r"affairs|unlimited|practices|church|catholic|inc|llc)\b",
     re.IGNORECASE,
 )
 FROM = re.compile(r"\b(?:submitted|sent)\s+(?:by\s+)?(.+)$", re.IGNORECASE)
