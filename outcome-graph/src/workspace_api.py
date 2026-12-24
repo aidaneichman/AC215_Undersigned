@@ -40,6 +40,7 @@ import config
 import db
 import hub
 import issue_edits
+import letter_sources
 import platform_api as P
 import teams
 from docx_out import docx, text_blocks
@@ -109,7 +110,7 @@ def _docket(key: str) -> str:
 
 def _rule(docket: str) -> dict:
     m = available(config.DATA_ROOT).get(docket) or {}
-    return {"docket": docket, "key": m.get("short") or docket, "title": m.get("title") or docket}
+    return letter_sources.mark({"docket": docket, "key": m.get("short") or docket, "title": m.get("title") or docket})
 
 
 # ------------------------------------------------------------------ saved work

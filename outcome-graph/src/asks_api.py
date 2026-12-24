@@ -20,6 +20,7 @@ from pydantic import BaseModel
 
 import config
 import hub
+import letter_sources
 import platform_api as P
 from provenance import TEXT_LABEL, VIA_LABEL, linker_view, pick_section, text_state
 from store import available
@@ -247,7 +248,7 @@ def _grid_row(r: dict, ver: dict) -> dict:
 
 def _rule_head(docket: str) -> dict:
     r = P._rule(docket)
-    return {k: r.get(k) for k in ("docket", "key", "short", "title", "agency", "proposed_on", "final_on", "comments_close", "fr_url", "fr_cite", "asks", "verdicts")}
+    return letter_sources.mark({k: r.get(k) for k in ("docket", "key", "short", "title", "agency", "proposed_on", "final_on", "comments_close", "fr_url", "fr_cite", "asks", "verdicts")})
 
 
 @router.get("/api/grid/{key}")

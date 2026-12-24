@@ -2,6 +2,7 @@
 // EPA's response document is organized by topic, so one commenter's answers are spread over hundreds of
 // pages. GET /api/my-comment (src/mycomment.py) collects them, one group per distinct EPA response.
 import { $, $$, boot, api, esc, fmt, VERDICT } from "./ui.js";
+import { docketCredit } from "./credit.js";
 import "./page-mycomment.css";
 
 const FIRST = 12;  // groups shown before "Show the rest"
@@ -76,7 +77,7 @@ function render(d) {
       : esc(d.org.name);
     out.innerHTML = `<div class="mc-head"><div class="mc-who">${who}</div>${d.kind === "comment" ? `<a class="sf-muted" href="${esc(d.comment.url)}" target="_blank" rel="noopener">Open on Regulations.gov</a>` : ""}</div>
       ${d.results.map((r) => ruleBlock(r, d.results.length > 1)).join("")}
-      <p class="sf-muted mc-foot">Each box is one answer in EPA's response-to-comments document. Links to asks and verdicts are made by Oversight from that document. Open an ask to see how.</p>`;
+      <p class="sf-muted mc-foot">Each box is one answer in EPA's response-to-comments document. Links to asks and verdicts are made by Oversight from that document. Open an ask to see how.</p>${docketCredit(d.results.map((r) => r.rule).find((r) => r.docket_letters))}`;
     $$("[data-more]", out).forEach((b) => b.addEventListener("click", () => { st.all = true; render(d); }));
     return;
   }

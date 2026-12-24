@@ -5,6 +5,7 @@ import "./pages.css";
 import "./map.css";
 import { initAuth, accountWidget, toast } from "./auth.js";
 import { esc, fmt, siteHeader, whoami, VERDICT, OUTCOME } from "./shared.js";
+import { docketCredit } from "./credit.js";
 import { teamFetch, beat } from "./team-client.js";
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -399,7 +400,7 @@ function renderPanel() {
     const p = S.pass, it = p.items[p.i - p.offset];
     panel.innerHTML = `<button type="button" class="mp-x" data-act="close" aria-label="Close">×</button><div class="mp-k">${esc(n.label)} · ${p.i + 1} of ${fmt(p.total)}</div>
       <p class="mp-quote">${it ? esc(clip(it.text, 170)) : "Loading"}</p>
-      <div class="mp-acts">${btn("Next", "pnext", true)}${p.i ? btn("Back", "pprev") : ""}${it?.url ? `<a class="mp-btn" href="${esc(it.url)}" target="_blank" rel="noopener">Letter</a>` : ""}</div>`;
+      <div class="mp-acts">${btn("Next", "pnext", true)}${p.i ? btn("Back", "pprev") : ""}${it?.url ? `<a class="mp-btn" href="${esc(it.url)}" target="_blank" rel="noopener">Letter</a>` : ""}</div>${docketCredit(S.byKey[n.key]?.rule)}`;
   } else {
     const c = panelFor(n);
     if (!c) { panel.hidden = true; return; }

@@ -3,6 +3,7 @@
 // EPA's response covers the same request, or its opposite.
 import { $, $$, boot, api, esc, fmt } from "./ui.js";
 import { VERDICT } from "./shared.js";
+import { docketCredit } from "./credit.js";
 import "./analysis.css";
 
 const KEY = decodeURIComponent(location.pathname.split("/")[2]);
@@ -63,7 +64,7 @@ else {
         ${link("", "", "Most raised", "")}
         <details ${matchMedia("(min-width: 1001px)").matches ? "open" : ""}><summary class="an-hint" style="margin:10px;cursor:pointer">Rule sections</summary>${D.sections.map((s) => link("section", s.label.replace("§ ", ""), `${s.label} ${s.title}`, fmt(s.n_issues))).join("")}</details>
         <details><summary class="an-hint" style="margin:10px;cursor:pointer">Themes</summary>${D.themes.map((t) => link("theme", t.theme_id, t.name, fmt(t.n_issues))).join("")}</details></nav>
-      <section id="issues"></section></div>`;
+      <section id="issues"></section></div>${docketCredit(D.rule)}`;
   $$(".an-nav a").forEach((a) => a.addEventListener("click", (e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); go(a.dataset.k ? { [a.dataset.k]: a.dataset.v } : {}); }));
   $(".an-nav form").addEventListener("submit", (e) => { e.preventDefault(); const q = $(".an-nav input").value.trim(); go(q ? { q } : {}); });
   addEventListener("popstate", () => { mark(); show(filters()); });

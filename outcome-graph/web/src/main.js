@@ -41,6 +41,7 @@ const BG = "#080a11";
 import { initShared, track, openPalette, reportProblem } from "./shared.js";
 import { beat, teamPost } from "./team-client.js";
 import { mountTour } from "./tour.js";
+import { docketCredit } from "./credit.js";
 const $ = (s) => document.querySelector(s);
 const TOUCH = matchMedia("(hover: none)").matches;
 const tapWord = TOUCH ? "Tap" : "Click";
@@ -113,7 +114,7 @@ async function pickRule() {
   const m = RULE.meta;
   if (m.title) {
     $("#brand h1").textContent = m.title;
-    $("#brand .sub").innerHTML = `EPA · proposed ${esc(m.proposed)} → final ${esc(m.final)} · <span id="stat-line"></span>`;
+    $("#brand .sub").innerHTML = `EPA · proposed ${esc(m.proposed)} → final ${esc(m.final)} · <span id="stat-line"></span>${docketCredit(m, "credit")}`;
     document.title = `${m.short} outcomes · Undersigned`;
   }
   // The rule's tabs. This page is Outcomes; Changes is the rewrite page; the rest live under /rule/<short>/<tab>.

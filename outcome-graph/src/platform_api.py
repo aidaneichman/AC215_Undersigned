@@ -37,6 +37,7 @@ import config
 import db
 import federal_register
 import hub
+import letter_sources
 import request_queue
 import teams
 from store import ROOT, available
@@ -284,6 +285,7 @@ def catalog(u: dict | None = None) -> list[dict]:
         c = r.get("comments_close")
         r["days_left"] = (date.fromisoformat(c) - today).days if c and r["stage"] == "open" else None
         r["href"] = f"/rule/{r['key']}/overview"
+    rows = [letter_sources.mark(r) if r["status"] == "ready" else r for r in rows]
     order = {"ready": 0, "requested": 1, "summary": 2}
     rows.sort(key=lambda r: r.get("final_on") or r.get("proposed_on") or "", reverse=True)  # newest first within a status
     rows.sort(key=lambda r: order[r["status"]])
@@ -1250,7 +1252,7 @@ def the_map(request: Request) -> dict:
               "asks": r.get("asks"), "changed": r.get("changed"), "final": r.get("final") or _d(r.get("final_on"))[:3] + _d(r.get("final_on"))[-5:] if r.get("final_on") else None,
               "proposed": r.get("proposed") or (_d(r.get("proposed_on")) if r.get("proposed_on") else None),
               "days_left": r.get("days_left"), "demo_close": bool(r.get("demo_close")), "fr_url": r.get("fr_url"),
-              "sections": bool(r["has"]["sections"]),
+              "sections": bool(r["has"]["sections"]), **({"docket_letters": r["docket_letters"]} if "docket_letters" in r else {}),
               "request": r.get("request") and {**r["request"], "step": PIPELINE.index(r["request"]["state"]) if r["request"]["state"] in PIPELINE else 0}}
              for r in rows]  # fmt: skip
     orgs = [{"slug": o["slug"], "name": o["name"], "acronym": o.get("acronym"), "group": o.get("group"), "rules": sorted(o["rules"]),

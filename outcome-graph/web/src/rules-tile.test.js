@@ -39,6 +39,14 @@ describe("tile on /rules", () => {
     expect(card({ status: "summary" }).querySelector(".abs").textContent).toContain("No abstract");
   });
 
+  test("a rule listed from DOCKET says so, with the status and buttons of any rule not built yet", () => {
+    const el = card({ status: "summary", stage: "final", final_on: "2020-08-13", source: "docket" });
+    expect(el.querySelector(".abs").textContent).toBe("No abstract yet. This rule was listed from the DOCKET dataset.");
+    expect(el.textContent).toContain("Final");
+    expect(el.querySelector("[data-req]").textContent).toBe("Request this rule");
+    expect(card({ status: "summary", source: "federal_register" }).querySelector(".abs").textContent).toBe("No abstract in the Federal Register entry.");
+  });
+
   test("signed out, the request button asks for a sign-in", () => {
     expect(card({ status: "summary" }, null).querySelector("[data-req]").textContent).toBe("Sign in to request");
   });

@@ -5,6 +5,7 @@ import { onMe } from "./auth.js";
 import { beat } from "./team-client.js";
 import { VERDICT } from "./shared.js";
 import { drawGraph, capFor, itemHref, KIND, backers } from "./analysis-graph.js";
+import { docketCredit } from "./credit.js";
 import "./analysis.css";
 
 const [, , KEY, , KIND_, ...REST] = location.pathname.split("/").map(decodeURIComponent);
@@ -96,7 +97,7 @@ function landing() {
     ${meter(O.coverage)}
     <div class="an-bar"><nav class="an-seg" aria-label="Views">${VIEWS.map(([k, l]) => `<a href="${BASE}?view=${k}" data-v="${k}" class="${k === view ? "on" : ""}" ${k === view ? 'aria-current="page"' : ""}>${l}</a>`).join("")}</nav>
       ${find ? `<div class="an-tools"><input class="sf-input" type="search" placeholder="${find}" aria-label="${find}" value="${esc(qs().get("q") || "")}"></div>` : ""}</div>
-    <div id="view"></div>`;
+    <div id="view"></div>${docketCredit(O.rule)}`;
   $(".an-seg .on").scrollIntoView({ block: "nearest", inline: "center" });
   let seq = 0;
   const draw = async (q) => {
@@ -117,7 +118,7 @@ async function item() {
   if (r._err) { main.innerHTML = `${head("Not found", KIND[KIND_] || "Item")}<p class="an-lede">${esc(r._err)} Theme links change when the analysis is rebuilt. <a href="${BASE}" style="color:var(--sf-em)">Back to the analysis</a></p>`; return; }
   const c = r.graph.center, x = r.issue;
   document.title = `${c.label.slice(0, 70)} · Undersigned`;
-  main.innerHTML = `${head(c.kind === "section" ? `${c.label} ${c.title || ""}` : c.label, KIND[c.kind])}<div id="graph"></div><div id="under" class="sf-sec"></div>`;
+  main.innerHTML = `${head(c.kind === "section" ? `${c.label} ${c.title || ""}` : c.label, KIND[c.kind])}<div id="graph"></div><div id="under" class="sf-sec"></div>${docketCredit(O.rule)}`;
   const under = $("#under"), showList = () => ($("#behind") || under).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   const draw = () => drawGraph($("#graph"), KEY, r.graph, { onMore: showList });
   draw();
@@ -166,7 +167,7 @@ async function unplaced() {
       <b>${esc(sender(l))}</b> <span class="sf-muted">· <a href="${regs(l.letter_id)}" target="_blank" rel="noopener" style="color:var(--sf-em);text-decoration:none">${esc(l.letter_id)}</a>${l.campaign_id ? ` · campaign of ${fmt(l.campaign_size)}` : ""}${l.status === "unread" ? " · not read" : ""}</span>
       <p class="tx">${esc(l.text.trim() || "No text. The letter may be an attachment we could not read.")}</p>
       <div class="an-place"><input class="sf-input" type="search" placeholder="Find the issue it raises" aria-label="Find the issue ${esc(l.letter_id)} raises" autocomplete="off"><div class="an-hits" hidden></div></div></article>`).join("") || `<div class="an-empty">Every letter belongs to an issue.</div>`}</div>
-      ${r.total > r.items.length ? `<p class="an-hint" style="margin-top:10px">Showing the first ${fmt(r.items.length)} of ${fmt(r.total)}. Place some to see the rest.</p>` : ""}</section>`;
+      ${r.total > r.items.length ? `<p class="an-hint" style="margin-top:10px">Showing the first ${fmt(r.items.length)} of ${fmt(r.total)}. Place some to see the rest.</p>` : ""}</section>${docketCredit(O.rule)}`;
   const move = async (letter_id, issue_id) => {
     const m = await api(`${API}/moves`, { json: { letter_id, issue_id } });
     if (m._err) return toast(m._err);

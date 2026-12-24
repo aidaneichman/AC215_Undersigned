@@ -24,6 +24,7 @@ from pydantic import BaseModel
 
 import analysis
 import db
+import letter_sources
 import platform_api
 
 router = APIRouter()
@@ -81,7 +82,7 @@ def _rule(key: str) -> dict:
     r = platform_api._rule(key)
     if r["docket"] not in analysis.available():
         raise HTTPException(404, f"The letters on {r['title']} have not been analyzed yet")
-    return {"docket": r["docket"], "key": r["key"], "title": r["title"]}
+    return letter_sources.mark({"docket": r["docket"], "key": r["key"], "title": r["title"]})
 
 
 def _staff(key: str, request: Request) -> tuple[str, dict, dict]:

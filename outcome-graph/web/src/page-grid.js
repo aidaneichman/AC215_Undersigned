@@ -1,5 +1,6 @@
 // The rule grid, /rules/<KEY>: one row per ask. Group, filter, save the view, or open the same filter on the Oversight map.
 import { mountChrome, api, esc, fmt, date, chip, toast, irisPanel, ICON, OUTCOME, OUTCOME_ORDER, TYPES, outcomeBar, demo, textTag } from "./chrome.js";
+import { docketCredit } from "./credit.js";
 import "./page-grid.css";
 
 const KEY = decodeURIComponent(location.pathname.split("/")[2] || "");
@@ -225,6 +226,7 @@ function render() {
       <div class="gr-empty" hidden>No asks match these filters. <button type="button" class="lnk gr-clear2">Clear filters</button></div>
     </div>
     <div class="gr-foot"><span class="gr-count muted"></span>${G.linked.model ? `<span class="muted">${legendVia()}</span>` : ""}${G.has_backers ? "" : `<span class="muted">Backers are not recorded for ${esc(r.key)}: EPA's response document for it does not name commenters per ask.</span>`}</div>
+    ${docketCredit(r, "muted")}
   </div><aside class="gp-iris"></aside></div>`;
 
   irisPanel(ui.main.querySelector(".gp-iris"), {

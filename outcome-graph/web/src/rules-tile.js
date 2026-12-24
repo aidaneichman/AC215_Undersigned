@@ -20,7 +20,7 @@ export function tile(r, w) {
     acts = r.request.mine ? `<a class="sf-btn sm" href="/requests?d=${encodeURIComponent(r.docket)}">You asked · track it</a>`
       : `<button type="button" class="sf-btn sm" data-req="${esc(r.docket)}">${requestButtonLabel(w, "Add my request")}</button>`;
   } else {
-    body = `<p class="abs">${esc(r.abstract || "No abstract in the Federal Register entry.")}</p><span class="f">${r.stage === "open" && r.days_left != null ? `<b>${r.days_left}</b> days left to comment` : esc(STAGE[r.stage] || "")}</span>`;
+    body = `<p class="abs">${esc(r.abstract || (r.source === "docket" ? "No abstract yet. This rule was listed from the DOCKET dataset." : "No abstract in the Federal Register entry."))}</p><span class="f">${r.stage === "open" && r.days_left != null ? `<b>${r.days_left}</b> days left to comment` : esc(STAGE[r.stage] || "")}</span>`;
     acts = `<button type="button" class="sf-btn sm" data-req="${esc(r.docket)}">${requestButtonLabel(w, "Request this rule")}</button><a class="sf-btn sm ghost" href="${esc(r.href)}">Summary</a>`;
   }
   return `<div class="sf-tile ${esc(r.status)}"><span class="m">${badge(r.status)}<span>${esc(r.agency)} · ${when(r)}</span></span>

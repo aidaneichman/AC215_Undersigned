@@ -1,5 +1,6 @@
 // The Ask page, /ask/<KEY-code-n>: one request, who backed it, what EPA said, and what the final text did.
 import { mountChrome, api, esc, fmt, date, chip, toast, irisPanel, ICON, TYPES, demo } from "./chrome.js";
+import { docketCredit } from "./credit.js";
 import "./page-ask.css";
 
 const pid = decodeURIComponent(location.pathname.split("/")[2] || "");
@@ -145,6 +146,7 @@ function render(a) {
         <section class="blk"><div class="blk-h"><h2>Final text</h2><div class="src">${fin.src}</div></div>${fin.body}</section>
         <section class="sims"><div class="sims-h"><h2>Similar asks on this ${a.similar.some((s) => s.why === "section") ? (a.similar.some((s) => s.why === "topic") ? "topic and section" : "section") : "topic"}</h2><span class="muted num">${fmt(a.similar.length)}</span></div>
           <div class="srow shead"><span>Outcome</span><span class="st">Ask</span><span class="so">Top backer</span><span class="sb">Backers</span></div>${sims}</section>
+        ${docketCredit(a.rule, "muted")}
       </div>
     </div></div><aside class="ap-iris"></aside></div>`;
 

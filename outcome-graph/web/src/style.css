@@ -42,6 +42,7 @@ button, input, textarea { font: inherit; color: inherit; }
 #brand .eyebrow span { color: var(--ink-3); margin: 0 2px; }
 #brand h1 { margin: 6px 0 4px; font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
 #brand .sub { color: var(--ink-3); font-size: 12px; }
+#brand .sub .credit a { pointer-events: auto; }
 
 #searchbox { position: fixed; top: 22px; right: 464px; width: 380px; z-index: 6;
   display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 38px; color: var(--ink-3); }

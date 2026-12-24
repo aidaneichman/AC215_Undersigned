@@ -3,6 +3,7 @@
 import { $, $$, boot, api, esc, fmt, toast, ago, copy, VERDICT } from "./ui.js";
 import { onMe } from "./auth.js";
 import { beat, teamFetch } from "./team-client.js";
+import { docketCredit } from "./credit.js";
 import { editDialogs } from "./issue-edits.js";
 import { statusSelect, assigneeSelect, plural, refused, download, setIssues } from "./queue.js";
 import { mountCopilot } from "./copilot-slot.js";
@@ -163,7 +164,7 @@ function draw() {
   main.innerHTML = `<div class="crumb"><a href="/rules">Rules</a> / <a href="/rule/${esc(KEY)}/overview">${esc(D.rule.key)}</a> / <a href="${esc(QUEUE)}">Responses</a> / ${esc(x.section_info.label)}</div>
     <div class="ws-head"><div><h1 class="ws-title">${esc(x.label)}</h1>
       <p class="ws-lede">${plural(x.backers, "independent backer")}, ${fmt(x.opponents)} against, ${plural(x.n_letters_incl_copies, "letter")} counting copies.${x.theme ? ` Theme: ${esc(x.theme.name)}.` : ""} <button type="button" class="linkish" id="rename">Rename</button>${x.n_claims > 1 ? ` <button type="button" class="linkish" id="split">Split</button>` : ""}</p></div><div class="ws-work" id="work"></div></div>
-    <div class="ws-cols"><section id="evidence" aria-label="Evidence"></section><section id="response" class="sf-card" aria-label="Response"></section><aside id="copilot" class="sf-card" aria-label="Copilot"></aside></div>`;
+    <div class="ws-cols"><section id="evidence" aria-label="Evidence"></section><section id="response" class="sf-card" aria-label="Response"></section><aside id="copilot" class="sf-card" aria-label="Copilot"></aside></div>${docketCredit(D.rule)}`;
   drawWork();
   drawEvidence("quotes");
   drawResponse();

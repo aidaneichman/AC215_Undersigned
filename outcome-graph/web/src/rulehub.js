@@ -3,6 +3,7 @@
 // and an honest "not built yet" for any tab the rule has no data for.
 import { $, $$, boot, api, esc, fmt, demo, day, ago, who, pipeline, requestDialog, takePendingRequest, slotsNote, requestButtonLabel, gate, STAGE, toast } from "./ui.js";
 import { onMe } from "./auth.js";
+import { docketCredit } from "./credit.js";
 import { ringPreview, loadRing, legend, badge, irisFab } from "./store.js";
 
 const [, , KEY, TAB = "overview"] = location.pathname.split("/").map(decodeURIComponent);
@@ -95,7 +96,7 @@ function overview() {
       <div style="display:flex;flex-direction:column;gap:14px">
         <section class="sf-card sf-pad"><div class="sf-h2" style="margin-bottom:8px">Where this rule is</div>${stages(r)}</section>
         <section class="sf-card sf-pad"><div class="sf-sec-h" style="margin-bottom:6px"><span class="sf-h2">Summary</span>${r.fr_url ? `<a href="${esc(r.fr_url)}" target="_blank" rel="noopener">Federal Register ↗</a>` : ""}</div>
-          <p class="sf-dim" style="margin:0">${esc(r.abstract || "No abstract in the Federal Register entry.")}</p></section>
+          <p class="sf-dim" style="margin:0">${esc(r.abstract || (r.source === "docket" ? "No abstract yet. This rule was listed from the DOCKET dataset." : "No abstract in the Federal Register entry."))}</p></section>
         <section><div class="sf-h2" style="margin-bottom:8px">What you get once it is built</div>
           <div class="sf-how"><div><span><b>Comments</b>Every letter read, with who sent it</span></div><div><span><b>Campaigns</b>Form letters grouped and counted</span></div>
             <div><span><b>Sections</b>Passages linked to the part of the rule they argue</span></div><div><span><b>Outcomes</b>Each ask and the agency's answer, once it responds</span></div></div></section>
@@ -316,7 +317,7 @@ async function load() {
   if (D._err) { $("#main").innerHTML = `<section class="panel unbuilt" style="margin-top:30px"><h2>No rule by that name</h2><p>${esc(D._err)}</p><div class="up-actions"><a class="btn primary" href="/rules">All rules</a></div></section>`; return; }
   document.title = `${D.rule.short || D.rule.title} · Undersigned`;
   $("#main").className = "sf-page";
-  $("#main").innerHTML = head() + `<div id="tab"></div>`;
+  $("#main").innerHTML = head() + `<div id="tab"></div>` + docketCredit(D.rule);
   wireHead();
   if (D.rule.status === "ready" && !IRIS) {
     IRIS = irisFab({ scope: D.rule.short || D.rule.title, docket: D.rule.docket, ruleKey: D.rule.short || "", bubble: "Ask Iris about this rule",

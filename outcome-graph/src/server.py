@@ -43,6 +43,7 @@ import copilot
 import db
 import draft_api
 import hub
+import letter_sources
 import mcp_remote
 import mycomment
 import platform_api
@@ -140,7 +141,7 @@ def health() -> dict:
 
 @app.get("/api/dockets")
 def dockets() -> dict:
-    return {"default": config.DEFAULT_DOCKET, "dockets": available(config.DATA_ROOT)}
+    return {"default": config.DEFAULT_DOCKET, "dockets": {k: letter_sources.mark(m) for k, m in available(config.DATA_ROOT).items()}}
 
 
 @app.get("/api/rules")

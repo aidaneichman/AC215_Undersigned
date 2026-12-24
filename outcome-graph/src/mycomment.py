@@ -23,6 +23,7 @@ from fastapi import APIRouter
 import asks_api as A
 import config
 import hub
+import letter_sources
 import platform_api as P
 from store import available, org_key
 
@@ -139,8 +140,8 @@ def _groups(docket: str, idx: list[int]) -> list[dict]:
 
 def _rule_head(docket: str) -> dict:
     st = hub._S(docket)
-    return {"key": st.short, "docket": docket, "title": st.meta.get("title") or docket,
-            "pdf": (st.dir / "rtc.pdf").exists()}  # fmt: skip
+    return letter_sources.mark({"key": st.short, "docket": docket, "title": st.meta.get("title") or docket,
+                                "pdf": (st.dir / "rtc.pdf").exists()})  # fmt: skip
 
 
 def _result(docket: str, idx: list[int]) -> dict:
