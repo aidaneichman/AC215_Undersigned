@@ -32,6 +32,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from commenters_out import commenter_rows
 from letters import COLUMNS, load_rows
 from paths import DATA, DERIVED, EXTERNAL, borrow
 
@@ -140,31 +141,13 @@ def rule_text(docket: str, rows: pd.DataFrame, rule_dir: Path) -> dict:
     return out
 
 
-def as_record(row: dict) -> dict:
-    """A DOCKET row in the shape commenters.py reads."""
-    return {
-        "data": {
-            "id": row["Document ID"],
-            "attributes": {
-                "title": row.get("Title"),
-                "organization": row.get("Organization Name") or None,
-                "govAgency": row.get("Government Agency") or None,
-                "firstName": row.get("First Name") or None,
-                "lastName": row.get("Last Name") or None,
-            },
-        }
-    }
-
-
 def commenters(
     rows: pd.DataFrame, reference: pd.DataFrame | None, shown: pd.DataFrame | None = None
 ) -> dict:
     """Coverage of the title rules. `reference` holds record_id and organization as the agency's
     response document names them; only records it gives to an organization are counted. `shown` is
     the organization per letter our site shows today, itself read from the title."""
-    found = borrow("data-processor", "commenters").commenters(
-        [as_record(r) for r in rows.to_dict("records")]
-    )
+    found = commenter_rows(rows.to_dict("records"))
     kinds = Counter(r["kind"] for r in found)
     out = {
         "organization_name_filled_in_docket": int(

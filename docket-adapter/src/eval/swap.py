@@ -9,7 +9,8 @@ LCRI test passages.
 
 Arms:
   ours           our committed letters, run again with today's code (checks the comparison itself)
-  docket         DOCKET letters: form text and first attachment
+  docket         DOCKET letters as letters.py wrote them: form text and main attachment
+  merged         merge.py's letters: DOCKET's where they are good, ours where they are not
   ours_common, docket_common    both, cut to the records present in both, with names and contact
                  details masked in DOCKET's the way they already are in ours
                  (the only two arms for WOTUS, where we hold 5,160 of 11,444 records)
@@ -196,8 +197,12 @@ def main(argv: list[str] | None = None) -> int:
             text=lambda t: [masked_like_ours(x) if masked else x for x in t.text]
         ),
     }
+    merged = DERIVED / "merged" / d / "letters.parquet"
+    if merged.exists():
+        arms["merged"] = pd.read_parquet(merged)
     if len(theirs) > 2 * len(ours):  # we collected only part of this docket: compare that part
-        del arms["ours"], arms["docket"]
+        for arm in ("ours", "docket", "merged"):
+            arms.pop(arm, None)
     full = DERIVED / "letters_full" / d / "letters.parquet"
     if full.exists() and not args.no_full:
         arms["docket_full"] = pd.read_parquet(full)
@@ -226,9 +231,12 @@ def linker_results(d: str, base: Path) -> dict:
     result = {"rebuilt_windows_vs_committed_links": calibrate(linker, passages, links)}
     items = test_items(PREDICTIONS, d)
     wanted = {(i["comment"], i["label"]) for i in items}
-    result["linker_test"] = score_test(
-        linker, items, candidates(OURS, d, wanted), candidates(base / "docket", d, wanted)
-    )
+    mine = candidates(OURS, d, wanted)
+    result["linker_test"] = score_test(linker, items, mine, candidates(base / "docket", d, wanted))
+    if (base / "merged").exists():  # its "docket" side is the merged letters
+        result["linker_test_merged"] = score_test(
+            linker, items, mine, candidates(base / "merged", d, wanted)
+        )
     return result
 
 
