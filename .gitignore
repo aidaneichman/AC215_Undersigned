@@ -38,3 +38,9 @@ data/external/docket/**
 !data/external/docket/*.dvc
 !data/external/docket/.gitignore
 data/derived_docket/
+
+# The Firebase CLI's log of its last run
+firebase-debug.log
+
+# The linker and its tokenizer, downloaded for local runs
+data/serving/
