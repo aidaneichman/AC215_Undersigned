@@ -209,7 +209,7 @@ def build(
     count: Callable[[str], int],
     also_check: set[str] = frozenset(),
     masker: Masker | None = None,
-    filed_as: bool = False,
+    filed_as: bool = True,
 ) -> dict:
     ours = join(sides)
     choice = decide(routes, set(theirs["letters"].record_id), set(ours["letters"].record_id))
@@ -268,7 +268,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--must-not-survive", type=Path, help="names to check for, one per line")
     ap.add_argument(
         "--filed-as",
-        action="store_true",
+        action=argparse.BooleanOptionalAction,
+        default=True,
         help="also name senders the agency filed as organizations",
     )
     args = ap.parse_args(argv)

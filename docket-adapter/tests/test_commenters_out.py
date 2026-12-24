@@ -23,9 +23,9 @@ def read(title, subtype="Public Comment", filed_as=True):
         ("Comment submitted by Pat Sample", "Public Comment", (None, "individual", "unresolved")),
         # nothing in the name says organization, but the agency filed it as one
         ("Comment submitted by Toyblue et al.", ORGANIZATION,
-         ("Toyblue", "organization", "docket_subtype")),
+         ("Toyblue", "organization", "filed_as")),
         ("Comment submitted by Toytown Water, Texas", "Government Local",
-         ("Toytown Water, Texas", "organization", "docket_subtype")),
+         ("Toytown Water, Texas", "organization", "filed_as")),
         # never a person's name, whatever the comment is filed as
         ("Comment submitted by P. Sample", ORGANIZATION, (None, "individual", "unresolved")),
         ("Comment submitted by Pat Sample, Toyblue", ORGANIZATION,
@@ -38,12 +38,22 @@ def test_titles(title, subtype, expected):
     assert read(title, subtype) == expected
 
 
-def test_what_the_rules_cannot_resolve_stays_null_by_default():
+def test_what_the_rules_cannot_resolve_stays_null_without_filed_as():
     assert read("Comment submitted by Toyblue", ORGANIZATION, filed_as=False) == (
         None,
         "individual",
         "unresolved",
     )
+
+
+def test_a_person_run_into_an_organization_is_not_written():
+    titles = ["Comment submitted by Pat Sample Toy Pipes and Policy Shop"]
+    titles += ["Comment submitted by Toy Pipes & Policy Shop"]
+    rows = [{"Document ID": f"R-{i}", "Title": t, "Document Subtype": ORGANIZATION}
+            for i, t in enumerate(titles)]  # fmt: skip
+    found = commenters_out.commenter_rows(rows)
+    assert [r["organization"] for r in found] == [None, "Toy Pipes & Policy Shop"]
+    assert [r["method"] for r in found] == ["unresolved", "filed_as"]
 
 
 def test_columns_are_the_processors_plus_method():

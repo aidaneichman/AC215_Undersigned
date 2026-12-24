@@ -147,7 +147,7 @@ def commenters(
     """Coverage of the title rules. `reference` holds record_id and organization as the agency's
     response document names them; only records it gives to an organization are counted. `shown` is
     the organization per letter our site shows today, itself read from the title."""
-    found = commenter_rows(rows.to_dict("records"))
+    found = commenter_rows(rows.to_dict("records"), filed_as=False)
     kinds = Counter(r["kind"] for r in found)
     out = {
         "organization_name_filled_in_docket": int(

@@ -7,7 +7,9 @@
                here would mean it blanks words it should not.
   commenters   whether commenters.parquet names an organization where the agency's response document
                does, and whether every organization we show today is still there; then the same
-               with merge.py --filed-as
+               with --no-filed-as. filed_as_against_the_agency compares each name that only
+               `filed_as` gives with the agency's. Names our published copy of the response
+               document hides behind "Individual commenter" cannot be compared, and are listed
 
 Writes data/derived_docket/eval/merged_<docket>.json.
 """
@@ -16,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 
 import pandas as pd
@@ -76,6 +79,41 @@ def coverage(
     return out
 
 
+def _same(name: str) -> str:
+    name = re.sub(r"\([^)]*\)|,? et al\.?.*$", "", name.casefold())
+    return re.sub(r"\W", "", name)
+
+
+def precision(rows: list[dict], reference: pd.DataFrame | None) -> dict | None:
+    """Each name from `filed_as` next to the agency's names for that record."""
+    if reference is None:
+        return None
+    named = reference.dropna(subset=["organization"]).groupby("record_id").organization
+    agency = {i: set(g) for i, g in named}
+    correct = unnamed = 0
+    different, hidden = [], []
+    for r in rows:
+        if r["method"] != "filed_as":
+            continue
+        theirs = {n for n in agency.get(r["record_id"], ()) if not re.match(NOT_NAMED, n, re.I)}
+        # "City of Toytown, Texas" is the agency's "City of Toytown"
+        mine = {_same(r["organization"]), _same(r["organization"].split(",")[0])}
+        if r["record_id"] not in agency:
+            unnamed += 1
+        elif not theirs:
+            hidden.append([r["record_id"], r["organization"]])
+        elif mine & {_same(n) for n in theirs}:
+            correct += 1
+        else:
+            different.append([r["record_id"], r["organization"], sorted(theirs)])
+    return {
+        "correct": correct,
+        "different_name": different,
+        "hidden_in_our_copy": hidden,
+        "not_named_by_the_agency": unnamed,
+    }
+
+
 def _read(path) -> pd.DataFrame | None:
     return pd.read_parquet(path) if path.exists() else None
 
@@ -93,9 +131,10 @@ def main(argv: list[str] | None = None) -> int:
     result = {
         "docket_id": d,
         "commenters": coverage(pd.read_parquet(folder / "commenters.parquet"), reference, shown),
-        "commenters_filed_as": coverage(
-            pd.DataFrame(commenter_rows(comments, filed_as=True)), reference, shown
+        "commenters_title_rules_only": coverage(
+            pd.DataFrame(commenter_rows(comments, filed_as=False)), reference, shown
         ),
+        "filed_as_against_the_agency": precision(commenter_rows(comments), reference),
     }
     root, masked = root_of(d)
     ours = _read(root / "derived" / "letters" / d / "letters.parquet")
