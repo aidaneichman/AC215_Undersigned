@@ -5,10 +5,11 @@
 
 Writes data/derived_docket/gaps/<docket>/gaps.json with four parts:
 
-  response_document   the agency's response to comments. DOCKET's bulk file has no supporting
-                      documents at all. outcome-graph's regulations_gov.py finds it.
-  rule_text           the proposed and final rules. DOCKET lists them with no text. rule-passages'
-                      collector (Federal Register API) has them.
+  response_document   the agency's response to comments. DOCKET has no supporting documents.
+                      outcome-graph's regulations_gov.py finds it. DOCKET's own `responses` come
+                      from rule preambles; how many are distinct is counted here.
+  rule_text           the proposed and final rules. whether DOCKET has their text, and which are on
+                      disk from rule-passages' collector (Federal Register API).
   commenters          who sent each letter. "Organization Name" is blank, but the title names the
                       sender, so data-processor's commenters.py, plain rules and no model, runs on
                       it. Its coverage is measured against the names in the agency's response
@@ -31,10 +32,11 @@ from pathlib import Path
 
 import pandas as pd
 
+from letters import COLUMNS, load_rows
 from paths import DATA, DERIVED, EXTERNAL, borrow
-from snapshot import PUBLIC_SUBMISSION
 
-RULES = ("Proposed Rule", "Rule")
+RULES = {"proposals": "Proposed Rule", "final_rules": "Rule"}  # table -> document type
+HAS_TEXT = 1000  # characters; the shortest rule notice in our dockets has over 6,000
 # How response-index writes a commenter it reads as a person, and names it could not read.
 NOT_NAMED = r"^(?:individual commenter|\(name illegible\)|anonymous|unknown$)"
 
@@ -44,9 +46,21 @@ def client():
     return borrow("outcome-graph", "regulations_gov")
 
 
-def final_rule(docket: str, index: pd.DataFrame, rule_dir: Path) -> tuple[str | None, str | None]:
-    """(title, date) of the final rule, from DOCKET's index or the rule text on disk."""
-    rows = index[(index.docket_id == docket) & (index.document_type == "Rule")]
+def rule_rows(folder: Path) -> pd.DataFrame:
+    """The docket's proposed and final rules in the release, one row per document."""
+    columns = ["document_id", "document_type", "title", "posted_date"]
+    columns += ["federal_register_number", "text_chars", "text_source"]
+    parts = [
+        pd.read_parquet(folder / f"{t}.parquet", columns=columns)
+        for t in RULES
+        if (folder / f"{t}.parquet").exists()
+    ]
+    return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=columns)
+
+
+def final_rule(docket: str, rules: pd.DataFrame, rule_dir: Path) -> tuple[str | None, str | None]:
+    """(title, date) of the final rule, from DOCKET or the rule text on disk."""
+    rows = rules[rules.document_type == "Rule"]
     if len(rows):
         row = rows.sort_values("posted_date").iloc[0]
         return row.title, row.posted_date[:10]
@@ -58,16 +72,27 @@ def final_rule(docket: str, index: pd.DataFrame, rule_dir: Path) -> tuple[str | 
 
 
 def response_document(
-    docket: str, title: str | None, final_on: str | None, raw_dir: Path, fetch: bool
+    docket: str,
+    title: str | None,
+    final_on: str | None,
+    raw_dir: Path,
+    fetch: bool,
+    responses: pd.DataFrame | None = None,
 ) -> dict:
     out = {
         "in_docket": False,
-        "why": "the bulk file holds only notices, proposed rules, rules and public submissions",
+        "why": "the release holds comments, proposed and final rules, and notices",
         "how_we_get_it": "outcome-graph/src/regulations_gov.py, then jobs/process_request.py",
         "on_disk": (raw_dir / docket / "rtc" / "rtc.pdf").exists(),
         "rule_title": title,
         "final_on": final_on,
     }
+    if responses is not None:
+        kept = responses.dropna(subset=["response_to_comment"])
+        out["docket_responses"] = {
+            "rows": len(responses),
+            "distinct": len(kept.drop_duplicates(["document_id", "content_of_comment"])),
+        }
     if not fetch:
         out["status"] = "not_checked"
         out["would_fetch"] = [
@@ -86,24 +111,27 @@ def response_document(
     return out
 
 
-def rule_text(docket: str, index: pd.DataFrame, rule_dir: Path) -> dict:
-    rows = index[(index.docket_id == docket) & index.document_type.isin(RULES)]
+def rule_text(docket: str, rows: pd.DataFrame, rule_dir: Path) -> dict:
     on_disk = []
     for path in sorted((rule_dir / docket).glob("*.json")):
         meta = json.loads(path.read_text(encoding="utf-8"))
         on_disk.append({"document_number": meta["document_number"], "type": meta["type"]})
     out = {
         "listed_in_docket": [
-            {"document_id": r.document_id, "type": r.document_type, "fr_number": r.fr_number}
+            {
+                "document_id": r.document_id,
+                "type": r.document_type,
+                "fr_number": r.federal_register_number,
+            }
             for r in rows.itertuples()
         ],
-        # 19 characters is the wrapper with nothing in it.
-        "with_text_in_docket": int((rows.text_chars > 100).sum()),
+        "with_text_in_docket": int((rows.text_chars > HAS_TEXT).sum()),
+        "text_from": Counter(rows.text_source.fillna("none")),
         "on_disk": on_disk,
         "how_we_get_it": "rule-passages/src/rule_passages/collect.py (Federal Register, no key)",
     }
     have = {d["type"] for d in on_disk}
-    out["missing_types"] = [t for t in RULES if t not in have]
+    out["missing_types"] = [t for t in RULES.values() if t not in have]
     if out["missing_types"]:
         out["would_fetch"] = [
             "GET https://www.federalregister.gov/api/v1/documents.json"
@@ -205,17 +233,12 @@ def _read(path: Path) -> pd.DataFrame | None:
 
 
 def build(docket: str, args: argparse.Namespace) -> dict:
-    index = pd.read_parquet(args.snapshot / "_index" / "documents.parquet")
-    rows_path = args.snapshot / docket / "rows.parquet"
-    if rows_path.exists():
-        rows = pd.read_parquet(rows_path)
-        rows = rows[rows["Document Type"] == PUBLIC_SUBMISSION]
-    else:
-        rows = pd.DataFrame(
-            {c: pd.Series(dtype=str) for c in
-             ("Document ID", "Title", "Organization Name", "Posted Date")}
-        )  # fmt: skip
-    title, final_on = final_rule(docket, index, args.rules)
+    release = args.snapshot / docket / "release"
+    rows = load_rows(args.snapshot, docket)
+    if rows is None:
+        rows = pd.DataFrame({c: pd.Series(dtype=str) for c in COLUMNS.values()})
+    rules = rule_rows(release)
+    title, final_on = final_rule(docket, rules, args.rules)
     ours_dir = args.ours / "derived"
     report = ours_dir / "letters" / docket / "processing_report.json"
     ours = received = None
@@ -224,13 +247,18 @@ def build(docket: str, args: argparse.Namespace) -> dict:
         mine = pd.read_parquet(report.parent / "letters.parquet")
         dates = zip(mine.record_id, mine.receive_date, strict=True)
         received = {i: str(d.date()) for i, d in dates if pd.notna(d)}
+    listed = args.raw / docket / "comments_index.jsonl"  # the collector's list of a whole docket
+    if ours is None and listed.exists():
+        ours = {json.loads(line)["id"] for line in listed.read_text().splitlines() if line}
     adapted = args.letters / docket / "processing_report.json"
     return {
         "docket_id": docket,
-        "in_docket_bulk_file": bool(len(rows)),
+        "in_docket": bool(len(rows)),
         "fetched": bool(args.fetch),
-        "response_document": response_document(docket, title, final_on, args.raw, args.fetch),
-        "rule_text": rule_text(docket, index, args.rules),
+        "response_document": response_document(
+            docket, title, final_on, args.raw, args.fetch, _read(release / "responses.parquet")
+        ),
+        "rule_text": rule_text(docket, rules, args.rules),
         "commenters": commenters(
             rows,
             _read(ours_dir / "responses" / docket / "entries.parquet"),

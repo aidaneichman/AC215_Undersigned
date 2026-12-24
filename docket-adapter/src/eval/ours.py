@@ -18,6 +18,9 @@ from paths import DERIVED, REPO, borrow
 
 DEMO = REPO / "outcome-graph" / "demo"
 OURS = DERIVED / "ours"
+# Dockets whose letters are not committed but whose raw records are on this disk: data-processor was
+# run on them into this root (the command is in docs/docket-evaluation.md). Nothing in it is masked.
+OURS_LOCAL = DERIVED / "ours_local"
 # bundle -> how a member's name maps onto the data/ layout
 BUNDLES = {
     "extras.tgz": lambda n: n.replace("data/", "derived/", 1) if n.startswith("data/") else n,
@@ -32,6 +35,13 @@ def masked_like_ours(text: str) -> str:
     blanked ours, so masking does not read as a difference. Names in mid-sentence stay: the list of
     names used on ours was not kept."""
     return borrow("outcome-graph", "privacy").mask_text(text, sign_off=True)
+
+
+def root_of(docket: str) -> tuple[Path, bool]:
+    """(the data root with our letters of a docket, whether their contact details are masked)."""
+    if (OURS / "derived" / "letters" / docket / "letters.parquet").exists():
+        return OURS, True
+    return OURS_LOCAL, False
 
 
 def unpack(demo: Path = DEMO, out: Path = OURS) -> int:

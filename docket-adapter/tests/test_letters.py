@@ -16,10 +16,18 @@ def count(text):
     return len(text.split())
 
 
+@pytest.fixture(params=["release", "bulk"])
+def source(request):
+    """The full release, and the older bulk file, hold the same made-up letters."""
+    return request.getfixturevalue("released" if request.param == "release" else "snap")
+
+
 @pytest.fixture
-def built(snap, tmp_path):
+def built(source, tmp_path):
     out = tmp_path / "letters"
-    report = letters.build(WATER, snap, out, count)
+    report = letters.build(
+        WATER, source, out, count, bulk=(source / WATER / "rows.parquet").exists()
+    )
     return out / WATER, report
 
 
@@ -60,12 +68,12 @@ def test_wrapper_and_page_marks_are_gone_and_the_first_attachment_is_read(built)
     assert t.text[f"{WATER}-0003"] == (
         "Our members ask for a longer schedule. Under § 141.84 replacement takes time."
     )
-    assert (t.kind[f"{WATER}-0003"], t.zip[f"{WATER}-0003"]) == ("individual", "62701")
+    assert t.kind[f"{WATER}-0003"] == "individual" and t.zip.isna().all()
 
 
-def test_full_text_keeps_every_attachment(snap, tmp_path):
-    letters.build(WATER, snap, tmp_path, count, policy="full")
-    t = pd.read_parquet(tmp_path / WATER / "letters.parquet").set_index("record_id")
+def test_full_text_keeps_every_attachment(released, tmp_path):
+    letters.build(WATER, released, tmp_path / "full", count, policy="full")
+    t = pd.read_parquet(tmp_path / "full" / WATER / "letters.parquet").set_index("record_id")
     assert t.text[f"{WATER}-0003"].endswith("Exhibit of old studies.")
 
 
@@ -106,6 +114,8 @@ def test_a_record_whose_attachment_was_not_read_fails(built):
 def test_a_letter_that_opens_with_a_number_keeps_it():
     form, attached = letters.segments("<<COMMENT 1>>\nfalse\n\n1\n\n10 years is too long.")
     assert (form, attached) == ("10 years is too long.", [])
+    form, attached = letters.segments("Form text\n\n<<ATTACHMENT 1>>\na\n<<ATTACHMENT 2>>\nb")
+    assert (form, attached) == ("Form text", ["a", "b"])
     assert letters.segments("no wrapper") == ("no wrapper", [])
     assert letters.segments("<<COMMENT 1>>\nfalse") == ("", [])
 

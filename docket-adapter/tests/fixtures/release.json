@@ -1,0 +1,345 @@
+{
+ "dockets": [
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "agency": "epa",
+   "title": "Toy Pipe Rule",
+   "n_proposals": 1,
+   "n_final_rules": 1,
+   "n_comments": 4,
+   "has_full_pipeline": true,
+   "first_comment_date": "2099-01-02T05:00Z",
+   "last_comment_date": "2099-01-05T05:00Z",
+   "first_final_rules_posted_date": "2099-06-01T04:00Z"
+  },
+  {
+   "docket_id": "FAA-2099-0002",
+   "agency": "faa",
+   "title": "Toy Wing Rule",
+   "n_proposals": 1,
+   "n_final_rules": 1,
+   "n_comments": 1,
+   "has_full_pipeline": false,
+   "first_comment_date": null,
+   "last_comment_date": null,
+   "first_final_rules_posted_date": "2099-03-01T05:00Z"
+  },
+  {
+   "docket_id": "FAA-2099-0004",
+   "agency": "faa",
+   "title": "Toy Tail Rule",
+   "n_proposals": 1,
+   "n_final_rules": 2,
+   "n_comments": 9,
+   "has_full_pipeline": false,
+   "first_comment_date": null,
+   "last_comment_date": null,
+   "first_final_rules_posted_date": "2099-03-01T05:00Z"
+  },
+  {
+   "docket_id": "FDA-2099-N-0003",
+   "agency": "fda",
+   "title": "Toy Notice",
+   "n_proposals": 0,
+   "n_final_rules": 0,
+   "n_comments": 50,
+   "has_full_pipeline": false,
+   "first_comment_date": null,
+   "last_comment_date": null,
+   "first_final_rules_posted_date": null
+  }
+ ],
+ "comments": [
+  {
+   "document_id": "EPA-HQ-OW-2099-0001-0002",
+   "document_type": "Public Submission",
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "title": "Comment submitted by A. Person",
+   "first_name": null,
+   "last_name": null,
+   "organization_name": null,
+   "government_agency": null,
+   "city": null,
+   "state_province": null,
+   "posted_date": "2099-01-02T05:00Z",
+   "received_date": "2099-01-02T05:00Z",
+   "duplicate_comments": 1.0,
+   "attachment_files": null,
+   "text": "Pipes should be replaced within ten years."
+  },
+  {
+   "document_id": "EPA-HQ-OW-2099-0001-0003",
+   "document_type": "Public Submission",
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "title": "Comment submitted by Toy Water Works Association",
+   "first_name": null,
+   "last_name": null,
+   "organization_name": null,
+   "government_agency": null,
+   "city": null,
+   "state_province": null,
+   "posted_date": "2099-01-03T05:00Z",
+   "received_date": "2099-01-03T05:00Z",
+   "duplicate_comments": 1.0,
+   "attachment_files": "https://example.test/a.pdf",
+   "text": "See attached\n\n<<ATTACHMENT 1>>\n<<PAGE 1>>\nOur members ask for\na longer schedule.\n<<PAGE 2>>\nUnder § 141.84 replacement takes time.\n\n<<ATTACHMENT 2>>\n<<PAGE 1>>\nExhibit of old studies."
+  },
+  {
+   "document_id": "EPA-HQ-OW-2099-0001-0004",
+   "document_type": "Public Submission",
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "title": "Mass Comment Campaign sponsored by Toy Rivers Network. (web)",
+   "first_name": null,
+   "last_name": null,
+   "organization_name": null,
+   "government_agency": null,
+   "city": null,
+   "state_province": null,
+   "posted_date": "2099-01-04T05:00Z",
+   "received_date": "2099-01-04T05:00Z",
+   "duplicate_comments": 3.0,
+   "attachment_files": "https://example.test/a.pdf",
+   "text": "See attached file(s)\n\n<<ATTACHMENT 1>>\n<<PAGE 1>>\nDear EPA, protect our water. One\n<<PAGE 2>>\nDear EPA, protect our water. Two\n<<PAGE 3>>\nDear EPA, protect our water. Three"
+  },
+  {
+   "document_id": "EPA-HQ-OW-2099-0001-0005",
+   "document_type": "Public Submission",
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "title": "Anonymous public comment",
+   "first_name": null,
+   "last_name": null,
+   "organization_name": null,
+   "government_agency": null,
+   "city": null,
+   "state_province": null,
+   "posted_date": "2099-01-05T05:00Z",
+   "received_date": "2099-01-05T05:00Z",
+   "duplicate_comments": 1.0,
+   "attachment_files": "https://example.test/a.pdf",
+   "text": "Please see attached\n\n<<ATTACHMENT 1>>\n<<PAGE 1>>\n\n<<PAGE 2>>\n"
+  },
+  {
+   "document_id": "EPA-HQ-OW-2099-0009-0001",
+   "document_type": "Public Submission",
+   "docket_id": "EPA-HQ-OW-2099-0009",
+   "title": "Comment submitted by B. Person",
+   "first_name": null,
+   "last_name": null,
+   "organization_name": null,
+   "government_agency": null,
+   "city": null,
+   "state_province": null,
+   "posted_date": "2099-01-01T05:00Z",
+   "received_date": "2099-01-01T05:00Z",
+   "duplicate_comments": 1.0,
+   "attachment_files": null,
+   "text": "Another docket."
+  }
+ ],
+ "proposals": [
+  {
+   "document_id": "EPA-HQ-OW-2099-0001-0001",
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "document_type": "Proposed Rule",
+   "title": "Toy Pipe Rule: Improvements",
+   "posted_date": "2099-01-01T05:00Z",
+   "federal_register_number": "2099-00001",
+   "text_chars": 9000,
+   "text_source": "regulations.gov_attachment",
+   "text": "The agency agrees. Commenters asked for\n<<PAGE 2>>\nmore time to replace every pipe in the system, and it gives more."
+  }
+ ],
+ "final_rules": [
+  {
+   "document_id": "EPA-HQ-OW-2099-0001-0006",
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "document_type": "Rule",
+   "title": "Toy Pipe Rule: Improvements",
+   "posted_date": "2099-06-01T04:00Z",
+   "federal_register_number": "2099-00002",
+   "text_chars": 0,
+   "text_source": null,
+   "text": "The agency agrees. Commenters asked for\n<<PAGE 2>>\nmore time to replace every pipe in the system, and it gives more."
+  }
+ ],
+ "comment_clusters": [
+  {
+   "document_id": "EPA-HQ-OW-2099-0001-0002",
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "cluster_key": "k1"
+  },
+  {
+   "document_id": "EPA-HQ-OW-2099-0001-0004",
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "cluster_key": "k1"
+  },
+  {
+   "document_id": "EPA-HQ-OW-2099-0001-0003",
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "cluster_key": "k2"
+  }
+ ],
+ "claims": [
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "claim_key": "k1__1",
+   "cluster_key": "k1"
+  },
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "claim_key": "k2__1",
+   "cluster_key": "k2"
+  }
+ ],
+ "links/claim_to_proposed_provision": [
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "claim_id": "c1",
+   "claim_key": "k1__1",
+   "claim_text": "Ten days is too short.",
+   "unit_section": "§ 39.1(a)",
+   "llm_label": 1.0
+  },
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "claim_id": "c1",
+   "claim_key": "k1__1",
+   "claim_text": "Ten days is too short.",
+   "unit_section": "§ 39.1(b)",
+   "llm_label": 1.0
+  },
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "claim_id": "c1",
+   "claim_key": "k1__1",
+   "claim_text": "Ten days is too short.",
+   "unit_section": "§ 39.2",
+   "llm_label": 1.0
+  },
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "claim_id": "c2",
+   "claim_key": "k2__1",
+   "claim_text": "Records cost money.",
+   "unit_section": "§ 39.2",
+   "llm_label": 1.0
+  },
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "claim_id": "c2",
+   "claim_key": "k2__1",
+   "claim_text": "Records cost money.",
+   "unit_section": "§ 39.3",
+   "llm_label": 0.0
+  }
+ ],
+ "provisions/proposed": [
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "unit_id": "p1",
+   "obligation_text": "Inspect wings within ten days."
+  },
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "unit_id": "p2",
+   "obligation_text": "Record every inspection result."
+  },
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "unit_id": "p3",
+   "obligation_text": "Paint wings bright green yearly."
+  }
+ ],
+ "provisions/final": [
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "unit_id": "f1",
+   "obligation_text": "Inspect wings within thirty days."
+  },
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "unit_id": "f4",
+   "obligation_text": "Train mechanics twice every year."
+  }
+ ],
+ "links/proposed_to_final_provision": [
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "proposed_unit_id": "p1",
+   "final_unit_id": "f1",
+   "survival_status": "modified",
+   "section": "§ 39.1(a)",
+   "modification_label": "timeline_extended",
+   "modification_original_label": "timeline_extended",
+   "modification_reason": "toy"
+  },
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "proposed_unit_id": "p2",
+   "final_unit_id": null,
+   "survival_status": "removed",
+   "section": "§ 39.1(b)",
+   "modification_label": null,
+   "modification_original_label": null,
+   "modification_reason": null
+  },
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "proposed_unit_id": "p3",
+   "final_unit_id": null,
+   "survival_status": "removed",
+   "section": "§ 39.1(c)",
+   "modification_label": null,
+   "modification_original_label": null,
+   "modification_reason": null
+  },
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "proposed_unit_id": null,
+   "final_unit_id": "f4",
+   "survival_status": "new",
+   "section": "§ 39.5",
+   "modification_label": "exception_removed",
+   "modification_original_label": "cosmetic_only",
+   "modification_reason": "toy"
+  }
+ ],
+ "responses": [
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "document_id": "EPA-HQ-OW-2099-0001-0006",
+   "content_of_comment": "Commenters asked for more time to replace every pipe in the system",
+   "response_to_comment": "The agency agrees."
+  },
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "document_id": "EPA-HQ-OW-2099-0001-0006",
+   "content_of_comment": "Commenters asked for more time to replace every pipe in the system",
+   "response_to_comment": "The agency agrees."
+  },
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "document_id": "EPA-HQ-OW-2099-0001-0006",
+   "content_of_comment": "Growers asked for a longer season",
+   "response_to_comment": "Extended."
+  },
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "document_id": "EPA-HQ-OW-2099-0001-0006",
+   "content_of_comment": "Nothing here",
+   "response_to_comment": null
+  }
+ ],
+ "links/response_to_comment": [
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "document_id": "EPA-HQ-OW-2099-0001-0002",
+   "match_scope": "within_docket"
+  },
+  {
+   "docket_id": "EPA-HQ-OW-2099-0001",
+   "document_id": "EPA-HQ-OW-2099-0001-0002",
+   "match_scope": "cross_docket"
+  }
+ ]
+}

@@ -1,17 +1,21 @@
-"""Step 7: DOCKET's own findings next to ours, where both exist.
+"""Step 7: DOCKET's own findings next to ours, for the rules where we have results.
 
     PYTHONPATH=src uv run python src/eval/versus.py
 
-links    DOCKET matches comment claims to provisions of the proposed rule (LCRR has 5,125 pairs).
-         Our linker ranks the sections of the same proposal for the same claim texts. DOCKET's
-         claims carry no comment id and we hold no LCRR letters, so the claim sentence, which a
-         model wrote for DOCKET, is what both sides see. DOCKET keeps only its positive matches.
-changes  DOCKET's proposed-to-final change rows for LCRI and LCRR, next to our paragraph diff
-         (rule_diff.parquet) and the asks our outcome graph marks as changing the rule. Reads the
-         committed graph; nothing is rebuilt.
-labels   20 change rows drawn at random, their label read against their own reason. The reading is
-         label_verdicts.json, keyed by a hash of the row so that no DOCKET text is in git.
-         `--sample` writes the rows to read to data/derived_docket/eval/label_sample.json.
+links      DOCKET matches comment claims to provisions of the proposed rule. Our linker ranks the
+           sections of the same proposal for the same claim sentences (a model wrote them for
+           DOCKET). Only the matches DOCKET confirmed (llm_label 1) are used.
+cited      LCRI only: the sections each letter cites by number, which our passage stage reads with
+           plain rules, next to the sections DOCKET links the letter to.
+changes    DOCKET's proposed-to-final status of every provision, next to our paragraph diff
+           (rule_diff.parquet) and the asks our outcome graph marks as changing the rule. What
+           DOCKET calls removed is looked for in the final rule. Reads the committed graph;
+           nothing is rebuilt.
+responses  how many of DOCKET's agency responses are distinct, and are found in the document they
+           are filed under.
+labels     20 of the change labels on EPA rules drawn at random, each read against its own reason.
+           The reading is label_verdicts.json, keyed by a hash of the row so that no DOCKET text is
+           in git. `--sample` writes the rows to read to eval/label_sample.json.
 
 Results go to data/derived_docket/eval/versus.json.
 """
@@ -19,7 +23,6 @@ Results go to data/derived_docket/eval/versus.json.
 from __future__ import annotations
 
 import argparse
-import gzip
 import hashlib
 import json
 import random
@@ -30,37 +33,34 @@ from pathlib import Path
 
 import pandas as pd
 
-from catalog import CHANGES, CLAIMS
-from eval.linker import Linker, rule_from_diff
+from eval.linker import Linker, number, rule_from_diff
 from eval.metrics import words
 from eval.ours import OURS
-from paths import DERIVED, DOWNLOADS, EXTERNAL, LCRI, LCRR
+from paths import DERIVED, EXTERNAL, LCRI, LCRR, PFAS
+from release import CACHE
 
+DOCKETS = (LCRI, LCRR, PFAS)
 SECTION = re.compile(r"(\d{1,4}\.\d{1,5})")
-MARKERS = re.compile(r"\(([A-Za-z0-9]+)\)")
 SAMPLE, SEED = 20, 215
 VERDICTS = Path(__file__).with_name("label_verdicts.json")
-SAME_TEXT = 0.6
+SAME, PART = 0.9, 0.6
 
 
 def section_of(ref: str | None) -> str | None:
     """'§ 141.81(b)(3)(iii)' -> '141.81'."""
-    m = SECTION.search(ref or "")
+    m = SECTION.search(ref if isinstance(ref, str) else "")
     return m.group(1) if m else None
 
 
-def read_lines(path: Path, docket: str | None = None) -> list[dict]:
-    opener = gzip.open if path.suffix == ".gz" else open
-    with opener(path, "rt", encoding="utf-8") as f:
-        rows = [json.loads(line) for line in f if line.strip()]
-    return [r for r in rows if docket is None or r["docket_id"] == docket]
+def table(docket: str, name: str, source: Path = EXTERNAL) -> pd.DataFrame:
+    return pd.read_parquet(source / docket / "release" / f"{name}.parquet")
 
 
 # ---------------------------------------------------------------- links
-def claims_by_section(pairs: list[dict]) -> list[dict]:
+def claims_by_section(pairs: pd.DataFrame) -> list[dict]:
     """One row per claim: its text, and every section DOCKET matched it to, most matches first."""
     out: dict[str, dict] = {}
-    for p in pairs:
+    for p in pairs[pairs.llm_label == 1].to_dict("records"):
         s = section_of(p["unit_section"])
         if s is None:
             continue
@@ -112,36 +112,56 @@ def link_agreement(claims: list[dict], ranked: list[list[str]]) -> dict:
     }
 
 
+def linked_letters(pairs: pd.DataFrame, claims: pd.DataFrame, clusters: pd.DataFrame) -> set:
+    """(letter, section) for every confirmed match, given to each letter of the claim's cluster:
+    DOCKET reads one letter per group of near-identical ones."""
+    hits = pairs[pairs.llm_label == 1].dropna(subset=["claim_key"])
+    hits = hits.assign(section=hits.unit_section.map(section_of)).dropna(subset=["section"])
+    owner = claims.drop_duplicates("claim_key")[["claim_key", "cluster_key"]]
+    found = hits[["claim_key", "section"]].merge(owner, on="claim_key")
+    found = found.merge(clusters[["cluster_key", "document_id"]], on="cluster_key")
+    return set(zip(found.document_id, found.section, strict=True))
+
+
+def cited_overlap(cited: set, linked: set) -> dict:
+    """Letter and section pairs in both, and in one only."""
+    covered = {s for _, s in linked}
+    reachable = {p for p in cited if p[1] in covered}
+    return {
+        "pairs_cited": len(cited),
+        "pairs_docket_links": len(linked),
+        "in_both": len(cited & linked),
+        "share_of_cited_found": round(len(cited & linked) / len(cited), 4) if cited else None,
+        "sections_docket_links": sorted(covered),
+        "cited_in_those_sections": len(reachable),
+        "of_those_found": round(len(reachable & linked) / len(reachable), 4) if reachable else None,
+    }
+
+
 # ---------------------------------------------------------------- changes
-def last_marker(ref: str | None) -> str | None:
-    """The innermost paragraph label: '§ 141.80(c)(3)(i)(A)-(C)' -> 'A' (the first of a range)."""
-    first = re.split(r"-|–", ref if isinstance(ref, str) else "")[0]
-    found = MARKERS.findall(first)
-    return found[-1] if found else None
 
 
-def matching_paragraph(row: dict, diff: pd.DataFrame) -> str | None:
-    """How our diff treats the paragraph of a DOCKET change row, or None when it has none.
-
-    The diff keeps only a paragraph's own label, so a match needs the section, the label, and most
-    of the words of DOCKET's summary. Among several, the closest in words wins."""
-    best, op = 0.0, None
-    diff = diff.assign(proposed=diff.proposed.fillna(""), final=diff.final.fillna(""))
-    for side, summary, text in (
-        ("section_final", "f_summary", "final"),
-        ("section_proposed", "p_summary", "proposed"),
-    ):
-        s, m = section_of(row[side]), last_marker(row[side])
-        want = set(w for w in words(row[summary]) if len(w) > 3)
-        near = diff[(diff.section == s) & (diff.marker.map(last_marker) == m)]
-        for p in near.itertuples():
-            share = len(want & set(words(getattr(p, text)))) / len(want) if want else 0.0
-            if share > best:
-                best, op = share, p.op
-    return op if best >= SAME_TEXT else None
+def removed_check(rows: pd.DataFrame, proposed: pd.DataFrame, diff: pd.DataFrame) -> dict:
+    """Are the provisions DOCKET calls removed gone? Each one's text is looked for in the final
+    rule's paragraphs of the same section, by the share of its longer words the best one holds."""
+    text = dict(zip(proposed.unit_id, proposed.obligation_text, strict=True))
+    kept = diff[diff.final.notna()]
+    found = Counter(still_there=0, partly_there=0, not_there=0)
+    for r in rows[rows.survival_status == "removed"].itertuples():
+        want = long_words(text.get(r.proposed_unit_id))
+        near = kept[kept.section == section_of(r.section)].final
+        share = max((len(want & long_words(p)) / len(want) for p in near), default=0) if want else 0
+        found[
+            "still_there" if share >= SAME else "partly_there" if share >= PART else "not_there"
+        ] += 1
+    return dict(found)
 
 
-def change_overlap(rows: list[dict], diff: pd.DataFrame, graph: dict, details: dict) -> dict:
+def long_words(text: str | None) -> set[str]:
+    return {w for w in words(text if isinstance(text, str) else "") if len(w) > 3}
+
+
+def change_overlap(rows: pd.DataFrame, diff: pd.DataFrame, graph: dict, details: dict) -> dict:
     changed = diff[diff.op != "unchanged"]
     asks = {n["id"]: n for n in graph["nodes"] if n["kind"] == "ask"}
     about: dict[str, set[str]] = {}
@@ -149,22 +169,15 @@ def change_overlap(rows: list[dict], diff: pd.DataFrame, graph: dict, details: d
         if e["kind"] == "about":
             about.setdefault(e["source"], set()).add(e["target"].removeprefix("sec:"))
     with_change = {i for i in asks if (details.get(i) or {}).get("final_rule_change")}
-    asked = Counter(s for i in with_change for s in about.get(i, ()))
-    theirs = Counter(section_of(r["section_final"]) for r in rows)
-    ops = [matching_paragraph(r, diff) for r in rows]
+    rows = rows[rows.survival_status != "survived"]
+    theirs = Counter(s for s in rows.section.map(section_of) if isinstance(s, str))
     per_section = changed.groupby("section").size()
     in_both = sorted(set(theirs) & set(per_section.index))
     return {
-        "docket_rows": len(rows),
+        "docket_changes": len(rows),
+        "docket_status": dict(Counter(rows.survival_status)),
         "docket_sections": dict(theirs),
-        "docket_labels": dict(Counter(r["label"] for r in rows)),
-        "found_in_our_diff_as": {str(k): v for k, v in Counter(ops).items()},
-        "rows_in_a_section_we_show_changed": sum(
-            section_of(r["section_final"]) in per_section.index for r in rows
-        ),
-        "rows_in_a_section_one_of_our_changing_asks_is_about": sum(
-            asked[section_of(r["section_final"])] > 0 for r in rows
-        ),
+        "changes_in_a_section_we_show_changed": sum(theirs[s] for s in in_both),
         "our_changed_paragraphs": len(changed),
         "our_sections_with_changes": len(per_section),
         "our_changed_paragraphs_in_sections_docket_has": int(per_section[in_both].sum()),
@@ -183,7 +196,36 @@ def change_overlap(rows: list[dict], diff: pd.DataFrame, graph: dict, details: d
     }
 
 
+# ---------------------------------------------------------------- responses
+
+
+def plain(text: str | None) -> str:
+    text = re.sub(r"<<PAGE \d+>>", "", text if isinstance(text, str) else "")
+    return re.sub(r"[^a-z0-9]+", "", text.lower())
+
+
+def response_check(rows: pd.DataFrame, documents: pd.DataFrame, links: pd.DataFrame) -> dict:
+    """Is each distinct response really in the rule it is filed under? Its first 80 letters and
+    digits are looked for there, so line breaks and punctuation do not matter."""
+    text = {r.document_id: plain(r.text) for r in documents.itertuples()}
+    kept = rows.dropna(subset=["response_to_comment"])
+    kept = kept.drop_duplicates(["document_id", "content_of_comment"])
+    found = [
+        plain(r.content_of_comment)[:80] in text.get(r.document_id, "") for r in kept.itertuples()
+    ]
+    return {
+        "rows": len(rows),
+        "distinct": len(kept),
+        "found_in_its_document": sum(found),
+        "links_to_comments": len(links),
+        "links_from_another_docket": int((links.match_scope == "cross_docket").sum()),
+        "comments_linked": int(links.document_id.nunique()),
+    }
+
+
 # ---------------------------------------------------------------- labels
+
+
 def row_key(row: dict) -> str:
     return hashlib.sha1(f"{row['proposed_unit_id']}|{row['final_unit_id']}".encode()).hexdigest()[
         :12
@@ -191,7 +233,7 @@ def row_key(row: dict) -> str:
 
 
 def draw(rows: list[dict], n: int = SAMPLE, seed: int = SEED) -> list[dict]:
-    labelled = [r for r in rows if r["label"]]
+    labelled = sorted((r for r in rows if r["label"]), key=row_key)
     return random.Random(seed).sample(labelled, min(n, len(labelled)))
 
 
@@ -211,41 +253,80 @@ def label_check(rows: list[dict], verdicts: dict[str, str]) -> dict:
     }
 
 
+def labelled_rows(path: Path) -> list[dict]:
+    """The change labels DOCKET gives EPA rules, under short names."""
+    names = {
+        "modification_label": "label",
+        "modification_original_label": "original_label",
+        "modification_reason": "reason",
+    }
+    keep = ["docket_id", "proposed_unit_id", "final_unit_id", "section", *names]
+    rows = pd.read_parquet(path, columns=keep).rename(columns=names)
+    rows = rows[rows.label.notna()]
+    return rows.astype(object).where(rows.notna(), None).to_dict("records")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--claims", type=Path, default=EXTERNAL / "_benchmark" / CLAIMS)
-    ap.add_argument("--changes", type=Path, default=DOWNLOADS / CHANGES)
     ap.add_argument("--sample", action="store_true", help="only write the 20 rows to read")
     args = ap.parse_args(argv)
     out = DERIVED / "eval"
     out.mkdir(parents=True, exist_ok=True)
-    changes = read_lines(args.changes)
+    epa = "agency=epa"
+    link = "links/proposed_to_final_provision"
+    labels = labelled_rows(CACHE / link / epa / "proposed_to_final_provision.parquet")
     if args.sample:
-        keep = ("label", "original_label", "reason", "p_summary", "f_summary")
-        rows = [{"key": row_key(r), **{k: r[k] for k in keep}} for r in draw(changes)]
+        units = pd.concat(
+            pd.read_parquet(
+                CACHE / f"provisions/{s}" / epa / "units.parquet",
+                columns=["unit_id", "obligation_text"],
+            )
+            for s in ("proposed", "final")
+        ).drop_duplicates("unit_id")
+        text = dict(zip(units.unit_id, units.obligation_text, strict=True))
+        rows = [
+            {
+                "key": row_key(r),
+                **{k: r[k] for k in ("section", "label", "original_label", "reason")},
+                "proposed": text.get(r["proposed_unit_id"]),
+                "final": text.get(r["final_unit_id"]),
+            }
+            for r in draw(labels)
+        ]
         (out / "label_sample.json").write_text(json.dumps(rows, indent=2) + "\n")
         print(f"{len(rows)} rows in {out / 'label_sample.json'}")
         return 0
+
     base = OURS / "derived"
-    result: dict = {"changes": {}}
-    for d in (LCRI, LCRR):
+    result: dict = {"links": {}, "changes": {}, "responses": {}}
+    for d in DOCKETS:
+        rule_diff = base / "responses" / d / "rule_diff.parquet"
+        diff = pd.read_parquet(rule_diff)
+        pairs = table(d, "links_claim_to_proposed_provision")
+        claims = claims_by_section(pairs)
+        ranked = Linker(rule_from_diff(rule_diff)).ranked([c["text"] for c in claims])
+        result["links"][d] = link_agreement(claims, ranked)
+        rows = table(d, "links_proposed_to_final_provision")
         folder = base / "outcomes" / d
         result["changes"][d] = change_overlap(
-            [r for r in changes if r["docket_id"] == d],
-            pd.read_parquet(base / "responses" / d / "rule_diff.parquet"),
+            rows,
+            diff,
             json.loads((folder / "graph.json").read_text()),
             json.loads((folder / "details.json").read_text()),
+        ) | {"removed_check": removed_check(rows, table(d, "provisions_proposed"), diff)}
+        if d == LCRI:
+            own = pd.read_parquet(base / "passages" / d / "links.parquet")
+            own = own.dropna(subset=["section_ref"])
+            cited = set(zip(own.letter_id, own.section_ref.map(number), strict=True))
+            linked = linked_letters(pairs, table(d, "claims"), table(d, "comment_clusters"))
+            result["cited"] = {"docket_id": d, **cited_overlap(cited, linked)}
+    for d in sorted(p.parent.name for p in EXTERNAL.glob("*/release")):
+        documents = pd.concat([table(d, "proposals"), table(d, "final_rules")])
+        result["responses"][d] = response_check(
+            table(d, "responses"), documents, table(d, "links_response_to_comment")
         )
-    result["labels"] = label_check(
-        changes, json.loads(VERDICTS.read_text()) if VERDICTS.exists() else {}
-    )
-    if args.claims.exists():
-        claims = claims_by_section(read_lines(args.claims, LCRR))
-        linker = Linker(rule_from_diff(base / "responses" / LCRR / "rule_diff.parquet"))
-        ranked = linker.ranked([c["text"] for c in claims])
-        result["links"] = {"docket_id": LCRR, **link_agreement(claims, ranked)}
-    else:
-        print(f"no claims file at {args.claims}; run fetch.py --fetch", file=sys.stderr)
+    verdicts = json.loads(VERDICTS.read_text()) if VERDICTS.exists() else {}
+    result["labels"] = label_check(labels, verdicts)
     (out / "versus.json").write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result, indent=2))
     return 0

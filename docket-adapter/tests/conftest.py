@@ -4,8 +4,10 @@ import gzip
 import socket
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
+import release
 import snapshot
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -34,7 +36,34 @@ def bulk(tmp_path) -> Path:
 
 @pytest.fixture
 def snap(bulk, tmp_path) -> Path:
-    """A finished snapshot of the water docket, with the index of the whole file."""
+    """A snapshot of the water docket from the older bulk file."""
     out = tmp_path / "external"
-    snapshot.snapshot(bulk, [WATER], out, index=True)
+    snapshot.snapshot(bulk, [WATER], out)
+    return out
+
+
+def tables() -> dict[str, pd.DataFrame]:
+    """The release's tables, a few made-up rows each, in the shapes release.py downloads."""
+    import json
+
+    data = json.loads((FIXTURES / "release.json").read_text(encoding="utf-8"))
+    return {name: pd.DataFrame(rows) for name, rows in data.items()}
+
+
+@pytest.fixture
+def cache(tmp_path) -> Path:
+    """A finished download."""
+    root = tmp_path / "cache"
+    for name, frame in tables().items():
+        folder = root / release.folder_of(name, "epa")
+        folder.mkdir(parents=True)
+        frame.to_parquet(folder / "part.parquet", index=False)
+    return root
+
+
+@pytest.fixture
+def released(cache, tmp_path) -> Path:
+    """The water docket, cut from that download."""
+    out = tmp_path / "external"
+    release.snapshot(WATER, cache, out)
     return out

@@ -1,16 +1,17 @@
-"""Turn a DOCKET snapshot into our letters layer (schema.md, section 2).
+"""Turn DOCKET's comments into our letters layer (schema.md, section 2).
 
-Reads data/external/docket/<docket>/rows.parquet and writes data/derived_docket/letters/<docket>/:
-letters.parquet, records.parquet, signers.parquet (always empty) and processing_report.json, with
-the schemas data-processor itself uses.
+Reads the snapshot of a docket and writes data/derived_docket/letters/<docket>/: letters.parquet,
+records.parquet, signers.parquet (always empty) and processing_report.json, with the schemas
+data-processor itself uses.
 
     uv run python src/letters.py --docket EPA-HQ-OW-2022-0801
 
-What `canonical_text` looks like, and what is taken from it:
+It reads the full release (release.py). `--source bulk` reads the older bulk file (snapshot.py).
+The text of a record, and what is taken from it:
 
-    <<COMMENT 1>>      the web form's text, after two header lines ("false" and the copy count)
-    <<COMMENT 2>>      attachment 1, with a <<PAGE n>> line before each page
-    <<COMMENT 3>> ...  the next attachments, in number order
+    release: the form text, then       bulk: <<COMMENT 1>>, two header lines, the form text, then
+    <<ATTACHMENT 1>>, <<PAGE n>> ...   <<COMMENT 2>>, <<PAGE n>> ...    attachment 1
+    <<ATTACHMENT 2>> ...               <<COMMENT 3>> ...                the next ones, in order
 
 One letter per record. `--text primary` (the default) keeps the form text and the first attachment,
 the closest match to data-processor, which reads one attachment per record. `--text full` keeps
@@ -49,15 +50,34 @@ extract = borrow("data-processor", "extract")
 TOKENIZER = DATA / "serving" / "linker" / "tokenizer.json"
 
 SEGMENT = re.compile(r"<<COMMENT \d+>>\n?")
+ATTACHMENT = re.compile(r"<<ATTACHMENT \d+>>\n?")
 PAGE = re.compile(r"<<PAGE \d+>>\n?")
 # "false", blank line, "1": the withdrawn flag and the copy count, ahead of the form text. The count
 # is matched inside the group so that the blank lines before it cannot be taken by the flag alone.
 HEADER = re.compile(r"^(?:true|false)\b(?:\s*\n\s*\d+[ \t]*(?=\n|$))?", re.IGNORECASE)
 
+# The release's columns under the names the bulk file gives them, which the code below uses.
+COLUMNS = {
+    "document_id": "Document ID",
+    "document_type": "Document Type",
+    "title": "Title",
+    "first_name": "First Name",
+    "last_name": "Last Name",
+    "organization_name": "Organization Name",
+    "government_agency": "Government Agency",
+    "city": "City",
+    "state_province": "State/Province",
+    "posted_date": "Posted Date",
+    "received_date": "Received Date",
+    "duplicate_comments": "Duplicate Comments",
+    "attachment_files": "Attachment Files",
+    "text": "canonical_text",
+}
+
 CANNOT_FILL = {
     "signer_hash": "null: First Name and Last Name are blank in the rows seen so far, and names "
     "are not hashed here because the adapter has no key",
-    "city, state, zip": "null when blank in DOCKET, which is every LCRI row",
+    "city, state, zip": "null: blank in every row of our dockets, and the release drops zip codes",
     "text_source": "null: DOCKET does not say whether text came from the form, a DOCX, a PDF or "
     "OCR",
     "attachment_id": "null: DOCKET lists attachment URLs, not Regulations.gov attachment ids",
@@ -70,6 +90,9 @@ CANNOT_FILL = {
 
 def segments(canonical: str | None) -> tuple[str, list[str]]:
     """(form text, [attachment text, ...]) with DOCKET's wrapper lines removed."""
+    form, *attached = ATTACHMENT.split(canonical or "")
+    if attached:
+        return form.strip(), [a.strip() for a in attached]
     parts = SEGMENT.split(canonical or "")
     if len(parts) == 1:  # no wrapper at all: the whole value is the text
         return parts[0].strip(), []
@@ -103,6 +126,18 @@ def letter_text(row: dict, policy: str = "primary") -> str | None:
     if body and body.casefold() not in joined.casefold():
         joined = f"{body}\n\n{joined}".strip()
     return joined or body
+
+
+def load_rows(source: Path, docket: str, bulk: bool = False) -> pd.DataFrame | None:
+    """The docket's rows, every cell a string and "" for nothing, whichever file they came from."""
+    if bulk:
+        path = source / docket / "rows.parquet"
+        return pd.read_parquet(path) if path.exists() else None
+    path = source / docket / "release" / "comments.parquet"
+    if not path.exists():
+        return None
+    rows = pd.read_parquet(path, columns=list(COLUMNS)).rename(columns=COLUMNS)
+    return rows.astype(object).where(rows.notna(), "").astype(str)
 
 
 def convert(
@@ -153,10 +188,13 @@ def build(
     out: Path,
     count_tokens: Callable[[str], int],
     policy: str = "primary",
+    bulk: bool = False,
 ) -> dict:
     """Write the four files for one docket and return the report."""
-    rows_path = source / docket / "rows.parquet"
-    letters, campaigns, events = convert(pd.read_parquet(rows_path), docket, count_tokens, policy)
+    rows_path = source / docket / ("rows.parquet" if bulk else "release/comments.parquet")
+    letters, campaigns, events = convert(
+        load_rows(source, docket, bulk), docket, count_tokens, policy
+    )
     folder = out / docket
     folder.mkdir(parents=True, exist_ok=True)
     for name, data, schema in (
@@ -167,7 +205,7 @@ def build(
         pq.write_table(pa.Table.from_pylist(data, schema=schema), folder / f"{name}.parquet")
     report = {
         "docket_id": docket,
-        "source": "DOCKET",
+        "source": "DOCKET bulk file" if bulk else "DOCKET release",
         "text_policy": policy,
         "records_attempted": len(events),
         "records_failed": Counter(e["status"] for e in events)["record_failed"],
@@ -191,6 +229,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--docket", action="append", required=True)
     ap.add_argument("--snapshot", type=Path, default=EXTERNAL)
+    ap.add_argument("--source", choices=("release", "bulk"), default="release")
     ap.add_argument("--out", type=Path, default=DERIVED / "letters")
     ap.add_argument("--text", choices=("primary", "full"), default="primary")
     ap.add_argument("--tokenizer", type=Path, default=TOKENIZER)
@@ -200,10 +239,10 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     count = borrow("data-processor", "tokenization").load_token_counter(args.tokenizer)
     for docket in args.docket:
-        if not (args.snapshot / docket / "rows.parquet").exists():
-            print(f"[{docket}] no snapshot; run snapshot.py first", file=sys.stderr)
+        if load_rows(args.snapshot, docket, args.source == "bulk") is None:
+            print(f"[{docket}] no snapshot; run release.py first", file=sys.stderr)
             return 1
-        build(docket, args.snapshot, args.out, count, args.text)
+        build(docket, args.snapshot, args.out, count, args.text, args.source == "bulk")
     return 0
 
 

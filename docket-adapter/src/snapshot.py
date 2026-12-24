@@ -1,15 +1,13 @@
-"""Keep our own copy of the DOCKET rows for the dockets we care about.
+"""The older DOCKET file: keep its rows for the dockets asked for.
 
-DOCKET (arXiv 2611.17914) ships every comment as one 1.18 GB gzip CSV, a Regulations.gov bulk export
-plus `canonical_text`. This reads it once, line by line, and writes for each docket asked for:
+`docket-bench` ships comments posted since 2024 as one 1.18 GB gzip CSV, a Regulations.gov bulk
+export plus `canonical_text`. release.py reads the full release, which replaces it.
+This reads it once, line by line, and writes for each docket asked for:
 
   data/external/docket/<docket>/rows.parquet    the rows as they came, every column a string
   data/external/docket/<docket>/manifest.json   source URL, revision, file sha256, counts, date
 
-With --index it also writes data/external/docket/_index/documents.parquet: one short row per
-document of the whole file (no text, no submitter names), which catalog.py reads.
-
-    uv run python src/snapshot.py --docket EPA-HQ-OW-2022-0801 --docket EPA-HQ-OW-2017-0300 --index
+    uv run python src/snapshot.py --docket EPA-HQ-OW-2022-0801 --docket EPA-HQ-OW-2022-0114
 
 The file has NUL bytes, which Python's csv module refuses, so they are removed from every line
 first. No network: the file is read from disk (--csv).
@@ -37,22 +35,6 @@ BULK_FILE = "bulk_downloads_all_text.csv.gz"
 BATCH = 500
 PUBLIC_SUBMISSION = "Public Submission"
 
-INDEX_SCHEMA = pa.schema(
-    [
-        ("document_id", pa.string()),
-        ("docket_id", pa.string()),
-        ("agency_id", pa.string()),
-        ("document_type", pa.string()),
-        ("document_subtype", pa.string()),
-        ("fr_number", pa.string()),
-        ("title", pa.string()),  # null for a public submission: those titles name people
-        ("posted_date", pa.string()),
-        ("comment_on", pa.string()),
-        ("duplicate_comments", pa.int64()),
-        ("text_chars", pa.int64()),
-    ]
-)
-
 
 def clean_lines(stream: Iterable[str]) -> Iterator[str]:
     """The file's lines without NUL bytes, which csv cannot read."""
@@ -75,23 +57,6 @@ def copies(value: str | None) -> int:
         return 1
 
 
-def index_row(row: dict[str, str]) -> dict:
-    public = row.get("Document Type") == PUBLIC_SUBMISSION
-    return {
-        "document_id": row.get("Document ID"),
-        "docket_id": row.get("Docket ID"),
-        "agency_id": row.get("Agency ID"),
-        "document_type": row.get("Document Type"),
-        "document_subtype": row.get("Document Subtype"),
-        "fr_number": row.get("Federal Register Number"),
-        "title": None if public else row.get("Title"),
-        "posted_date": row.get("Posted Date"),
-        "comment_on": row.get("Comment on Document ID"),
-        "duplicate_comments": copies(row.get("Duplicate Comments")),
-        "text_chars": len((row.get("canonical_text") or "").strip()),
-    }
-
-
 class Writer:
     """A parquet file written in batches, moved into place only when it is whole."""
 
@@ -103,7 +68,7 @@ class Writer:
 
     def add(self, row: dict) -> None:
         self.rows.append(row)
-        if len(self.rows) >= BATCH * (1 if len(self.schema) > 20 else 100):
+        if len(self.rows) >= BATCH:
             self.flush()
 
     def flush(self) -> None:
@@ -122,18 +87,15 @@ def sha256_of(path: Path) -> str:
         return hashlib.file_digest(f, "sha256").hexdigest()
 
 
-def snapshot(source: Path, dockets: list[str], out: Path, index: bool = False) -> dict[str, dict]:
+def snapshot(source: Path, dockets: list[str], out: Path) -> dict[str, dict]:
     """Write the snapshot of each docket and return their manifests, keyed by docket."""
     source_sha = sha256_of(source)
     writers: dict[str, Writer] = {}
     types: dict[str, Counter] = {d: Counter() for d in dockets}
     with_text: Counter = Counter()
-    index_writer = Writer(out / "_index" / "documents.parquet", INDEX_SCHEMA) if index else None
     total = 0
     for row in read_rows(source):
         total += 1
-        if index_writer:
-            index_writer.add(index_row(row))
         docket = row.get("Docket ID")
         if docket not in types:
             continue
@@ -145,8 +107,6 @@ def snapshot(source: Path, dockets: list[str], out: Path, index: bool = False) -
         writers[docket].add(named)
         types[docket][row.get("Document Type") or ""] += 1
         with_text[docket] += bool((row.get("canonical_text") or "").strip())
-    if index_writer:
-        index_writer.close()
 
     manifests = {}
     for docket in dockets:
@@ -182,12 +142,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--docket", action="append", required=True, help="repeat for several")
     ap.add_argument("--csv", type=Path, default=DOWNLOADS / BULK_FILE)
     ap.add_argument("--out", type=Path, default=EXTERNAL)
-    ap.add_argument("--index", action="store_true", help="also index the whole file for catalog.py")
     args = ap.parse_args(argv)
     if not args.csv.exists():
         print(f"no bulk file at {args.csv}", file=sys.stderr)
         return 1
-    done = snapshot(args.csv, args.docket, args.out, args.index)
+    done = snapshot(args.csv, args.docket, args.out)
     return 0 if len(done) == len(args.docket) else 1
 
 

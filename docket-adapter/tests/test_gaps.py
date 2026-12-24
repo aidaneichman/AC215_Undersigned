@@ -10,8 +10,8 @@ from conftest import WATER
 
 
 @pytest.fixture
-def args(snap, tmp_path):
-    letters.build(WATER, snap, tmp_path / "letters", lambda t: len(t.split()))
+def args(released, tmp_path):
+    letters.build(WATER, released, tmp_path / "letters", lambda t: len(t.split()))
     ours = tmp_path / "ours" / "derived"
     folder = ours / "letters" / WATER
     folder.mkdir(parents=True)
@@ -30,7 +30,7 @@ def args(snap, tmp_path):
         }
     ).to_parquet(responses / "entries.parquet")
     names = ("snapshot", "letters", "ours", "raw", "rules", "out")
-    folders = {"snapshot": snap, "letters": tmp_path / "letters", "ours": tmp_path / "ours"}
+    folders = {"snapshot": released, "letters": tmp_path / "letters", "ours": tmp_path / "ours"}
     return [part for n in names for part in (f"--{n}", str(folders.get(n, tmp_path / n)))]
 
 
@@ -47,6 +47,7 @@ def test_dry_run_makes_no_call_and_prints_what_it_would_fetch(args, tmp_path, mo
     assert out["fetched"] is False
     assert out["response_document"]["status"] == "not_checked"
     assert out["response_document"]["in_docket"] is False
+    assert out["response_document"]["docket_responses"] == {"rows": 4, "distinct": 2}
     assert "dry run, response_document: GET /v4/documents" in capsys.readouterr().out
 
 
@@ -73,7 +74,7 @@ def test_missing_records_and_records_without_text(args, tmp_path):
     assert m["missing_received_between"] == ["2098-12-30", "2098-12-30"]
 
 
-def test_rule_text_is_listed_but_empty_and_what_is_on_disk_counts(args, tmp_path):
+def test_rules_without_text_and_rules_on_disk_are_told_apart(args, tmp_path):
     folder = tmp_path / "rules" / WATER
     folder.mkdir(parents=True)
     (folder / "2099-00001.json").write_text(
@@ -81,7 +82,7 @@ def test_rule_text_is_listed_but_empty_and_what_is_on_disk_counts(args, tmp_path
     )
     gaps.main(["--docket", WATER, *args])
     r = read(tmp_path)["rule_text"]
-    assert len(r["listed_in_docket"]) == 2 and r["with_text_in_docket"] == 0
+    assert len(r["listed_in_docket"]) == 2 and r["with_text_in_docket"] == 1
     assert r["missing_types"] == ["Rule"] and r["would_fetch"]
 
 
@@ -98,7 +99,7 @@ def test_commenter_coverage_uses_the_title_and_skips_people(args, tmp_path):
 def test_a_docket_docket_does_not_have(args, tmp_path):
     gaps.main(["--docket", "NOPE-1", *args])
     out = json.loads((tmp_path / "out" / "NOPE-1" / "gaps.json").read_text())
-    assert out["in_docket_bulk_file"] is False
+    assert out["in_docket"] is False
     assert out["missing_records"]["missing_from_docket"] is None
 
 

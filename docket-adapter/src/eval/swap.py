@@ -12,6 +12,7 @@ Arms:
   docket         DOCKET letters: form text and first attachment
   ours_common, docket_common    both, cut to the records present in both, with names and contact
                  details masked in DOCKET's the way they already are in ours
+                 (the only two arms for WOTUS, where we hold 5,160 of 11,444 records)
   docket_full    DOCKET letters with every attachment, to show what the exhibits add (no linker)
 """
 
@@ -23,13 +24,14 @@ import os
 import subprocess
 import sys
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pandas as pd
 
 from eval.linker import Linker, calibrate, number, rule_from_text
 from eval.metrics import jaccard, rank_of, top_k
-from eval.ours import OURS, masked_like_ours
+from eval.ours import OURS, masked_like_ours, root_of
 from paths import DATA, DERIVED, LCRI, REPO, borrow
 
 PROPOSAL = "2023-26148"
@@ -182,7 +184,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-full", action="store_true", help="skip the every-attachment arm")
     args = ap.parse_args(argv)
     d, base = args.docket, DERIVED / "root"
-    ours = pd.read_parquet(OURS / "derived" / "letters" / d / "letters.parquet")
+    root, masked = root_of(d)
+    ours = pd.read_parquet(root / "derived" / "letters" / d / "letters.parquet")
     theirs = pd.read_parquet(DERIVED / "letters" / d / "letters.parquet")
     both = set(ours.letter_id) & set(theirs.letter_id)
     arms = {
@@ -190,32 +193,43 @@ def main(argv: list[str] | None = None) -> int:
         "docket": theirs,
         "ours_common": ours[ours.letter_id.isin(both)],
         "docket_common": theirs[theirs.letter_id.isin(both)].assign(
-            text=lambda t: [masked_like_ours(x) for x in t.text]
+            text=lambda t: [masked_like_ours(x) if masked else x for x in t.text]
         ),
     }
+    if len(theirs) > 2 * len(ours):  # we collected only part of this docket: compare that part
+        del arms["ours"], arms["docket"]
     full = DERIVED / "letters_full" / d / "letters.parquet"
     if full.exists() and not args.no_full:
         arms["docket_full"] = pd.read_parquet(full)
-    result: dict = {"docket_id": d, "ours_committed": committed(OURS, d), "arms": {}}
-    for arm, letters in arms.items():
-        result["arms"][arm] = stages(make_root(base / arm, d, letters), d)
+    result: dict = {"docket_id": d}
+    if masked:
+        result["ours_committed"] = committed(OURS, d)
+    with ThreadPoolExecutor(3) as pool:  # each arm has its own root
+        done = pool.map(lambda a: stages(make_root(base / a, d, arms[a]), d), arms)
+        result["arms"] = dict(zip(arms, done, strict=True))
     result["campaign_agreement_common_letters"] = grouping_agreement(
         base / "ours_common", base / "docket_common", d
     )
-    linker = Linker(rule_from_text(d, PROPOSAL, DATA / "raw" / "federal_register"))
-    passages, _ = tables(OURS, d)
-    links = pd.read_parquet(OURS / "derived" / "model_links" / d / "links.parquet")
-    result["rebuilt_windows_vs_committed_links"] = calibrate(linker, passages, links)
-    items = test_items(PREDICTIONS, d)
-    wanted = {(i["comment"], i["label"]) for i in items}
-    result["linker_test"] = score_test(
-        linker, items, candidates(OURS, d, wanted), candidates(base / "docket", d, wanted)
-    )
+    if d == LCRI:
+        result |= linker_results(d, base)
     path = DERIVED / "eval" / f"swap_{d}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps(result, indent=2))
     return 0
+
+
+def linker_results(d: str, base: Path) -> dict:
+    linker = Linker(rule_from_text(d, PROPOSAL, DATA / "raw" / "federal_register"))
+    passages, _ = tables(OURS, d)
+    links = pd.read_parquet(OURS / "derived" / "model_links" / d / "links.parquet")
+    result = {"rebuilt_windows_vs_committed_links": calibrate(linker, passages, links)}
+    items = test_items(PREDICTIONS, d)
+    wanted = {(i["comment"], i["label"]) for i in items}
+    result["linker_test"] = score_test(
+        linker, items, candidates(OURS, d, wanted), candidates(base / "docket", d, wanted)
+    )
+    return result
 
 
 if __name__ == "__main__":

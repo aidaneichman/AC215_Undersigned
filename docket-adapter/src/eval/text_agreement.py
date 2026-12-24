@@ -6,9 +6,10 @@ record) and text_agreement.json (summary and the records under 0.5).
 
     PYTHONPATH=src uv run python src/eval/text_agreement.py
 
-Our letters are the committed copies, with names, addresses and emails masked. DOCKET's text gets
-the same masking first; names in mid-sentence still differ. `--docket-letters` pointed at
-letters_full compares every attachment instead of the first (use --tag to keep both results).
+Our committed letters (LCRI) have names, addresses and emails masked, so DOCKET's text gets the same
+masking first; names in mid-sentence still differ. Letters processed on this disk (WOTUS) are not
+masked, and neither side is. `--docket-letters` pointed at letters_full compares every attachment
+instead of the first (use --tag to keep both results).
 """
 
 from __future__ import annotations
@@ -21,9 +22,9 @@ from pathlib import Path
 import pandas as pd
 
 from eval.metrics import coverage, jaccard, length_ratio, words
-from eval.ours import OURS, masked_like_ours
+from eval.ours import masked_like_ours, root_of
+from letters import load_rows, pages, segments
 from paths import DERIVED, EXTERNAL, LCRI
-from snapshot import PUBLIC_SUBMISSION
 
 LOW = 0.5
 
@@ -97,22 +98,26 @@ def attempted_records(report: Path) -> set[str]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--docket", default=LCRI)
-    ap.add_argument("--ours", type=Path, default=OURS / "derived" / "letters")
     ap.add_argument("--docket-letters", type=Path, default=DERIVED / "letters")
     ap.add_argument("--snapshot", type=Path, default=EXTERNAL)
     ap.add_argument("--out", type=Path, default=DERIVED / "eval")
     ap.add_argument("--tag", default="", help="added to the output file names")
     args = ap.parse_args(argv)
-    ours = pd.read_parquet(args.ours / args.docket / "letters.parquet")
+    root, masked = root_of(args.docket)
+    folder = root / "derived" / "letters" / args.docket
+    ours = pd.read_parquet(folder / "letters.parquet")
     theirs = pd.read_parquet(args.docket_letters / args.docket / "letters.parquet")
-    theirs["text"] = [masked_like_ours(t) for t in theirs.text]
-    seen = attempted_records(args.ours / args.docket / "processing_report.json")
+    if masked:
+        theirs["text"] = [masked_like_ours(t) for t in theirs.text]
+    seen = attempted_records(folder / "processing_report.json")
+    in_release = len(theirs)
+    theirs = theirs[theirs.record_id.isin(seen)]  # a docket we collected only part of
     t = compare(ours, theirs, seen)
     summary = {"docket_id": args.docket, **summarize(t)}
-    raw = pd.read_parquet(args.snapshot / args.docket / "rows.parquet")
-    raw = raw[raw["Document Type"] == PUBLIC_SUBMISSION]
+    raw = load_rows(args.snapshot, args.docket)
     listed = raw["Attachment Files"].str.strip() != ""
-    unread = listed & ~raw.canonical_text.str.contains("<<COMMENT 2>>", regex=False)
+    unread = listed & ~raw.canonical_text.map(lambda t: any(pages("".join(segments(t)[1]))))
+    summary["docket_letters_in_all"] = in_release
     summary["docket_records_listing_attachments"] = int(listed.sum())
     summary["docket_records_with_no_attachment_text"] = int(unread.sum())
     summary["docket_posted_first"] = raw["Posted Date"].min()[:10]

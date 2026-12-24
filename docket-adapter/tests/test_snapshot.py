@@ -39,15 +39,6 @@ def test_only_the_docket_asked_for_is_kept_with_its_counts(snap, bulk):
     assert m["hf_revision"] in m["source_url"]
 
 
-def test_index_covers_the_whole_file_and_holds_no_submitter_titles(snap):
-    index = pd.read_parquet(snap / "_index" / "documents.parquet")
-    assert len(index) == 10 and index.docket_id.nunique() == 3
-    public = index[index.document_type == "Public Submission"]
-    assert public.title.isna().all()
-    assert index[index.document_type != "Public Submission"].title.notna().all()
-    assert public.duplicate_comments.tolist() == [1, 1, 3, 1, 40]
-
-
 def test_a_docket_not_in_the_file_is_reported_not_written(bulk, tmp_path, capsys):
     out = tmp_path / "out"
     code = snapshot.main(["--docket", "NOPE-1", "--csv", str(bulk), "--out", str(out)])

@@ -1,10 +1,10 @@
 import json
-from types import SimpleNamespace
 
 import pandas as pd
 import pytest
 
-from eval import metrics, ours, swap, text_agreement, versus
+from conftest import WATER, tables
+from eval import metrics, ours, quotes, swap, text_agreement, versus
 from eval.linker import calibrate, number
 
 
@@ -99,10 +99,9 @@ def test_calibration_compares_first_links():
 
 
 def test_claims_collapse_to_sections_and_agreement_counts_any_match():
-    from conftest import FIXTURES, WINGS
-
-    claims = versus.claims_by_section(versus.read_lines(FIXTURES / "claims.jsonl", WINGS))
+    claims = versus.claims_by_section(tables()["links/claim_to_proposed_provision"])
     assert claims[0]["sections"] == ["39.1", "39.2"]  # two units of 39.1, one of 39.2
+    assert claims[1]["sections"] == ["39.2"]  # the match DOCKET rejected is left out
     out = versus.link_agreement(claims, [["39.1", "39.9", "39.2"], ["39.9", "39.2", "39.1"]])
     assert (out["top1"], out["top5"]) == (0.5, 1.0)
     assert out["top1_among_docket_sections"] == 1.0
@@ -111,49 +110,92 @@ def test_claims_collapse_to_sections_and_agreement_counts_any_match():
     assert out["by_section"]["39.2"]["our_first_section"] == 0.0
 
 
-def test_change_rows_match_our_diff_by_section_label_and_words():
-    from conftest import FIXTURES, WINGS
+def test_a_link_counts_for_every_letter_of_its_cluster():
+    t = tables()
+    linked = versus.linked_letters(
+        t["links/claim_to_proposed_provision"], t["claims"], t["comment_clusters"]
+    )
+    a, b, c = (f"{WATER}-000{n}" for n in (2, 4, 3))
+    assert linked == {(a, "39.1"), (a, "39.2"), (b, "39.1"), (b, "39.2"), (c, "39.2")}
+    out = versus.cited_overlap({(a, "39.1"), (c, "39.1"), (c, "50.1")}, linked)
+    assert (out["in_both"], out["cited_in_those_sections"], out["of_those_found"]) == (1, 2, 0.5)
 
-    rows = versus.read_lines(FIXTURES / "changes.jsonl", WINGS)
-    diff = pd.DataFrame(
-        [
-            ("39.1", "modified", "(a)", "Inspect wings within ten days", "Inspect in thirty days"),
-            ("39.1", "unchanged", "(b)", "Something else", "Something else"),
-            ("39.5", "added", "(a)", None, "New text"),
-        ],
-        columns=["section", "op", "marker", "proposed", "final"],
-    )  # fmt: skip
+
+def toy_diff():
+    rows = [
+        ("39.1", "modified", "Inspect wings within ten days", "Inspect within thirty days"),
+        ("39.1", "unchanged", "Record every inspection result", "Record every inspection result"),
+        ("39.1", "removed", "Paint wings bright green yearly", None),
+        ("39.6", "added", None, "New text"),
+    ]
+    return pd.DataFrame(rows, columns=["section", "op", "proposed", "final"])
+
+
+def test_changes_are_compared_by_section():
     graph = {
         "nodes": [{"id": "ask:1", "kind": "ask"}, {"id": "ask:2", "kind": "ask"}],
         "edges": [{"kind": "about", "source": "ask:1", "target": "sec:39.1"}],
     }
     details = {"ask:1": {"final_rule_change": "More time."}, "ask:2": {"final_rule_change": None}}
-    out = versus.change_overlap(rows, diff, graph, details)
-    assert out["found_in_our_diff_as"] == {"modified": 1, "None": 1}
-    assert out["sections_only_we_have"] == {"39.5": 1}
+    rows = tables()["links/proposed_to_final_provision"]
+    out = versus.change_overlap(rows, toy_diff(), graph, details)
+    assert out["docket_status"] == {"modified": 1, "removed": 2, "new": 1}
+    assert out["sections_only_we_have"] == {"39.6": 1}
+    assert out["sections_only_docket_has"] == ["39.5"]
+    assert out["changes_in_a_section_we_show_changed"] == 3
     assert (out["our_asks_that_changed_the_rule"], out["of_those_in_a_section_docket_has"]) == (
         1,
         1,
     )
 
 
+def test_a_removed_provision_is_looked_for_in_the_final_rule():
+    t = tables()
+    rows = t["links/proposed_to_final_provision"]
+    out = versus.removed_check(rows, t["provisions/proposed"], toy_diff())
+    assert out == {"still_there": 1, "partly_there": 0, "not_there": 1}
+
+
+def test_responses_are_counted_once_and_looked_for_in_their_document():
+    t = tables()
+    out = versus.response_check(t["responses"], t["final_rules"], t["links/response_to_comment"])
+    assert (out["rows"], out["distinct"], out["found_in_its_document"]) == (4, 2, 1)
+    assert (out["links_from_another_docket"], out["comments_linked"]) == (1, 1)
+
+
 @pytest.mark.parametrize(
-    "ref, section, marker",
-    [("§ 141.80(c)(3)(i)(A)-(C)", "141.80", "A"), ("§ 141.2", "141.2", None), (None, None, None)],
+    "ref, section",
+    [
+        ("§ 141.80(c)(3)(i)(A)-(C)", "141.80"),
+        ("§ 141.2", "141.2"),
+        (None, None),
+        (float("nan"), None),
+    ],
 )
-def test_section_and_marker(ref, section, marker):
-    assert (versus.section_of(ref), versus.last_marker(ref)) == (section, marker)
+def test_section_of(ref, section):
+    assert versus.section_of(ref) == section
 
 
-def test_label_check_splits_contradictions_by_relabelling():
-    from conftest import FIXTURES
-
-    rows = versus.read_lines(FIXTURES / "changes.jsonl")
+def test_label_check_splits_contradictions_by_relabelling(cache):
+    folder = cache / "links/proposed_to_final_provision/agency=epa/part.parquet"
+    rows = versus.labelled_rows(folder)
+    assert [r["label"] for r in rows] == ["timeline_extended", "exception_removed"]
     keys = [versus.row_key(r) for r in rows]
-    out = versus.label_check(rows, dict(zip(keys, ["supports", "contradicts"], strict=False)))
-    assert out["verdicts"] == {"supports": 1, "contradicts": 1, "unread": 1}
+    out = versus.label_check(rows, dict(zip(keys, ["supports", "contradicts"], strict=True)))
+    assert out["verdicts"] == {"supports": 1, "contradicts": 1}
     assert (out["rows_relabelled_by_docket"], out["contradictions_among_relabelled"]) == (1, 1)
-    assert versus.draw(rows) == versus.draw(rows)
+    assert versus.draw(rows) == versus.draw(rows[::-1])
+
+
+def test_quotes_are_found_word_for_word_or_not():
+    quote = "please replace every lead service line in this town within ten years"
+    q = pd.DataFrame({"record_id": ["a", "b", "c"], "excerpt": [quote] * 3})
+    share = quotes.shares(
+        q, {"a": f"Dear EPA, {quote}. Thanks", "b": "Something else entirely here"}
+    )
+    assert share[0] == 1.0 and share[1] == 0.0 and pd.isna(share[2])
+    out = quotes.summarize(q, share)
+    assert (out["quotes_found"], out["records_with_text"]) == (1, 2)
 
 
 def test_the_verdict_file_covers_the_sample_size():
@@ -185,11 +227,3 @@ def test_linker_reads_section_windows_from_the_diff(tmp_path):
     assert rule_from_diff(tmp_path / "d.parquet") == {
         "chunks": [{"section": "1.1", "heading": "Pipes", "text": "text"}]
     }
-
-
-def test_fetch_is_a_dry_run_by_default(tmp_path, monkeypatch, capsys):
-    import fetch
-
-    monkeypatch.setattr(fetch.requests, "get", SimpleNamespace())  # calling it would raise
-    assert fetch.main(["--out", str(tmp_path)]) == 0
-    assert "dry run" in capsys.readouterr().out and not list(tmp_path.iterdir())
