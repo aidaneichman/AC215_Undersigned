@@ -28,6 +28,8 @@ COPY data-processor/src data-processor/src
 COPY data-processor/fetch_tokenizer.py data-processor/
 RUN data-processor/.venv/bin/python data-processor/fetch_tokenizer.py --out "$BGE_TOKENIZER_PATH"
 COPY outcome-graph/src outcome-graph/src
+# Read only when DOCKET_DIR is set (docs/intake-setup.md, step 10). It uses outcome-graph's environment.
+COPY docket-adapter/src docket-adapter/src
 
 # UV_NO_SYNC: "uv run" uses the environments above as they are.
 ENV UV_NO_SYNC=1 PYTHONUNBUFFERED=1 BATCH_BACKEND=vertex DATA_DIR=/app/data

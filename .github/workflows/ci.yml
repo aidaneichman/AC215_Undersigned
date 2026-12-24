@@ -2,6 +2,9 @@ name: ci
 
 # test: runs ruff and pytest for every container that has a uv.lock and a tests/ folder.
 # A container without tests is skipped, so adding tests to one makes CI pick it up.
+# docket-clean: on a pull request that touches a DOCKET file, checks that no commit adds a data file or
+# personal data. DOCKET itself is not in git, so looking for its text needs a copy on disk: run
+# "uv run python src/check_clean.py" in docket-adapter/ before a push.
 # frontend: runs the React tests (Vitest, fetch faked, no API needed) and checks the build.
 on:
   push:
@@ -28,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        container: [rule-passages, data-collector, data-processor, campaign-builder, passage-stage, response-index, api-service, linker-train, argument-graph, outcome-graph, infra]
+        container: [rule-passages, data-collector, data-processor, campaign-builder, passage-stage, response-index, api-service, linker-train, argument-graph, outcome-graph, docket-adapter, infra]
     defaults:
       run:
         working-directory: ${{ matrix.container }}
@@ -56,6 +59,30 @@ jobs:
         with:
           name: coverage-${{ matrix.container }}
           path: ${{ matrix.container }}/coverage.xml
+
+  docket-clean:
+    if: github.event_name == 'pull_request'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    defaults:
+      run:
+        working-directory: docket-adapter
+    env:
+      BASE: origin/${{ github.base_ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}   # the branch, not its merge with the base
+          fetch-depth: 0                                   # the check reads every commit
+      - id: touched
+        run: |
+          git diff --name-only "$BASE...HEAD" > "$RUNNER_TEMP/changed"
+          if grep -qi docket "$RUNNER_TEMP/changed"; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "no DOCKET file changed, skipping"; fi
+      - uses: astral-sh/setup-uv@v5
+        if: steps.touched.outputs.run == 'true'
+      - run: uv sync --frozen
+        if: steps.touched.outputs.run == 'true'
+      - run: uv run python src/check_clean.py --base "$BASE" --patterns-only
+        if: steps.touched.outputs.run == 'true'
 
   frontend:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}

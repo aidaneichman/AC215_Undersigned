@@ -18,6 +18,7 @@ Run the blocks in order, from the repository root, signed in to `gcloud` as an O
 | 7 | The hourly schedule | E9 |
 | 8 | The daily digest (optional) | H1 |
 | 9 | Email (optional) | E11 |
+| 10 | Cited comments from DOCKET (optional, not set up) | |
 
 ## Before you start
 
@@ -225,3 +226,40 @@ done
 Email carries only unread inbox items from the last seven days, so turning it on does not send people
 their whole history. A refused email stays unsent and is tried again at the next run; the job's log
 counts refusals.
+
+## 10. Cited comments from DOCKET (optional, not set up)
+
+Without `DOCKET_DIR` the job collects every cited comment from Regulations.gov. With it, the job takes
+the cited comments from [DOCKET](docket-evaluation.md) first and asks Regulations.gov only for
+those it lacks or has poor text for. The image already holds the code that reads it.
+
+`DOCKET_DIR` is a folder laid out like `data/derived_docket/`:
+
+| Path | Made by |
+|---|---|
+| `merged/<docket>/*.parquet` | `merge.py` in [`docket-adapter`](../docket-adapter/README.md), one folder per rule, names already masked |
+| `catalog.parquet` | `catalog.py`. Only `docket_catalog.py` reads it, and the job does not |
+
+None of this has been run. It needs the bucket, which is closed until billing works. The plan is to copy
+the merged letters once and mount that folder in the job, read-only:
+
+```bash
+gcloud storage rsync --recursive data/derived_docket/merged gs://ac215-undersigned-data/oversight/docket/merged
+```
+
+```bash
+gcloud run jobs update oversight-build --region=us-central1 \
+  --add-volume="name=docket,type=cloud-storage,bucket=ac215-undersigned-data,readonly=true,mount-options=only-dir=oversight/docket" \
+  --add-volume-mount=volume=docket,mount-path=/docket \
+  --update-env-vars=DOCKET_DIR=/docket
+```
+
+- The five rules merged so far take 57 MB. Step 3 already lets the job read the whole bucket and write
+  only under `oversight/data/`, so it cannot change the copy.
+- A rule without a folder there, or a folder that cannot be read, is collected from Regulations.gov as
+  before. The step's line on the admin page then says why DOCKET was not used.
+- To turn it off, remove the variable. The mount can stay:
+
+```bash
+gcloud run jobs update oversight-build --region=us-central1 --remove-env-vars=DOCKET_DIR
+```

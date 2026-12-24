@@ -4,6 +4,7 @@
 !/response-index
 !/data-collector
 !/data-processor
+!/docket-adapter
 !/outcome-graph
 /outcome-graph/web
 /outcome-graph/e2e
